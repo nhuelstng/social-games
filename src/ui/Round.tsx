@@ -186,7 +186,7 @@ function Vote({ view, round, now, send }: Props) {
               >
                 <Token index={seat(view, id)} />
                 <span className="name">{name(view, id)}</span>
-                <span className="meta">{mine === id ? 'your vote' : round.voted.includes(id) ? 'has voted' : ''}</span>
+                <span className="meta">{mine === id ? 'your vote' : round.voted.includes(id) ? '✓ voted' : ''}</span>
               </button>
             </li>
           ))}
