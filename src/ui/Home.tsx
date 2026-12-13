@@ -7,9 +7,10 @@ interface Props {
   invitedCode: string | null
   onCreate: (name: string) => void
   onJoin: (code: string, name: string) => void
+  onBack: () => void
 }
 
-export function Home({ invitedCode, onCreate, onJoin }: Props) {
+export function Home({ invitedCode, onCreate, onJoin, onBack }: Props) {
   const [name, setName] = useState(savedName)
   const [code, setCode] = useState(invitedCode ?? '')
   const [nudge, setNudge] = useState<'name' | 'code' | null>(null)
@@ -37,6 +38,9 @@ export function Home({ invitedCode, onCreate, onJoin }: Props) {
     <main className="screen home">
       <Scenery moon="top" />
       <div className="content">
+        <button className="link back-link" onClick={onBack}>
+          ← All games
+        </button>
         <h1 className="title">Imposter</h1>
         {invitedCode ? (
           <p className="lede">

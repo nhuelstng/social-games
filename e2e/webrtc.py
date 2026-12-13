@@ -8,7 +8,7 @@ with sync_playwright() as p:
     c = b.new_context(viewport={"width": 390, "height": 844}).new_page()
     for n, pg in (("host", a), ("guest", c)):
         pg.on("console", lambda m, n=n: logs.append(f"{n} {m.type}: {m.text[:200]}"))
-    a.goto(BASE); a.get_by_placeholder("e.g. Mara").fill("Host"); a.get_by_role("button", name="Create a room").click()
+    a.goto(BASE); a.get_by_role("button", name="Play").click(); a.get_by_placeholder("e.g. Mara").fill("Host"); a.get_by_role("button", name="Create a room").click()
     code = a.locator(".room-code").inner_text().strip(); print("code", code)
     c.goto(BASE + "#/" + code); c.get_by_placeholder("e.g. Mara").fill("Guest"); import time; t0=time.time(); c.get_by_role("button", name=f"Join room {code}").click()
     try:

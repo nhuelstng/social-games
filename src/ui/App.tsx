@@ -3,6 +3,7 @@ import { closeRoom, enterRoom, hostNewRoom } from '../app/connect'
 import { normalizeCode, CODE_LENGTH, saveName, savedName } from '../app/store'
 import type { Session } from '../net/session'
 import { Home } from './Home'
+import { Menu } from './Menu'
 import { useResume } from './hooks'
 import { Room } from './Room'
 
@@ -29,11 +30,16 @@ export function App() {
     return code && name ? { code, session: enterRoom(code, name) } : null
   })
   const [invited, setInvited] = useState<string | null>(() => (active ? null : codeFromHash()))
+  // The clock menu comes first, unless a link or reload already says where to go.
+  const [menu, setMenu] = useState(() => !active && !invited)
 
   useEffect(() => {
     const onHash = () => {
       const code = codeFromHash()
-      if (code && code !== active?.code) setInvited(code)
+      if (code && code !== active?.code) {
+        setInvited(code)
+        setMenu(false)
+      }
     }
     addEventListener('hashchange', onHash)
     return () => removeEventListener('hashchange', onHash)
@@ -72,6 +78,15 @@ export function App() {
   }
 
   if (active) return <Room key={active.code} {...active} onLeave={leave} />
+  if (menu) return <Menu onPlay={() => setMenu(false)} />
   // key: a new invite link while Home is open must reset the form to that code
-  return <Home key={invited ?? ''} invitedCode={invited} onCreate={create} onJoin={join} />
+  return (
+    <Home
+      key={invited ?? ''}
+      invitedCode={invited}
+      onCreate={create}
+      onJoin={join}
+      onBack={() => (setHash(null), setInvited(null), setMenu(true))}
+    />
+  )
 }

@@ -1,0 +1,452 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#121826" />
+<title>Menu proposal C: Astral clock</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="stylesheet" media="print" onload="this.media='all'"
+  href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,700;1,500&family=Karla:wght@400;600&display=swap" />
+<style>
+  :root {
+    --night: #1a2233;
+    --deep: #0f1422;
+    --moon: #f1e3c0;
+    --gold: #d9bf86;
+    --ember: #e07a4f;
+    --paper-ink: #222a38;
+    --muted: #a9a497;
+    --soft: #c9c2b2;
+    --serif: 'Cormorant Garamond', 'Iowan Old Style', Georgia, serif;
+    --sans: Karla, system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --safe-b: env(safe-area-inset-bottom, 0px);
+    --safe-t: env(safe-area-inset-top, 0px);
+    --dial: min(96vw, 60vh, 640px);
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; }
+  body {
+    background:
+      radial-gradient(60% 40% at 78% 18%, rgba(120, 96, 160, 0.22), transparent 70%),
+      radial-gradient(55% 45% at 12% 62%, rgba(64, 104, 150, 0.22), transparent 70%),
+      radial-gradient(80% 50% at 50% 46%, rgba(224, 122, 79, 0.07), transparent 70%),
+      linear-gradient(#0d1220, var(--night) 55%, #141b2b);
+    color: var(--moon);
+    font-family: var(--sans);
+    overflow: hidden;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+  }
+  #sky { position: fixed; inset: 0; width: 100%; height: 100%; }
+
+  main {
+    position: relative;
+    height: 100dvh;
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    grid-template-columns: minmax(0, 1fr);
+    padding: calc(18px + var(--safe-t)) 22px calc(22px + var(--safe-b));
+  }
+  .wordmark {
+    font-family: var(--serif);
+    font-weight: 500;
+    font-size: 22px;
+    color: var(--soft);
+    text-align: center;
+  }
+
+  /* ---------- the dial ---------- */
+  .stage {
+    position: relative;
+    display: grid;
+    place-items: center;
+    perspective: 1100px;
+    perspective-origin: 50% 40%;
+    touch-action: none;
+    cursor: grab;
+  }
+  .stage.dragging { cursor: grabbing; }
+  .halo {
+    position: absolute;
+    width: calc(var(--dial) * 1.25);
+    aspect-ratio: 2.2;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, rgba(241, 227, 192, 0.10), transparent);
+    transform: translateY(8%);
+  }
+  .dial {
+    position: relative;
+    width: var(--dial);
+    aspect-ratio: 1;
+    transform-style: preserve-3d;
+    transform: rotateX(var(--tilt, 60deg));
+    transition: transform 1.6s cubic-bezier(.2, .8, .2, 1);
+  }
+  .layer {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    transform: translateZ(var(--z, 0px)) rotate(var(--r, 0deg));
+    will-change: transform;
+    pointer-events: none;
+  }
+  .spin { animation: spin var(--t) linear infinite; }
+  .spin.rev { animation-direction: reverse; }
+  @keyframes spin {
+    from { transform: translateZ(var(--z, 0px)) rotate(0deg); }
+    to { transform: translateZ(var(--z, 0px)) rotate(360deg); }
+  }
+  .stars { filter: drop-shadow(0 0 3px rgba(241, 227, 192, 0.65)); }
+  .ring, .hand { transition: transform 1.4s cubic-bezier(.3, 1.35, .45, 1); }
+  .dragging .ring, .dragging .hand, .intro .ring { transition: none; }
+  .intro .hand { transition: transform 2.6s cubic-bezier(.3, 1.25, .4, 1) .3s; }
+  .intro .ring { transition: transform 2.8s cubic-bezier(.2, .8, .2, 1); }
+
+  .slot { cursor: pointer; pointer-events: auto; }
+  .slot .cart { transition: opacity .6s; }
+  .slot.sealed { opacity: .38; }
+  .slot.sel .cart-glow { opacity: 1; }
+  .cart-glow { opacity: 0; transition: opacity .8s; }
+
+  /* ---------- the panel ---------- */
+  .panel {
+    width: min(100%, 440px);
+    justify-self: center;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    transition: opacity .5s, transform .5s;
+  }
+  .panel.swap { opacity: 0; transform: translateY(6px); }
+  .panel h1 {
+    font-family: var(--serif);
+    font-weight: 700;
+    font-size: 44px;
+    line-height: 1;
+    color: var(--moon);
+  }
+  .panel p {
+    color: var(--soft);
+    font-size: 16px;
+    line-height: 1.45;
+    max-width: 34ch;
+    margin: 0 auto 6px;
+  }
+  .btn {
+    min-height: 56px;
+    border: 0;
+    background: var(--ember);
+    color: #1b1a1a;
+    font: 700 22px var(--serif);
+    letter-spacing: 0.03em;
+    box-shadow: 3px 5px 0 rgba(0, 0, 0, 0.45);
+    clip-path: polygon(0 6%, 50% 0, 100% 5%, 99% 95%, 50% 100%, 1% 96%);
+    touch-action: manipulation;
+    transition: transform .08s;
+  }
+  .btn:active:not(:disabled) { transform: translate(2px, 3px); }
+  .btn:disabled { background: #3f5275; color: var(--soft); opacity: .6; }
+
+  @media (min-width: 760px) {
+    :root { --dial: min(62vh, 600px); }
+    .panel h1 { font-size: 52px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .spin { animation: none; }
+    .ring, .hand, .dial, .intro .ring, .intro .hand { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<canvas id="sky" aria-hidden="true"></canvas>
+<main>
+  <div class="wordmark">Social games</div>
+
+  <div class="stage intro" id="stage">
+    <div class="halo"></div>
+    <div class="dial" id="dial">
+      <svg class="layer" viewBox="-500 -500 1000 1000" id="plate" style="--z:-6px"></svg>
+      <svg class="layer spin" viewBox="-500 -500 1000 1000" id="rosette" style="--t:140s"></svg>
+      <svg class="layer spin rev stars" viewBox="-500 -500 1000 1000" id="chart" style="--t:420s;--z:2px"></svg>
+      <svg class="layer spin" viewBox="-500 -500 1000 1000" id="moons" style="--t:260s;--z:3px"></svg>
+      <svg class="layer spin rev" viewBox="-500 -500 1000 1000" id="ticks" style="--t:900s;--z:4px"></svg>
+      <svg class="layer ring" viewBox="-500 -500 1000 1000" id="ring" style="--z:10px"></svg>
+      <svg class="layer hand" viewBox="-500 -500 1000 1000" id="hand" style="--z:22px"></svg>
+    </div>
+  </div>
+
+  <section class="panel" id="panel" aria-live="polite">
+    <h1 id="name">Imposter</h1>
+    <p id="desc">Everyone gets the same secret word except one player, who has to bluff. For 3 to 12 people in one room.</p>
+    <button class="btn" id="play">Play</button>
+  </section>
+</main>
+
+<script>
+const NS = 'http://www.w3.org/2000/svg'
+const MOON = '#f1e3c0', GOLD = '#d9bf86', EMBER = '#e07a4f'
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
+const $ = (id) => document.getElementById(id)
+const svg = (parent, tag, attrs = {}) => {
+  const el = document.createElementNS(NS, tag)
+  for (const k in attrs) el.setAttribute(k, attrs[k])
+  parent.appendChild(el)
+  return el
+}
+const polar = (r, deg) => [r * Math.sin(deg * Math.PI / 180), -r * Math.cos(deg * Math.PI / 180)]
+let seed = 7
+const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646
+
+/* ---------- plate: faint engraved backing ---------- */
+{
+  const g = $('plate')
+  const defs = svg(g, 'defs')
+  const rg = svg(defs, 'radialGradient', { id: 'pl' })
+  svg(rg, 'stop', { offset: '0', 'stop-color': '#2a3552', 'stop-opacity': '.9' })
+  svg(rg, 'stop', { offset: '.85', 'stop-color': '#1a2233', 'stop-opacity': '.85' })
+  svg(rg, 'stop', { offset: '1', 'stop-color': '#121826', 'stop-opacity': '0' })
+  svg(g, 'circle', { r: 498, fill: 'url(#pl)' })
+}
+
+/* ---------- rosette: guilloche centre ---------- */
+{
+  const g = $('rosette')
+  const s = { fill: 'none', stroke: GOLD, 'stroke-width': 1.2, opacity: .55 }
+  for (let i = 0; i < 18; i++) svg(g, 'ellipse', { ...s, rx: 118, ry: 38, transform: `rotate(${i * 10})` })
+  svg(g, 'circle', { ...s, r: 122, opacity: .8 })
+  svg(g, 'circle', { ...s, r: 128, 'stroke-dasharray': '2 6', opacity: .7 })
+  for (let i = 0; i < 48; i++) {
+    const [x1, y1] = polar(132, i * 7.5), [x2, y2] = polar(i % 4 ? 140 : 150, i * 7.5)
+    svg(g, 'line', { x1, y1, x2, y2, stroke: GOLD, 'stroke-width': 1.2, opacity: .6 })
+  }
+}
+
+/* ---------- star chart with constellations ---------- */
+{
+  const g = $('chart')
+  svg(g, 'circle', { r: 160, fill: 'none', stroke: MOON, 'stroke-width': 1, opacity: .35 })
+  svg(g, 'circle', { r: 286, fill: 'none', stroke: MOON, 'stroke-width': 1.4, opacity: .5 })
+  svg(g, 'circle', { r: 223, fill: 'none', stroke: MOON, 'stroke-width': .8, opacity: .18, 'stroke-dasharray': '1 9' })
+  for (let i = 0; i < 12; i++) {
+    const [x1, y1] = polar(160, i * 30), [x2, y2] = polar(286, i * 30)
+    svg(g, 'line', { x1, y1, x2, y2, stroke: MOON, 'stroke-width': .6, opacity: .16 })
+  }
+  for (let c = 0; c < 9; c++) {
+    const base = c * 40 + rand() * 14, n = 4 + Math.floor(rand() * 3)
+    const pts = []
+    for (let k = 0; k < n; k++) pts.push(polar(185 + rand() * 85, base + (rand() - .3) * 26))
+    pts.sort((a, b) => a[0] - b[0])
+    svg(g, 'polyline', { points: pts.map((p) => p.join(',')).join(' '), fill: 'none', stroke: MOON, 'stroke-width': 1, opacity: .55 })
+    pts.forEach((p, k) => svg(g, 'circle', { cx: p[0], cy: p[1], r: k === 0 ? 4.2 : 2.6, fill: MOON }))
+  }
+  for (let i = 0; i < 70; i++) {
+    const [cx, cy] = polar(166 + rand() * 116, rand() * 360)
+    svg(g, 'circle', { cx, cy, r: .8 + rand() * 1.2, fill: MOON, opacity: .35 + rand() * .4 })
+  }
+}
+
+/* ---------- ring of moon phases ---------- */
+{
+  const g = $('moons')
+  svg(g, 'circle', { r: 296, fill: 'none', stroke: GOLD, 'stroke-width': 1.2, opacity: .55 })
+  svg(g, 'circle', { r: 350, fill: 'none', stroke: GOLD, 'stroke-width': 1.2, opacity: .55 })
+  const N = 16, mr = 15
+  for (let i = 0; i < N; i++) {
+    const p = i / N, [cx, cy] = polar(323, i * 360 / N)
+    const m = svg(g, 'g', { transform: `translate(${cx} ${cy}) rotate(${i * 360 / N})` })
+    svg(m, 'circle', { r: mr, fill: 'none', stroke: MOON, 'stroke-width': 1.1, opacity: .7 })
+    const rx = mr * Math.abs(Math.cos(2 * Math.PI * p))
+    const waxing = p < .5, gibbous = p > .25 && p < .75
+    const side = waxing ? 1 : 0
+    const d = `M0 ${-mr} A${mr} ${mr} 0 0 ${side} 0 ${mr} A${rx} ${mr} 0 0 ${gibbous ? side : 1 - side} 0 ${-mr}Z`
+    if (p !== 0) svg(m, 'path', { d, fill: MOON, opacity: .85 })
+  }
+}
+
+/* ---------- ticks and numerals ---------- */
+{
+  const g = $('ticks')
+  svg(g, 'circle', { r: 412, fill: 'none', stroke: GOLD, 'stroke-width': 1.4, opacity: .6 })
+  for (let i = 0; i < 120; i++) {
+    const long = i % 10 === 0, mid = i % 5 === 0
+    const [x1, y1] = polar(412, i * 3), [x2, y2] = polar(long ? 392 : mid ? 400 : 405, i * 3)
+    svg(g, 'line', { x1, y1, x2, y2, stroke: GOLD, 'stroke-width': long ? 1.8 : 1, opacity: .7 })
+  }
+  const roman = ['XII', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI']
+  roman.forEach((t, i) => {
+    const [x, y] = polar(372, i * 30)
+    const el = svg(g, 'text', {
+      x, y, transform: `rotate(${i * 30} ${x} ${y})`, 'text-anchor': 'middle', 'dominant-baseline': 'middle',
+      fill: GOLD, opacity: .75, 'font-family': 'Cormorant Garamond, Georgia, serif', 'font-size': 26, 'font-weight': 700,
+    })
+    el.textContent = t
+  })
+}
+
+/* ---------- outer ring with game slots ---------- */
+const GAMES = [
+  { name: 'Imposter', desc: 'Everyone gets the same secret word except one player, who has to bluff. For 3 to 12 people in one room.' },
+  null, null, null, null, null,
+]
+const STEP = 360 / GAMES.length
+{
+  const g = $('ring')
+  svg(g, 'circle', { r: 424, fill: 'none', stroke: MOON, 'stroke-width': 2, opacity: .75 })
+  svg(g, 'circle', { r: 431, fill: 'none', stroke: MOON, 'stroke-width': .8, opacity: .5 })
+  svg(g, 'circle', { r: 490, fill: 'none', stroke: MOON, 'stroke-width': 2, opacity: .75 })
+  // little engraved stars between slots
+  for (let i = 0; i < GAMES.length * 4; i++) {
+    if (i % 4 === 0) continue
+    const [cx, cy] = polar(458, i * STEP / 4)
+    svg(g, 'path', { d: 'M0 -7 L1.8 -1.8 7 0 1.8 1.8 0 7 -1.8 1.8 -7 0 -1.8 -1.8Z', fill: GOLD, opacity: .55, transform: `translate(${cx} ${cy})` })
+  }
+  GAMES.forEach((game, i) => {
+    const [cx, cy] = polar(458, i * STEP)
+    const s = svg(g, 'g', { class: `slot ${game ? '' : 'sealed'}`, 'data-i': i, transform: `translate(${cx} ${cy}) rotate(${i * STEP}) scale(${game ? 1.25 : 1})` })
+    svg(s, 'circle', { class: 'cart-glow', r: 60, fill: 'rgba(224,122,79,.16)', stroke: EMBER, 'stroke-width': 1.5 })
+    svg(s, 'circle', { r: 48, fill: '#1a2233', stroke: MOON, 'stroke-width': 2.4 })
+    svg(s, 'circle', { r: 41, fill: 'none', stroke: MOON, 'stroke-width': .8, opacity: .6 })
+    if (game) {
+      // mask glyph
+      svg(s, 'path', { d: 'M0 -25 C17 -25 22 -12 22 2 C22 18 10 27 0 27 C-10 27 -22 18 -22 2 C-22 -12 -17 -25 0 -25Z', fill: MOON })
+      svg(s, 'path', { d: 'M-15 -2 Q-9 -9 -3 -2 Q-9 2 -15 -2Z M15 -2 Q9 -9 3 -2 Q9 2 15 -2Z', fill: '#1a2233' })
+      svg(s, 'path', { d: 'M-8 13 Q0 18 8 13', fill: 'none', stroke: '#1a2233', 'stroke-width': 2.4, 'stroke-linecap': 'round' })
+    } else {
+      // a sealed mark: crossed circle
+      svg(s, 'circle', { r: 14, fill: 'none', stroke: MOON, 'stroke-width': 1.6 })
+      svg(s, 'path', { d: 'M-10 -10 L10 10 M10 -10 L-10 10', stroke: MOON, 'stroke-width': 1.6 })
+    }
+    svg(s, 'circle', { r: 66, fill: 'transparent' }) // generous tap target
+  })
+}
+
+/* ---------- the ember hand ---------- */
+{
+  const g = $('hand')
+  svg(g, 'path', { d: 'M-3 40 L-1.6 -372 L1.6 -372 L3 40Z', fill: 'rgba(0,0,0,.35)', transform: 'translate(6 8)' })
+  svg(g, 'path', { d: 'M-3 40 L-1.6 -372 L1.6 -372 L3 40Z', fill: EMBER })
+  svg(g, 'path', { d: 'M0 -404 L13 -378 L0 -366 L-13 -378Z', fill: EMBER })
+  svg(g, 'circle', { cy: -300, r: 9, fill: 'none', stroke: EMBER, 'stroke-width': 3 })
+  svg(g, 'path', { d: 'M0 30 L16 74 L0 96 L-16 74Z', fill: 'none', stroke: EMBER, 'stroke-width': 3 })
+  svg(g, 'circle', { r: 22, fill: '#1a2233', stroke: EMBER, 'stroke-width': 4 })
+  svg(g, 'circle', { r: 6, fill: MOON })
+}
+
+/* ---------- state and interaction ---------- */
+const stage = $('stage'), dial = $('dial'), ring = $('ring'), hand = $('hand')
+let ringAngle = -150      // where the ring starts during the intro
+let selected = 0
+const slotAngle = (i) => i * STEP + ringAngle
+const render = () => {
+  ring.style.setProperty('--r', ringAngle + 'deg')
+  hand.style.setProperty('--r', slotAngle(selected) + 'deg')
+  document.querySelectorAll('.slot').forEach((s) => s.classList.toggle('sel', +s.dataset.i === selected))
+}
+const showPanel = () => {
+  const game = GAMES[selected], panel = $('panel')
+  panel.classList.add('swap')
+  setTimeout(() => {
+    $('name').textContent = game ? game.name : 'Not here yet'
+    $('desc').textContent = game ? game.desc : 'This seal opens when a new game is added.'
+    $('play').disabled = !game
+    $('play').textContent = game ? 'Play' : 'Coming later'
+    panel.classList.remove('swap')
+  }, reduce ? 0 : 200)
+}
+const select = (i) => {
+  if (i === selected) return
+  selected = i
+  render()
+  showPanel()
+}
+
+// intro: ring turns in, hand swings to Imposter, dial lifts flatter
+ring.style.setProperty('--r', ringAngle + 'deg')
+hand.style.setProperty('--r', '-20deg')
+requestAnimationFrame(() => requestAnimationFrame(() => {
+  ringAngle = 165
+  render()
+  dial.style.setProperty('--tilt', innerWidth < 760 ? '42deg' : '50deg')
+  setTimeout(() => stage.classList.remove('intro'), reduce ? 0 : 3000)
+}))
+
+// drag horizontally to turn the outer ring; release snaps to the engraved stars
+let drag = null
+stage.addEventListener('pointerdown', (e) => {
+  drag = { x: e.clientX, start: ringAngle, moved: false, target: e.target.closest('.slot') }
+  stage.setPointerCapture(e.pointerId)
+})
+stage.addEventListener('pointermove', (e) => {
+  if (!drag) return
+  const dx = e.clientX - drag.x
+  if (!drag.moved && Math.abs(dx) < 6) return
+  if (!drag.moved) { drag.moved = true; stage.classList.add('dragging') }
+  ringAngle = drag.start + dx * (360 / (dial.clientWidth * 2.2))
+  render()
+})
+const end = () => {
+  if (!drag) return
+  if (drag.moved) {
+    stage.classList.remove('dragging')
+    ringAngle = Math.round(ringAngle / (STEP / 4)) * (STEP / 4)
+    render()
+  } else if (drag.target) {
+    select(+drag.target.dataset.i)
+  }
+  drag = null
+}
+stage.addEventListener('pointerup', end)
+stage.addEventListener('pointercancel', end)
+
+$('play').addEventListener('click', () => {
+  dial.style.setProperty('--tilt', '0deg')
+  setTimeout(() => dial.style.setProperty('--tilt', innerWidth < 760 ? '42deg' : '50deg'), 1400)
+})
+
+/* ---------- starfield: one canvas, about 15 fps, paused when hidden ---------- */
+{
+  const c = $('sky'), ctx = c.getContext('2d')
+  const dpr = Math.min(devicePixelRatio || 1, 1.5)
+  let stars = []
+  const size = () => {
+    c.width = innerWidth * dpr
+    c.height = innerHeight * dpr
+    const n = Math.round(innerWidth * innerHeight / 3200)
+    stars = Array.from({ length: n }, () => ({
+      x: Math.random() * c.width, y: Math.random() * c.height,
+      r: (Math.random() < .08 ? 1.4 : .7) * dpr, ph: Math.random() * 6.3, sp: .4 + Math.random() * 1.4,
+    }))
+  }
+  const draw = (t) => {
+    ctx.clearRect(0, 0, c.width, c.height)
+    ctx.fillStyle = MOON
+    for (const s of stars) {
+      ctx.globalAlpha = reduce ? .6 : .35 + .5 * (0.5 + 0.5 * Math.sin(s.ph + t * s.sp / 1000))
+      ctx.fillRect(s.x, s.y, s.r * 1.6, s.r * 1.6)
+    }
+  }
+  let last = 0, raf = 0
+  const loop = (t) => {
+    raf = requestAnimationFrame(loop)
+    if (t - last < 66) return
+    last = t
+    draw(t)
+  }
+  size()
+  addEventListener('resize', () => { size(); draw(performance.now()) })
+  if (reduce) draw(0)
+  else {
+    raf = requestAnimationFrame(loop)
+    document.addEventListener('visibilitychange', () => {
+      cancelAnimationFrame(raf)
+      if (!document.hidden) raf = requestAnimationFrame(loop)
+    })
+  }
+}
+</script>
+</body>
+</html>
