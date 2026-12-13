@@ -135,7 +135,7 @@ button {
   width: 84px;
   height: 84px;
   right: 26px;
-  top: calc(84px + var(--safe-t));
+  top: calc(30px + var(--safe-t));
 }
 .moon-small {
   width: 54px;
@@ -219,20 +219,13 @@ button {
   letter-spacing: 0.12em;
   color: var(--moon);
 }
+.where {
+  color: var(--muted);
+  font-size: 15px;
+}
 .status {
-  font-size: 12px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  padding: 2px 8px;
-  border-radius: 99px;
-}
-.status.ok {
-  color: #9fb89b;
-  background: rgba(111, 138, 107, 0.18);
-}
-.status.warn {
+  font-size: 14px;
   color: var(--ember);
-  background: rgba(224, 122, 79, 0.15);
   animation: pulse 1.6s ease-in-out infinite;
 }
 .link {
@@ -246,10 +239,8 @@ button {
 
 /* ---------- type ---------- */
 
-.small {
-  font-size: 12px;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
+.label {
+  font-size: 15px;
   color: var(--muted);
 }
 .title {
@@ -393,22 +384,8 @@ h3 {
   font-size: 15px;
   margin-top: -4px;
 }
-.or {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  color: var(--muted);
-  font-family: var(--serif);
-  font-style: italic;
-  font-size: 18px;
-  margin: 8px 0 0;
-}
-.or::before,
-.or::after {
-  content: '';
-  flex: 1;
-  height: 1px;
-  background: rgba(169, 164, 151, 0.3);
+.join-label {
+  margin-top: 18px;
 }
 .join-row {
   display: grid;
@@ -420,6 +397,9 @@ h3 {
   padding-top: calc(44px + var(--safe-t));
   padding-bottom: 130px;
   gap: 12px;
+}
+.home .title {
+  margin-bottom: 18px;
 }
 .home .btn.primary {
   margin-top: 6px;
@@ -467,6 +447,17 @@ h3 {
 .slip .you {
   font-weight: 400;
   color: #7b6f5e;
+}
+.slip .pts,
+.where {
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.slip .pts {
+  font-family: var(--serif);
+  font-weight: 700;
+  font-size: 22px;
+  min-width: 1.4em;
+  text-align: right;
 }
 .slip .meta {
   font-family: var(--serif);
@@ -555,7 +546,7 @@ button.slip:active:not(:disabled) {
   margin-top: 8px;
   padding-bottom: 120px;
 }
-.rules p:not(.small) {
+.rules p:not(.label) {
   color: var(--soft);
 }
 .rules b {
