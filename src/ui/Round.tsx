@@ -251,7 +251,9 @@ function Result({ view, round, send }: Props) {
           <p>
             <b>{name(view, round.imposterId)}</b> was the imposter. The word was <b className="word">{round.word}</b>.{' '}
             {o.accusedId === null
-              ? 'The vote was a tie, so nobody was voted out.'
+              ? Object.keys(round.votes ?? {}).length === 0
+                ? 'Nobody voted in time, so the imposter got away.'
+                : 'The vote was a tie, so nobody was voted out.'
               : !o.imposterCaught
                 ? `The group voted for ${name(view, o.accusedId)} instead.`
                 : o.winner === 'imposter'
@@ -266,7 +268,10 @@ function Result({ view, round, send }: Props) {
           {ranking.map((p) => (
             <li key={p.id} className={`slip ${p.id === round.imposterId ? 'sel' : ''}`}>
               <Token index={seat(view, p.id)} />
-              <span className="name">{p.name}</span>
+              <span className="name">
+                {p.name}
+                {p.id === view.me && <span className="you"> (you)</span>}
+              </span>
               <span className="meta">
                 {counts[p.id] ? `${counts[p.id]} vote${counts[p.id] > 1 ? 's' : ''} · ` : ''}
                 {view.scores[p.id] ?? 0} {view.scores[p.id] === 1 ? 'pt' : 'pts'}
