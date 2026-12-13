@@ -1,0 +1,59 @@
+# .vm-brancher/config.yaml — social-games (https://github.com/nhuelstng/social-games)
+#
+# React + Vite web app for social deduction games (Werwolf & friends), no
+# backend: game state syncs between clients via BroadcastChannel / WebRTC.
+# Deployed on GitHub Pages. AGENTS.md at the repo root holds the full brief.
+#
+# Setup once on the host, then `vm-brancher init --no-wizard` builds the base:
+#   vm-brancher plugins trust --all      # pi, antigravity, lab, code-intel, desktop, stagehand
+#   vm-brancher skills register trustedtokens   # if not already in the keychain
+#   vm-brancher skills register claude-auth     # Anthropic key for claude + pi
+
+name: social-games
+
+bundles:
+  - agentic            # lab (build/lint/test toolbox) + code-intel (language servers)
+  - frontend           # desktop (virtual screen, recordings) + stagehand (agent-driven browser)
+  # gemini-subscription is inlined below: its shipped description (370 chars)
+  # trips vm-brancher's own 300-char bundle validation — bug in the vm-brancher
+  # checkout, so the two lines it sets are written out here instead.
+
+skills:
+  clone_via: gh
+  repo: nhuelstng/social-games
+  enabled: [gh, herdr, trustedtokens, claude-auth, gemini-oauth]
+  # trustedtokens + claude-auth: model brokers for pi and Claude Code; the keys
+  # stay on the host, the guest gets placeholder tokens.
+  # gemini-oauth: agy runs on the host's Google AI subscription; the host keeps
+  # the sign-in fresh ('vm-brancher auth login gemini' once, then
+  # 'vm-brancher net trust gemini-oauth').
+
+plugins:
+  enabled: [pi, antigravity]
+  # pi: the pi agent, pinned in the base; models via the broker skills.
+  # antigravity: installs Google's agy CLI; auth via gemini-oauth above.
+
+agent:
+  kind: claude
+  # No agent.provision / agent.env on purpose: no real credential enters a VM.
+  # Claude authenticates through the claude-auth skill, pi through
+  # trustedtokens/claude-auth, agy through gemini-oauth.
+
+ports:
+  # Vite dev server; host: auto so two branches can run at once.
+  - guest: 5173
+    host: auto
+
+base:
+  cpus: 4
+  memory: 8GiB
+  disk: 40GiB
+  # Once package-lock.json exists at the root, uncomment so `npm ci` in a
+  # branch VM comes from the base's cache:
+  # prewarm_deps: ["."]
+
+# stack: auto — once the Vite scaffold lands, `npm run dev` (package.json) is
+# detected and `up` names the start command. Nothing for a VM to start yet.
+
+deps:
+  scan: true
