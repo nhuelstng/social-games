@@ -95,6 +95,7 @@ export interface RoundView {
   ready: PlayerId[]
   /** Who has voted (not for whom) until the result. */
   voted: PlayerId[]
+  myVote: PlayerId | null
   /** Only present in the result phase. */
   votes: Record<PlayerId, PlayerId> | null
   /** My role. Spectators (joined mid-round) have none. */

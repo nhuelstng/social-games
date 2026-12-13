@@ -14,7 +14,7 @@ import type { Action, Intent, PlayerId, PlayerView, RoomState } from '../game/ty
 import { Emitter } from './emitter'
 import type { Transport, Unsub, Wire } from './transport'
 
-export type Status = 'connecting' | 'connected' | 'reconnecting' | 'full'
+export type Status = 'connecting' | 'connected' | 'reconnecting' | 'full' | 'closed'
 
 export interface Snapshot {
   view: PlayerView | null
@@ -28,7 +28,10 @@ export interface Session {
   getSnapshot(): Snapshot
   subscribe(cb: () => void): Unsub
   send(intent: Intent): void
+  /** Leave on purpose: clients give up their seat, the host closes the room. */
   leave(): void
+  /** Drop the connection only (e.g. before reconnecting). Keeps the seat. */
+  disconnect(): void
 }
 
 export interface HostOptions {
@@ -90,6 +93,11 @@ export class HostSession implements Session {
   }
 
   leave() {
+    this.t.send({ k: 'closed' })
+    setTimeout(() => this.disconnect(), 150)
+  }
+
+  disconnect() {
     clearInterval(this.timer)
     this.unsubs.forEach((u) => u())
     this.t.leave()
@@ -178,14 +186,14 @@ export class ClientSession implements Session {
       t.onMessage((m, from) => this.onMessage(m, from)),
       t.onPeerJoin((peer) => this.hello(peer)),
       t.onPeerLeave((peer) => {
-        if (peer !== this.host) return
+        if (peer !== this.host || this.snapshot.status === 'closed') return
         this.host = null
         this.set({ status: 'reconnecting' })
       }),
     )
     this.hello()
     if (o.helloMs !== 0) {
-      this.timer = setInterval(() => this.snapshot.status !== 'connected' && this.hello(), o.helloMs ?? 3000)
+      this.timer = setInterval(() => this.snapshot.status === 'connecting' || this.snapshot.status === 'reconnecting' ? this.hello() : undefined, o.helloMs ?? 3000)
     }
   }
 
@@ -203,10 +211,14 @@ export class ClientSession implements Session {
 
   leave() {
     this.send({ type: 'leave' })
+    // give the leave message a moment to go out before closing connections
+    setTimeout(() => this.disconnect(), 150)
+  }
+
+  disconnect() {
     clearInterval(this.timer)
     this.unsubs.forEach((u) => u())
-    // give the leave message a moment to go out before closing connections
-    setTimeout(() => this.t.leave(), 150)
+    this.t.leave()
   }
 
   private hello(peer?: string) {
@@ -224,6 +236,8 @@ export class ClientSession implements Session {
       this.set({ view: m.view, status: 'connected', clockOffset: m.hostNow - (this.o.now ?? Date.now)() })
     } else if (m.k === 'deny') {
       this.set({ status: 'full' })
+    } else if (m.k === 'closed' && from === this.host) {
+      this.set({ status: 'closed' })
     }
   }
 

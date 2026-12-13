@@ -6,6 +6,7 @@ export type Wire =
   | { k: 'intent'; intent: Intent }
   | { k: 'view'; epoch: string; view: PlayerView; hostNow: number }
   | { k: 'deny'; reason: 'full' }
+  | { k: 'closed' }
 
 export type Unsub = () => void
 

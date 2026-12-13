@@ -297,6 +297,7 @@ export function viewFor(s: RoomState, me: PlayerId): PlayerView {
       endsAt: r.endsAt,
       ready: r.ready,
       voted: Object.keys(r.votes),
+      myVote: r.votes[me] ?? null,
       votes: r.phase === 'result' || r.phase === 'guess' ? r.votes : null,
       role: !r.playerIds.includes(me) ? 'spectator' : me === r.imposterId ? 'imposter' : 'crew',
       word: me === r.imposterId && r.phase !== 'result' ? null : r.playerIds.includes(me) || r.phase === 'result' ? r.word : null,

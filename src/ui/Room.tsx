@@ -1,0 +1,115 @@
+import { useEffect, useState } from 'react'
+import type { Session } from '../net/session'
+import { Mask, Scenery } from './art'
+import { useHostNow, useSnapshot, useWakeLock } from './hooks'
+import { Lobby } from './Lobby'
+import { Round } from './Round'
+
+interface Props {
+  code: string
+  session: Session
+  onLeave: () => void
+}
+
+export function Room({ code, session, onLeave }: Props) {
+  const { view, status, clockOffset } = useSnapshot(session)
+  const now = useHostNow(clockOffset)
+  const [confirmLeave, setConfirmLeave] = useState(false)
+  useWakeLock(true)
+
+  const round = view?.round ?? null
+  const phase = round?.phase ?? 'lobby'
+
+  return (
+    <main className={`screen room phase-${phase}`}>
+      <Scenery moon={phase === 'lobby' ? 'small' : 'none'} hills={phase === 'lobby'} />
+      <header className="topbar">
+        <span className="code-chip" aria-label="Room code">
+          {code}
+        </span>
+        <StatusPill status={status} isHost={session.isHost} />
+        <button className="link" onClick={() => setConfirmLeave(true)}>
+          Leave
+        </button>
+      </header>
+
+      {!view || status === 'closed' || status === 'full' ? (
+        <Connecting code={code} status={status} onLeave={onLeave} />
+      ) : round ? (
+        <Round view={view} round={round} now={now} send={(i) => session.send(i)} />
+      ) : (
+        <Lobby view={view} send={(i) => session.send(i)} />
+      )}
+
+      {confirmLeave && (
+        <div className="sheet-backdrop" onClick={() => setConfirmLeave(false)}>
+          <div className="sheet" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+            <h3>Leave room {code}?</h3>
+            <p>
+              {session.isHost
+                ? 'You are keeping this room. If you leave, the game ends for everyone.'
+                : 'You can come back with the same code.'}
+            </p>
+            <button className="btn primary" onClick={onLeave}>
+              {session.isHost ? 'Close the room' : 'Leave'}
+            </button>
+            <button className="btn ghost" onClick={() => setConfirmLeave(false)}>
+              Stay
+            </button>
+          </div>
+        </div>
+      )}
+    </main>
+  )
+}
+
+function StatusPill({ status, isHost }: { status: string; isHost: boolean }) {
+  if (status === 'connected') return <span className="status ok">{isHost ? 'hosting' : 'connected'}</span>
+  return <span className="status warn">{status === 'reconnecting' ? 'reconnecting…' : 'connecting…'}</span>
+}
+
+function Connecting({ code, status, onLeave }: { code: string; status: string; onLeave: () => void }) {
+  const [slow, setSlow] = useState(false)
+  useEffect(() => {
+    const t = setTimeout(() => setSlow(true), 12_000)
+    return () => clearTimeout(t)
+  }, [])
+
+  if (status === 'full' || status === 'closed') {
+    return (
+      <div className="content center">
+        <Mask face="hidden" size={120} />
+        <h2>{status === 'full' ? 'This room is full' : 'The room was closed'}</h2>
+        <p className="lede">
+          {status === 'full'
+            ? `Room ${code} already has the maximum number of players.`
+            : 'The keeper of the room has ended the game. Thanks for playing.'}
+        </p>
+        <button className="btn primary" onClick={onLeave}>
+          Back
+        </button>
+      </div>
+    )
+  }
+  return (
+    <div className="content center">
+      <div className="searching">
+        <Mask face="hidden" size={120} />
+      </div>
+      <h2>Finding room {code}…</h2>
+      {slow ? (
+        <p className="lede">
+          Still looking. Check that the code is right and that the person who created the room still has this page
+          open. Being on the same Wi‑Fi helps.
+        </p>
+      ) : (
+        <p className="lede">Connecting directly to the other phones.</p>
+      )}
+      {slow && (
+        <button className="btn ghost" onClick={onLeave}>
+          Try another code
+        </button>
+      )}
+    </div>
+  )
+}

@@ -94,7 +94,7 @@ describe('sessions', () => {
     host.send({ type: 'start' })
     hub.flush()
     const word = host.room.round!.word
-    host.leave()
+    host.disconnect()
     hub.flush()
     expect(cs[0].getSnapshot().status).toBe('reconnecting')
 
@@ -114,6 +114,27 @@ describe('sessions', () => {
     const extra = new ClientSession(hub.join(), { me: 'x', name: 'X', helloMs: 0 })
     hub.flush()
     expect(extra.getSnapshot().status).toBe('full')
+  })
+
+  it('tells clients when the host closes the room', async () => {
+    const { hub, host, cs } = world(2)
+    host.leave()
+    hub.flush()
+    await new Promise((r) => setTimeout(r, 200))
+    hub.flush()
+    expect(cs.map((c) => c.getSnapshot().status)).toEqual(['closed', 'closed'])
+  })
+
+  it('a client reconnecting keeps its seat, leaving gives it up', async () => {
+    const { hub, host, cs } = world(3)
+    cs[0].disconnect()
+    hub.flush()
+    expect(host.room.players.find((p) => p.id === 'c0')).toMatchObject({ connected: false })
+    cs[1].leave()
+    hub.flush()
+    await new Promise((r) => setTimeout(r, 200))
+    hub.flush()
+    expect(host.room.players.map((p) => p.id)).toEqual(['h', 'c0', 'c2'])
   })
 
   it('runs timers on the host and pushes the phase change', () => {
