@@ -70,7 +70,11 @@ function applyIntent(s: RoomState, by: PlayerId, i: Intent, env: Env): RoomState
     case 'rename':
       return { ...s, players: s.players.map((p) => (p.id === by ? { ...p, name: cleanName(i.name) } : p)) }
     case 'leave':
-      return by === s.hostId ? s : removePlayer(s, by, env)
+      if (by === s.hostId) return s
+      // Mid-round, leaving keeps the seat (like a disconnect) so an accidental
+      // leave + rejoin restores role and vote. Offline players never block progress.
+      if (inRound(s, by)) return apply(s, { type: 'connection', playerId: by, connected: false }, env)
+      return removePlayer(s, by, env)
     case 'kick':
       return isHost && i.target !== s.hostId ? removePlayer(s, i.target, env) : s
     case 'settings':

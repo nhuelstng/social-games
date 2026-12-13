@@ -123,7 +123,7 @@ function Reveal({ view, round, send }: Props) {
         <Header round={round}>Your secret role</Header>
         <HoldToReveal round={round} />
         <p className="count">
-          {round.ready.length} of {round.playerIds.length} players are ready
+          {round.ready.length} of {round.playerIds.length} players have seen their role
         </p>
       </div>
       <div className="actions">
@@ -145,9 +145,10 @@ function Discuss({ view, round, now, send }: Props) {
         <div className="note">
           <Token index={seat(view, round.starterId)} />
           <p>
-            <b>{round.starterId === view.me ? 'You go first.' : `${name(view, round.starterId)} goes first.`}</b> Take turns
-            around the table. Each player gives one short clue about the word. Keep it vague so the imposter can't work
-            out the word, but clear enough that the others believe you know it.
+            <b>{round.starterId === view.me ? 'You go first.' : `${name(view, round.starterId)} goes first.`}</b>{' '}
+            {round.role === 'imposter'
+              ? "Take turns around the table. You don't know the word, so listen to the others' clues and give one that fits in."
+              : "Take turns around the table. Each player gives one short clue about the word. Keep it vague so the imposter can't work out the word, but clear enough that the others believe you know it."}
           </p>
         </div>
         {round.role !== 'spectator' && <HoldToReveal round={round} compact />}
@@ -185,7 +186,7 @@ function Vote({ view, round, now, send }: Props) {
               >
                 <Token index={seat(view, id)} />
                 <span className="name">{name(view, id)}</span>
-                <span className="meta">{round.voted.includes(id) ? 'has voted' : ''}</span>
+                <span className="meta">{mine === id ? 'your vote' : round.voted.includes(id) ? 'has voted' : ''}</span>
               </button>
             </li>
           ))}
@@ -250,7 +251,7 @@ function Result({ view, round, send }: Props) {
         <div className="note">
           <Token index={seat(view, round.imposterId!)} />
           <p>
-            <b>{name(view, round.imposterId)}</b> was the imposter. The word was <b className="word">{round.word}</b>.{' '}
+            {round.imposterId === view.me ? <b>You were the imposter.</b> : <><b>{name(view, round.imposterId)}</b> was the imposter.</>} The word was <b className="word">{round.word}</b>.{' '}
             {o.accusedId === null
               ? Object.keys(round.votes ?? {}).length === 0
                 ? 'Nobody voted in time, so the imposter got away.'

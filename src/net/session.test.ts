@@ -134,7 +134,7 @@ describe('sessions', () => {
     hub.flush()
     await new Promise((r) => setTimeout(r, 200))
     hub.flush()
-    expect(host.room.players.map((p) => p.id)).toEqual(['h', 'c0', 'c2'])
+    expect(host.room.players.map((p) => p.id)).toEqual(['h', 'c0', 'c2']) // left in the lobby: removed
   })
 
   it('runs timers on the host and pushes the phase change', () => {

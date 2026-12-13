@@ -52,7 +52,7 @@ export function Room({ code, session, onLeave }: Props) {
                 : 'You can come back with the same code.'}
             </p>
             <button className="btn primary" onClick={onLeave}>
-              {session.isHost ? 'Close the room' : 'Leave'}
+              {session.isHost ? 'Close the room' : 'Leave the room'}
             </button>
             <button className="btn ghost" onClick={() => setConfirmLeave(false)}>
               Stay
@@ -67,6 +67,8 @@ export function Room({ code, session, onLeave }: Props) {
 function StatusPill({ status, isHost }: { status: string; isHost: boolean }) {
   const online = useOnline()
   if (!online) return <span className="status warn">no internet</span>
+  if (status === 'closed') return <span className="status warn">closed</span>
+  if (status === 'full') return <span className="status warn">full</span>
   if (status === 'connected') return <span className="status ok">{isHost ? 'hosting' : 'connected'}</span>
   return <span className="status warn">{status === 'reconnecting' ? 'reconnecting…' : 'connecting…'}</span>
 }
