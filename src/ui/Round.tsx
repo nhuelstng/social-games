@@ -238,6 +238,7 @@ function Result({ view, round, send }: Props) {
   const isHost = view.me === view.hostId
   const counts = tally(round.votes ?? {}).counts
   const crewWon = o.winner === 'crew'
+  const missed = round.playerIds.filter((id) => !(id in (round.votes ?? {})))
   const iWon = crewWon ? round.role === 'crew' : round.role === 'imposter'
   const ranking = [...view.players].sort((a, b) => (view.scores[b.id] ?? 0) - (view.scores[a.id] ?? 0))
   return (
@@ -253,7 +254,7 @@ function Result({ view, round, send }: Props) {
             {o.accusedId === null
               ? Object.keys(round.votes ?? {}).length === 0
                 ? 'Nobody voted in time, so the imposter got away.'
-                : 'The vote was a tie, so nobody was voted out.'
+                : 'The vote was a tie, so nobody was voted out and the imposter wins.'
               : !o.imposterCaught
                 ? `${name(view, o.accusedId)} got the most votes (${counts[o.accusedId]} of ${Object.keys(round.votes ?? {}).length}) and was voted out, but was not the imposter.`
                 : o.winner === 'imposter'
@@ -263,7 +264,12 @@ function Result({ view, round, send }: Props) {
                     : 'They were caught and ran out of time to guess.'}
           </p>
         </div>
-        <p className="small">Votes and scores</p>
+        {missed.length > 0 && (
+          <p className="count">
+            {missed.map((id) => name(view, id)).join(', ')} didn't vote in time.
+          </p>
+        )}
+        <p className="small">Votes this round · total points</p>
         <ul className="slips scores">
           {ranking.map((p) => (
             <li key={p.id} className={`slip ${p.id === round.imposterId ? 'sel' : ''}`}>
