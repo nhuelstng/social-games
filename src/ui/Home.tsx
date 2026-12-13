@@ -45,10 +45,10 @@ export function Home({ invitedCode, onCreate, onJoin }: Props) {
         </h1>
         {invitedCode ? (
           <p className="lede">
-            You've been invited to room <b className="inline-code">{invitedCode}</b>. Pick a name and step inside.
+            You're invited to room <b className="inline-code">{invitedCode}</b>. Enter your name to join.
           </p>
         ) : (
-          <p className="lede">Gather round one table. Create a room and share the code. No app, no account.</p>
+          <p className="lede">Create a room and share the code with friends at the table. Everyone plays on their own phone, with nothing to install.</p>
         )}
 
         <label className="field">
