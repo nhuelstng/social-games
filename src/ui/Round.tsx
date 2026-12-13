@@ -50,22 +50,23 @@ function HoldToReveal({ round, compact = false }: { round: RoundView; compact?: 
       {!compact && <Mask face={open ? (round.role === 'imposter' ? 'sly' : 'calm') : 'hidden'} size={150} />}
       {open ? (
         <span className="secret" aria-live="polite">
-          <span className="small">you are {round.role === 'imposter' ? 'the' : 'part of the'}</span>
+          <span className="small">{round.role === 'imposter' ? 'you are the' : 'you are'}</span>
           <span className={`role ${round.role}`}>{round.role === 'imposter' ? 'Imposter' : 'Crew'}</span>
           {round.role === 'imposter' ? (
             <span className="hint">
-              Everyone else knows a word from <b>{round.category}</b>. Blend in.
+              Everyone else knows a secret word from <b>{round.category}</b>. Listen to their clues and try not to get
+              caught.
             </span>
           ) : (
             <span className="hint">
-              The word is <b className="word">{round.word}</b>
+              You're not the imposter. The word is <b className="word">{round.word}</b>
             </span>
           )}
         </span>
       ) : (
         <span className="secret closed">
-          <span className="role">{compact ? 'Hold to peek' : 'Hold to see your role'}</span>
-          <span className="hint">Shield your screen</span>
+          <span className="role">{compact ? 'Hold to check your role' : 'Hold to see your role'}</span>
+          <span className="hint">Keep your screen hidden from the others.</span>
         </span>
       )}
     </button>
@@ -76,8 +77,8 @@ function Spectating({ view }: { view: PlayerView }) {
   return (
     <div className="content center">
       <Mask face="hidden" size={120} />
-      <h2>Watch this round</h2>
-      <p className="lede">You joined while a round was running. You'll get a role when {name(view, view.hostId)} starts the next one.</p>
+      <h2>You're watching this round</h2>
+      <p className="lede">You joined during a round. You'll get a role when {name(view, view.hostId)} starts the next one.</p>
     </div>
   )
 }
@@ -119,10 +120,10 @@ function Reveal({ view, round, send }: Props) {
   return (
     <>
       <div className="content center">
-        <Header round={round}>What are you tonight?</Header>
+        <Header round={round}>Your secret role</Header>
         <HoldToReveal round={round} />
         <p className="count">
-          {round.ready.length} of {round.playerIds.length} have looked
+          {round.ready.length} of {round.playerIds.length} players have seen their role
         </p>
       </div>
       <div className="actions">
@@ -144,15 +145,16 @@ function Discuss({ view, round, now, send }: Props) {
         <div className="note">
           <Token index={seat(view, round.starterId)} />
           <p>
-            <b>{round.starterId === view.me ? 'You start.' : `${name(view, round.starterId)} starts.`}</b> Go around the
-            table. Each person says one word or short clue about the secret, vague enough to fool the imposter but clear
-            enough to prove you know it.
+            <b>{round.starterId === view.me ? 'You go first.' : `${name(view, round.starterId)} goes first.`}</b>{' '}
+            {round.role === 'imposter'
+              ? "Take turns around the table. You don't know the word, so listen to the others' clues and give one that fits in."
+              : "Take turns around the table. Each player gives one short clue about the word. Keep it vague so the imposter can't work out the word, but clear enough that the others believe you know it."}
           </p>
         </div>
         {round.role !== 'spectator' && <HoldToReveal round={round} compact />}
       </div>
       <div className="actions">
-        <HostSkip view={view} send={send} label="Everyone ready, vote now" />
+        <HostSkip view={view} send={send} label="Start the vote now" />
       </div>
     </>
   )
@@ -170,7 +172,7 @@ function Vote({ view, round, now, send }: Props) {
   return (
     <>
       <div className="content">
-        <Header round={round}>Who wears the mask?</Header>
+        <Header round={round}>Who is the imposter?</Header>
         <Timer round={round} now={now} total={view.settings.voteSeconds * 1000} />
         <ul className="slips" role="radiogroup" aria-label="Vote">
           {candidates.map((id) => (
@@ -184,13 +186,13 @@ function Vote({ view, round, now, send }: Props) {
               >
                 <Token index={seat(view, id)} />
                 <span className="name">{name(view, id)}</span>
-                <span className="meta">{round.voted.includes(id) ? 'has voted' : ''}</span>
+                <span className="meta">{mine === id ? 'your vote' : round.voted.includes(id) ? '✓ voted' : ''}</span>
               </button>
             </li>
           ))}
         </ul>
         <p className="count">
-          {round.voted.length} of {round.playerIds.length} votes in{mine ? ' · you can still change yours' : ''}
+          {round.voted.length} of {round.playerIds.length} have voted{mine ? '. You can change your vote until everyone has voted.' : ''}
         </p>
       </div>
       <div className="actions">
@@ -205,11 +207,11 @@ function Guess({ view, round, now, send }: Props) {
   return (
     <>
       <div className="content center">
-        <Header round={round}>{isImp ? 'Caught! One last chance' : `${name(view, round.imposterId)} was caught`}</Header>
+        <Header round={round}>{isImp ? 'You were caught' : `${name(view, round.imposterId)} was caught`}</Header>
         <Timer round={round} now={now} total={30_000} />
         {isImp ? (
           <>
-            <p className="lede">Guess the secret word to steal the win.</p>
+            <p className="lede">Guess the secret word. If you're right, you still win.</p>
             <div className="chips words">
               {round.guessOptions.map((w) => (
                 <button key={w} className="chip big" onClick={() => send({ type: 'guess', word: w })}>
@@ -221,7 +223,7 @@ function Guess({ view, round, now, send }: Props) {
         ) : (
           <>
             <Mask face="sly" size={120} />
-            <p className="lede">The imposter is trying to guess the word. If they get it, they still win.</p>
+            <p className="lede">{name(view, round.imposterId)} gets one guess at the secret word. If they're right, they still win.</p>
           </>
         )}
       </div>
@@ -237,6 +239,7 @@ function Result({ view, round, send }: Props) {
   const isHost = view.me === view.hostId
   const counts = tally(round.votes ?? {}).counts
   const crewWon = o.winner === 'crew'
+  const missed = round.playerIds.filter((id) => !(id in (round.votes ?? {})))
   const iWon = crewWon ? round.role === 'crew' : round.role === 'imposter'
   const ranking = [...view.players].sort((a, b) => (view.scores[b.id] ?? 0) - (view.scores[a.id] ?? 0))
   return (
@@ -244,28 +247,38 @@ function Result({ view, round, send }: Props) {
       <div className="content">
         <p className="small">Round {round.n} is over</p>
         <h2 className={`verdict ${crewWon ? 'crew' : 'imposter'}`}>{crewWon ? 'The crew wins' : 'The imposter wins'}</h2>
-        {round.role !== 'spectator' && <p className="lede">{iWon ? 'Well played.' : 'Next time.'}</p>}
+        {round.role !== 'spectator' && <p className="lede">{iWon ? 'You won this round.' : 'You lost this round.'}</p>}
         <div className="note">
           <Token index={seat(view, round.imposterId!)} />
           <p>
-            <b>{name(view, round.imposterId)}</b> was the imposter. The word was <b className="word">{round.word}</b>.{' '}
+            {round.imposterId === view.me ? <b>You were the imposter.</b> : <><b>{name(view, round.imposterId)}</b> was the imposter.</>} The word was <b className="word">{round.word}</b>.{' '}
             {o.accusedId === null
-              ? 'The vote was tied, so they slipped away.'
+              ? Object.keys(round.votes ?? {}).length === 0
+                ? 'Nobody voted in time, so the imposter got away.'
+                : 'The vote was a tie, so nobody was voted out and the imposter wins.'
               : !o.imposterCaught
-                ? `The village accused ${name(view, o.accusedId)} instead.`
+                ? `${name(view, o.accusedId)} got the most votes (${counts[o.accusedId]} of ${Object.keys(round.votes ?? {}).length}) and was voted out, but was not the imposter.`
                 : o.winner === 'imposter'
-                  ? `Caught, but they guessed “${o.guess}”.`
+                  ? `They were caught, but guessed the word correctly.`
                   : o.guess
-                    ? `Caught, and they guessed “${o.guess}”.`
-                    : 'Caught, and out of time to guess.'}
+                    ? `They were caught and guessed “${o.guess}”, which was wrong.`
+                    : 'They were caught and ran out of time to guess.'}
           </p>
         </div>
-        <p className="small">Votes & scores</p>
+        {missed.length > 0 && (
+          <p className="count">
+            {missed.map((id) => name(view, id)).join(', ')} didn't vote in time.
+          </p>
+        )}
+        <p className="small">Votes this round · total points</p>
         <ul className="slips scores">
           {ranking.map((p) => (
             <li key={p.id} className={`slip ${p.id === round.imposterId ? 'sel' : ''}`}>
               <Token index={seat(view, p.id)} />
-              <span className="name">{p.name}</span>
+              <span className="name">
+                {p.name}
+                {p.id === view.me && <span className="you"> (you)</span>}
+              </span>
               <span className="meta">
                 {counts[p.id] ? `${counts[p.id]} vote${counts[p.id] > 1 ? 's' : ''} · ` : ''}
                 {view.scores[p.id] ?? 0} {view.scores[p.id] === 1 ? 'pt' : 'pts'}

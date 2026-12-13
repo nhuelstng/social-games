@@ -59,6 +59,21 @@ export function useResume(fn: () => void, ms = 15_000) {
   }, [ms])
 }
 
+/** Whether the device itself has a network connection. */
+export function useOnline(): boolean {
+  return useSyncExternalStore(
+    (cb) => {
+      addEventListener('online', cb)
+      addEventListener('offline', cb)
+      return () => {
+        removeEventListener('online', cb)
+        removeEventListener('offline', cb)
+      }
+    },
+    () => navigator.onLine,
+  )
+}
+
 export function formatClock(ms: number): string {
   const s = Math.max(0, Math.ceil(ms / 1000))
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
+import { canReachSignaling } from '../app/connect'
 import type { Session } from '../net/session'
 import { Mask, Scenery } from './art'
-import { useHostNow, useSnapshot, useWakeLock } from './hooks'
+import { useHostNow, useOnline, useSnapshot, useWakeLock } from './hooks'
 import { Lobby } from './Lobby'
 import { Round } from './Round'
 
@@ -47,11 +48,11 @@ export function Room({ code, session, onLeave }: Props) {
             <h3>Leave room {code}?</h3>
             <p>
               {session.isHost
-                ? 'You are keeping this room. If you leave, the game ends for everyone.'
+                ? 'You are the host. If you leave, the game ends for everyone.'
                 : 'You can come back with the same code.'}
             </p>
             <button className="btn primary" onClick={onLeave}>
-              {session.isHost ? 'Close the room' : 'Leave'}
+              {session.isHost ? 'Close the room' : 'Leave the room'}
             </button>
             <button className="btn ghost" onClick={() => setConfirmLeave(false)}>
               Stay
@@ -64,15 +65,21 @@ export function Room({ code, session, onLeave }: Props) {
 }
 
 function StatusPill({ status, isHost }: { status: string; isHost: boolean }) {
+  const online = useOnline()
+  if (!online) return <span className="status warn">no internet</span>
+  if (status === 'closed') return <span className="status warn">closed</span>
+  if (status === 'full') return <span className="status warn">full</span>
   if (status === 'connected') return <span className="status ok">{isHost ? 'hosting' : 'connected'}</span>
   return <span className="status warn">{status === 'reconnecting' ? 'reconnecting…' : 'connecting…'}</span>
 }
 
 function Connecting({ code, status, onLeave }: { code: string; status: string; onLeave: () => void }) {
   const [slow, setSlow] = useState(false)
+  const [blocked, setBlocked] = useState(false)
   useEffect(() => {
-    const t = setTimeout(() => setSlow(true), 12_000)
-    return () => clearTimeout(t)
+    const t = setTimeout(() => setSlow(true), 8_000)
+    const check = setInterval(() => setBlocked(!canReachSignaling()), 2_000)
+    return () => (clearTimeout(t), clearInterval(check))
   }, [])
 
   if (status === 'full' || status === 'closed') {
@@ -83,7 +90,7 @@ function Connecting({ code, status, onLeave }: { code: string; status: string; o
         <p className="lede">
           {status === 'full'
             ? `Room ${code} already has the maximum number of players.`
-            : 'The keeper of the room has ended the game. Thanks for playing.'}
+            : 'The host closed the room. Thanks for playing.'}
         </p>
         <button className="btn primary" onClick={onLeave}>
           Back
@@ -97,13 +104,18 @@ function Connecting({ code, status, onLeave }: { code: string; status: string; o
         <Mask face="hidden" size={120} />
       </div>
       <h2>Finding room {code}…</h2>
-      {slow ? (
+      {slow && blocked ? (
         <p className="lede">
-          Still looking. Check that the code is right and that the person who created the room still has this page
-          open. Being on the same Wi‑Fi helps.
+          This phone can't reach the online service that connects phones to each other. Check that you're online. Some
+          public or work Wi‑Fi networks block it, so mobile data may work better.
+        </p>
+      ) : slow ? (
+        <p className="lede">
+          Still searching. Check the code and make sure the host still has the game open. It helps if everyone is on
+          the same Wi‑Fi.
         </p>
       ) : (
-        <p className="lede">Connecting directly to the other phones.</p>
+        <p className="lede">Connecting to the other phones.</p>
       )}
       {slow && (
         <button className="btn ghost" onClick={onLeave}>

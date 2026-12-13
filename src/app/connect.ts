@@ -2,11 +2,16 @@ import { createRoom } from '../game/imposter'
 import { broadcastTransport } from '../net/broadcast'
 import { ClientSession, HostSession, type Session } from '../net/session'
 import type { Transport } from '../net/transport'
-import { trysteroTransport } from '../net/trystero'
+import { signalingOnline, trysteroTransport } from '../net/trystero'
 import { forgetHost, LOCAL_MODE, loadHost, newCode, playerId, randomId, saveHost } from './store'
 
 function transport(code: string): Transport {
   return LOCAL_MODE ? broadcastTransport(code) : trysteroTransport(code)
+}
+
+/** Whether this device can reach the service that introduces phones to each other. */
+export function canReachSignaling(): boolean {
+  return LOCAL_MODE || signalingOnline()
 }
 
 export function hostNewRoom(name: string): { code: string; session: Session } {

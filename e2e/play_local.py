@@ -35,7 +35,7 @@ with sync_playwright() as p:
     host.screenshot(path=f"{OUT}/05-qr.png", full_page=True)
     host.get_by_role("button", name="Hide QR").click()
     host.get_by_role("radio", name="Animals").click()
-    host.get_by_role("button", name="Begin the night").click()
+    host.get_by_role("button", name="Start round").click()
     all_ = [host] + players
     for pg in all_: expect(pg.get_by_role("button", name="I've seen it")).to_be_visible(timeout=8000)
     host.screenshot(path=f"{OUT}/06-reveal-closed.png")
@@ -53,8 +53,8 @@ with sync_playwright() as p:
     for pg in all_: expect(pg.get_by_text("Give your clues")).to_be_visible(timeout=8000)
     host.wait_for_timeout(1200)
     host.screenshot(path=f"{OUT}/08-discuss.png")
-    host.get_by_role("button", name="Everyone ready, vote now").click()
-    for pg in all_: expect(pg.get_by_text("Who wears the mask?")).to_be_visible(timeout=8000)
+    host.get_by_role("button", name="Start the vote now").click()
+    for pg in all_: expect(pg.get_by_text("Who is the imposter?")).to_be_visible(timeout=8000)
     imp = [i for i, r in roles.items() if r == "Imposter"][0]
     names = ["Niclas", "Mara", "Jonas", "Lea"]
     for i, pg in enumerate(all_):
@@ -62,7 +62,7 @@ with sync_playwright() as p:
         pg.get_by_role("radio", name=re.compile(target)).click()
         if i == 1: pg.screenshot(path=f"{OUT}/09-vote.png")
     imp_pg = all_[imp]
-    expect(imp_pg.get_by_text("Caught! One last chance")).to_be_visible(timeout=8000)
+    expect(imp_pg.get_by_text("You were caught")).to_be_visible(timeout=8000)
     imp_pg.screenshot(path=f"{OUT}/10-guess.png")
     all_[(imp+1)%4].screenshot(path=f"{OUT}/11-guess-other.png")
     imp_pg.locator(".chip.big").first.click()

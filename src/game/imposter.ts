@@ -28,6 +28,7 @@ export function createRoom(code: string, hostId: PlayerId, hostName: string): Ro
     players: [{ id: hostId, name: cleanName(hostName), connected: true }],
     settings: { ...DEFAULT_SETTINGS },
     round: null,
+    roundsPlayed: 0,
     scores: { [hostId]: 0 },
   }
 }
@@ -69,15 +70,19 @@ function applyIntent(s: RoomState, by: PlayerId, i: Intent, env: Env): RoomState
     case 'rename':
       return { ...s, players: s.players.map((p) => (p.id === by ? { ...p, name: cleanName(i.name) } : p)) }
     case 'leave':
-      return by === s.hostId ? s : removePlayer(s, by, env)
+      if (by === s.hostId) return s
+      // Mid-round, leaving keeps the seat (like a disconnect) so an accidental
+      // leave + rejoin restores role and vote. Offline players never block progress.
+      if (inRound(s, by)) return apply(s, { type: 'connection', playerId: by, connected: false }, env)
+      return removePlayer(s, by, env)
     case 'kick':
       return isHost && i.target !== s.hostId ? removePlayer(s, i.target, env) : s
     case 'settings':
       return isHost && !s.round ? { ...s, settings: mergeSettings(s.settings, i.settings) } : s
     case 'start':
-      return isHost && !s.round ? startRound(s, 1, env) : s
+      return isHost && !s.round ? startRound(s, env) : s
     case 'next':
-      return isHost && s.round?.phase === 'result' ? startRound(s, s.round.n + 1, env) : s
+      return isHost && s.round?.phase === 'result' ? startRound(s, env) : s
     case 'lobby':
       return isHost && s.round ? { ...s, round: null } : s
     case 'skip':
@@ -141,7 +146,8 @@ function mergeSettings(cur: Settings, patch: Partial<Settings>): Settings {
   return out
 }
 
-function startRound(s: RoomState, n: number, env: Env): RoomState {
+function startRound(s: RoomState, env: Env): RoomState {
+  const n = (s.roundsPlayed ?? 0) + 1
   const playerIds = s.players.filter((p) => p.connected).map((p) => p.id)
   if (playerIds.length < MIN_PLAYERS) return s
   const category = s.settings.category === MIXED ? pick(CATEGORY_NAMES, env.rng) : s.settings.category
@@ -167,7 +173,7 @@ function startRound(s: RoomState, n: number, env: Env): RoomState {
     guessOptions: shuffle([word, ...decoys], env.rng),
     outcome: null,
   }
-  return { ...s, round }
+  return { ...s, round, roundsPlayed: n }
 }
 
 function inRound(s: RoomState, id: PlayerId): boolean {

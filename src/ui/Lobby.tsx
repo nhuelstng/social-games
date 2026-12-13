@@ -34,7 +34,7 @@ export function Lobby({ view, send }: { view: PlayerView; send: (i: Intent) => v
                 {p.id === view.me && <span className="you"> (you)</span>}
               </span>
               <span className="meta">
-                {p.id === view.hostId ? 'keeper of the room' : !p.connected ? 'away' : ''}
+                {p.id === view.hostId ? 'host' : !p.connected ? 'offline' : ''}
               </span>
               {isHost && p.id !== view.me && (
                 <button className="kick" aria-label={`Remove ${p.name}`} onClick={() => send({ type: 'kick', target: p.id })}>
@@ -57,10 +57,10 @@ export function Lobby({ view, send }: { view: PlayerView; send: (i: Intent) => v
       <div className="actions">
         {isHost ? (
           <button className="btn primary" disabled={missing > 0} onClick={() => send({ type: 'start' })}>
-            {missing > 0 ? `Waiting for ${missing} more` : 'Begin the night'}
+            {missing > 0 ? `Need ${missing} more player${missing > 1 ? 's' : ''}` : 'Start round'}
           </button>
         ) : (
-          <p className="waiting">Waiting for {host?.name ?? 'the host'} to begin…</p>
+          <p className="waiting">Waiting for {host?.name ?? 'the host'} to start the round…</p>
         )}
       </div>
     </>
@@ -105,7 +105,7 @@ function Share({ code }: { code: string }) {
       {qr && (
         <figure className="qr">
           <img src={qr} alt={`QR code to join room ${code}`} />
-          <figcaption>Scan with the camera to join</figcaption>
+          <figcaption>Scan with your phone camera to join</figcaption>
         </figure>
       )}
     </>
@@ -155,9 +155,9 @@ function GameRules({ view }: { view: PlayerView }) {
     <section className="rules">
       <p className="small">How it works</p>
       <p>
-        Everyone gets the same secret word, except one <em>imposter</em>. Take turns saying one clue about the word,
-        then vote out whoever seems to be bluffing. Word: <b>{view.settings.category}</b> · talking time{' '}
-        <b>{Math.round(view.settings.discussSeconds / 60)} min</b>.
+        Everyone gets the same secret word except one player, the <em>imposter</em>, who only sees the category.
+        Take turns giving one clue each, then vote for the player you think is the imposter. Category:{' '}
+        <b>{view.settings.category}</b>. Talking time: <b>{Math.round(view.settings.discussSeconds / 60)} min</b>.
       </p>
     </section>
   )

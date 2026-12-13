@@ -221,7 +221,25 @@ describe('voting', () => {
 })
 
 describe('leaving', () => {
-  it('cancels the round if the imposter leaves', () => {
+  it('keeps the seat when a player leaves mid-round, so rejoining restores it', () => {
+    const t = setup(4)
+    startAndReveal(t)
+    t.act('p0', { type: 'skip' })
+    t.act('p2', { type: 'vote', target: 'p1' })
+    t.act('p2', { type: 'leave' })
+    expect(t.get().players.find((p) => p.id === 'p2')).toMatchObject({ connected: false })
+    t.act('p2', { type: 'join', name: 'P2' })
+    expect(t.get().round!.playerIds).toContain('p2')
+    expect(viewFor(t.get(), 'p2').round!.myVote).toBe('p1')
+  })
+
+  it('removes a player who leaves in the lobby', () => {
+    const t = setup(4)
+    t.act('p2', { type: 'leave' })
+    expect(t.get().players.map((p) => p.id)).toEqual(['p0', 'p1', 'p3'])
+  })
+
+  it('cancels the round if the host removes the imposter', () => {
     let t = setup(4)
     // find a seed where a non-host is the imposter (the host can't leave)
     for (let seed = 1; ; seed++) {
@@ -229,7 +247,7 @@ describe('leaving', () => {
       t.act('p0', { type: 'start' })
       if (t.get().round!.imposterId !== 'p0') break
     }
-    t.act(t.get().round!.imposterId, { type: 'leave' })
+    t.act('p0', { type: 'kick', target: t.get().round!.imposterId })
     expect(t.get().round).toBeNull()
   })
 
@@ -245,6 +263,14 @@ describe('leaving', () => {
     const r = t.get().round!
     expect(r.playerIds).not.toContain(leaver)
     expect(r.votes).toEqual({})
+  })
+
+  it('keeps counting rounds after going back to the lobby', () => {
+    const t = setup(3)
+    startAndReveal(t)
+    t.act('p0', { type: 'lobby' })
+    t.act('p0', { type: 'start' })
+    expect(t.get().round!.n).toBe(2)
   })
 
   it('starts the next round with a fresh word', () => {

@@ -50,6 +50,8 @@ export interface RoomState {
   players: Player[]
   settings: Settings
   round: Round | null
+  /** Rounds started in this room, so numbering continues after returning to the lobby. */
+  roundsPlayed: number
   scores: Record<PlayerId, number>
 }
 
