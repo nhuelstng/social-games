@@ -19,7 +19,7 @@ export function Lobby({ view, send }: { view: PlayerView; send: (i: Intent) => v
   return (
     <>
       <div className="content">
-        <p className="small">Room code</p>
+        <p className="label">Friends join with this code</p>
         <div className="room-code" aria-label={`Room code ${view.code.split('').join(' ')}`}>
           {view.code}
         </div>
@@ -118,7 +118,7 @@ function HostSettings({ view, send }: { view: PlayerView; send: (i: Intent) => v
   const s = view.settings
   return (
     <section className="settings">
-      <p className="small">Secret word from</p>
+      <p className="label">Pick the secret word from</p>
       <div className="chips" role="radiogroup" aria-label="Category">
         {[MIXED, ...CATEGORY_NAMES].map((c) => (
           <button
@@ -132,7 +132,7 @@ function HostSettings({ view, send }: { view: PlayerView; send: (i: Intent) => v
           </button>
         ))}
       </div>
-      <p className="small">Talking time</p>
+      <p className="label">Time for clues</p>
       <div className="chips" role="radiogroup" aria-label="Discussion time">
         {MINUTES.map((m) => (
           <button
@@ -153,11 +153,10 @@ function HostSettings({ view, send }: { view: PlayerView; send: (i: Intent) => v
 function GameRules({ view }: { view: PlayerView }) {
   return (
     <section className="rules">
-      <p className="small">How it works</p>
       <p>
         Everyone gets the same secret word except one player, the <em>imposter</em>, who only sees the category.
         Take turns giving one clue each, then vote for the player you think is the imposter. Category:{' '}
-        <b>{view.settings.category}</b>. Talking time: <b>{Math.round(view.settings.discussSeconds / 60)} min</b>.
+        <b>{view.settings.category}</b>. Time for clues: <b>{Math.round(view.settings.discussSeconds / 60)} min</b>.
       </p>
     </section>
   )

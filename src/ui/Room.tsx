@@ -25,10 +25,15 @@ export function Room({ code, session, onLeave }: Props) {
     <main className={`screen room phase-${phase}`}>
       <Scenery moon={phase === 'lobby' ? 'small' : 'none'} hills={phase === 'lobby'} />
       <header className="topbar">
-        <span className="code-chip" aria-label="Room code">
-          {code}
-        </span>
-        <StatusPill status={status} isHost={session.isHost} />
+        {round && (
+          <span className="where">
+            <span className="code-chip" aria-label={`Room code ${code}`}>
+              {code}
+            </span>{' '}
+            round {round.n}
+          </span>
+        )}
+        <Status status={status} />
         <button className="link" onClick={() => setConfirmLeave(true)}>
           Leave
         </button>
@@ -64,13 +69,25 @@ export function Room({ code, session, onLeave }: Props) {
   )
 }
 
-function StatusPill({ status, isHost }: { status: string; isHost: boolean }) {
+/** Says nothing while the connection is fine; only problems are worth the space. */
+function Status({ status }: { status: string }) {
   const online = useOnline()
-  if (!online) return <span className="status warn">no internet</span>
-  if (status === 'closed') return <span className="status warn">closed</span>
-  if (status === 'full') return <span className="status warn">full</span>
-  if (status === 'connected') return <span className="status ok">{isHost ? 'hosting' : 'connected'}</span>
-  return <span className="status warn">{status === 'reconnecting' ? 'reconnecting…' : 'connecting…'}</span>
+  const problem = !online
+    ? 'No internet'
+    : status === 'closed'
+      ? 'Room closed'
+      : status === 'full'
+        ? 'Room full'
+        : status === 'connected'
+          ? null
+          : status === 'reconnecting'
+            ? 'Reconnecting…'
+            : 'Connecting…'
+  return problem ? (
+    <span className="status" role="status">
+      {problem}
+    </span>
+  ) : null
 }
 
 function Connecting({ code, status, onLeave }: { code: string; status: string; onLeave: () => void }) {

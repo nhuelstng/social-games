@@ -37,22 +37,20 @@ export function Home({ invitedCode, onCreate, onJoin }: Props) {
     <main className="screen home">
       <Scenery moon="top" />
       <div className="content">
-        <p className="small">Social deduction · one phone each</p>
-        <h1 className="title">
-          Who wears
-          <br />
-          the mask?
-        </h1>
+        <h1 className="title">Imposter</h1>
         {invitedCode ? (
           <p className="lede">
             You're invited to room <b className="inline-code">{invitedCode}</b>. Enter your name to join.
           </p>
         ) : (
-          <p className="lede">Create a room and share the code with friends at the table. Everyone plays on their own phone, with nothing to install.</p>
+          <p className="lede">
+            A word game for 3 to 12 people in the same room. Everyone gets the same secret word except one player,
+            and the rest of you have to work out who it is. Each person plays on their own phone.
+          </p>
         )}
 
         <label className="field">
-          <span className="small">Your name</span>
+          <span className="label">Your name</span>
           <input
             ref={nameRef}
             className={`paper-input ${nudge === 'name' ? 'nudge' : ''}`}
@@ -85,9 +83,7 @@ export function Home({ invitedCode, onCreate, onJoin }: Props) {
             <button className="btn primary" onClick={create}>
               Create a room
             </button>
-            <div className="or">
-              <span>or join with a code</span>
-            </div>
+            <p className="label join-label">Joining a friend's room? Enter their code.</p>
             <div className="join-row">
               <input
                 ref={codeRef}
