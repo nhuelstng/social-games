@@ -72,5 +72,6 @@ export function App() {
   }
 
   if (active) return <Room key={active.code} {...active} onLeave={leave} />
-  return <Home invitedCode={invited} onCreate={create} onJoin={join} />
+  // key: a new invite link while Home is open must reset the form to that code
+  return <Home key={invited ?? ''} invitedCode={invited} onCreate={create} onJoin={join} />
 }

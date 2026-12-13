@@ -387,6 +387,11 @@ h3 {
   color: var(--soft);
 }
 
+.form-error {
+  color: var(--ember);
+  font-size: 15px;
+  margin-top: -4px;
+}
 .or {
   display: flex;
   align-items: center;

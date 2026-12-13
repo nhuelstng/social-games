@@ -71,7 +71,7 @@ function StatusPill({ status, isHost }: { status: string; isHost: boolean }) {
 function Connecting({ code, status, onLeave }: { code: string; status: string; onLeave: () => void }) {
   const [slow, setSlow] = useState(false)
   useEffect(() => {
-    const t = setTimeout(() => setSlow(true), 12_000)
+    const t = setTimeout(() => setSlow(true), 8_000)
     return () => clearTimeout(t)
   }, [])
 

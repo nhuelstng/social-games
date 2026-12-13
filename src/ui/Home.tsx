@@ -65,6 +65,11 @@ export function Home({ invitedCode, onCreate, onJoin }: Props) {
             onKeyDown={(e) => e.key === 'Enter' && (invitedCode ? join() : create())}
           />
         </label>
+        {nudge && (
+          <p className="form-error" role="alert">
+            {nudge === 'name' ? 'Enter your name first.' : 'Enter the 4-letter room code.'}
+          </p>
+        )}
 
         {invitedCode ? (
           <>

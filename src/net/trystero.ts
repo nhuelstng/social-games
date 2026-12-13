@@ -2,14 +2,18 @@
 // short connection handshake ("signaling"); game data then flows directly
 // between phones. The handshake is encrypted with the room code, so relays
 // never see who is connecting to whom.
-import { joinRoom } from 'trystero'
+import { defaultRelayUrls, joinRoom } from 'trystero'
 import { Emitter } from './emitter'
 import type { Transport, Wire } from './transport'
 
 const APP_ID = 'nhuelstng-social-games-v1'
 
+// Relays that were down when tested; skipping them avoids slow, failing handshakes.
+const DEAD_RELAYS = ['wss://nostr-pub.wellorder.net']
+const RELAYS = defaultRelayUrls.filter((u) => !DEAD_RELAYS.includes(u))
+
 export function trysteroTransport(code: string): Transport {
-  const room = joinRoom({ appId: APP_ID, password: `sg-${code}` }, `room-${code}`)
+  const room = joinRoom({ appId: APP_ID, password: `sg-${code}`, relayConfig: { urls: RELAYS } }, `room-${code}`)
   const action = room.makeAction<string>('m')
   const msgs = new Emitter<[Wire, string]>()
 
