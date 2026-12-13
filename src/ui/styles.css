@@ -769,3 +769,288 @@ button.slip:active:not(:disabled) {
   outline: 2px solid var(--moon);
   outline-offset: 3px;
 }
+
+/* ---------- main menu: paper clockwork ---------- */
+
+.cw-screen {
+  position: relative;
+  min-height: 100dvh;
+  overflow: clip;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: calc(22px + var(--safe-t)) 20px calc(22px + var(--safe-b));
+  background: radial-gradient(120% 70% at 50% 38%, #26334f 0%, var(--night) 55%, #131a28 100%);
+  -webkit-tap-highlight-color: transparent;
+}
+.cw-sky {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.cw-star {
+  position: absolute;
+  border-radius: 50%;
+  background: var(--moon);
+  opacity: 0.55;
+}
+.cw-star.tw {
+  animation: cw-tw 4s ease-in-out infinite;
+}
+@keyframes cw-tw {
+  50% {
+    opacity: 0.1;
+  }
+}
+.cw-crescent {
+  position: absolute;
+  left: max(18px, calc(50% - 560px));
+  top: calc(26px + var(--safe-t));
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  box-shadow: inset -11px 5px 0 0 var(--moon);
+  transform: rotate(-20deg);
+}
+.cw-mist {
+  position: absolute;
+  left: -50%;
+  width: 200%;
+  height: 140px;
+  pointer-events: none;
+  will-change: transform;
+  background: radial-gradient(closest-side, rgba(201, 194, 178, 0.1), transparent) 0 0 / 520px 140px repeat-x;
+  animation: cw-drift 70s linear infinite alternate;
+}
+.cw-mist.back {
+  top: 30%;
+  opacity: 0.9;
+}
+.cw-mist.front {
+  bottom: 26%;
+  opacity: 0.7;
+  animation-duration: 55s;
+  animation-direction: alternate-reverse;
+  z-index: 3;
+}
+@keyframes cw-drift {
+  to {
+    transform: translateX(25%);
+  }
+}
+.cw-hills {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 22vh;
+}
+.cw-hills svg {
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+  height: 100%;
+}
+.cw-title {
+  position: relative;
+  z-index: 4;
+  font-family: var(--serif);
+  font-weight: 700;
+  font-size: 32px;
+  color: var(--moon);
+  text-align: center;
+}
+
+.cw-clock {
+  --s: min(92vw, 520px, calc(100dvh - 350px));
+  margin-top: calc(var(--s) * 0.04);
+  position: relative;
+  z-index: 2;
+  width: var(--s);
+  height: var(--s);
+  flex: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+}
+.cw-clock.dragging {
+  cursor: grabbing;
+}
+.cw-clock > svg,
+.cw-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.cw-g {
+  position: absolute;
+  will-change: transform;
+  animation: cw-spin var(--d) linear infinite;
+}
+.cw-g.rev {
+  animation-direction: reverse;
+}
+.cw-g.tick {
+  animation-timing-function: steps(var(--steps));
+}
+.cw-g svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+@keyframes cw-spin {
+  from {
+    transform: rotate(var(--o, 0deg));
+  }
+  to {
+    transform: rotate(calc(var(--o, 0deg) + 360deg));
+  }
+}
+.cw-anchor {
+  position: absolute;
+  will-change: transform;
+  transform-origin: 50% 10%;
+  animation: cw-rock 2s ease-in-out infinite alternate;
+}
+@keyframes cw-rock {
+  from {
+    transform: rotate(-9deg);
+  }
+  to {
+    transform: rotate(9deg);
+  }
+}
+.cw-seconds {
+  position: absolute;
+  inset: 0;
+  will-change: transform;
+  animation: cw-spin 60s steps(60) infinite;
+  pointer-events: none;
+}
+.cw-seconds svg {
+  width: 100%;
+  height: 100%;
+}
+.cw-hand {
+  pointer-events: none;
+  transform-origin: 50% 50%;
+}
+.cw-hand.nod {
+  animation: cw-nod 0.5s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+@keyframes cw-nod {
+  from {
+    transform: rotate(-7deg);
+  }
+}
+.cw-dial {
+  position: absolute;
+  inset: 0;
+  will-change: transform;
+  --a: 0deg;
+}
+.cw-dial > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.cw-slot {
+  position: absolute;
+  width: 11.5%;
+  height: 11.5%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  border-radius: 50%;
+}
+.cw-slot:focus-visible {
+  outline: 2px solid var(--ember);
+  outline-offset: 3px;
+}
+.cw-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  transform: rotate(calc(var(--a) * -1));
+  box-shadow: 2px 3px 0 rgba(0, 0, 0, 0.45);
+}
+.cw-face svg {
+  width: 62%;
+  height: 62%;
+}
+.cw-slot.game .cw-face {
+  background: var(--paper);
+}
+.cw-slot.sealed .cw-face {
+  background: var(--l3);
+}
+
+.cw-info {
+  position: relative;
+  z-index: 4;
+  width: min(100%, 420px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: center;
+  align-items: center;
+  min-height: 248px;
+}
+.cw-info h2 {
+  font-size: 36px;
+  line-height: 1;
+}
+.cw-info p {
+  color: var(--soft);
+  max-width: 34ch;
+  font-size: 16px;
+  line-height: 1.4;
+}
+.cw-info .facts {
+  color: var(--muted);
+  font-size: 14px;
+}
+.cw-play {
+  margin-top: 6px;
+  width: min(100%, 320px);
+}
+.cw-play[hidden] {
+  display: block;
+  visibility: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cw-g,
+  .cw-anchor,
+  .cw-seconds,
+  .cw-mist,
+  .cw-star.tw,
+  .cw-hand.nod {
+    animation: none !important;
+  }
+}
+.cw-paused .cw-g,
+.cw-paused .cw-anchor,
+.cw-paused .cw-seconds,
+.cw-paused .cw-mist,
+.cw-paused .cw-star {
+  animation-play-state: paused;
+}
+
+.back-link {
+  align-self: flex-start;
+  margin: -12px 0 -4px;
+  padding: 8px 0;
+}
