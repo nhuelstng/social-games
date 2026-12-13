@@ -1,0 +1,111 @@
+import { useRef, useState } from 'react'
+import { CODE_LENGTH, normalizeCode, savedName } from '../app/store'
+import { MAX_NAME } from '../game/imposter'
+import { Scenery } from './art'
+
+interface Props {
+  invitedCode: string | null
+  onCreate: (name: string) => void
+  onJoin: (code: string, name: string) => void
+}
+
+export function Home({ invitedCode, onCreate, onJoin }: Props) {
+  const [name, setName] = useState(savedName)
+  const [code, setCode] = useState(invitedCode ?? '')
+  const [nudge, setNudge] = useState<'name' | 'code' | null>(null)
+  const nameRef = useRef<HTMLInputElement>(null)
+  const codeRef = useRef<HTMLInputElement>(null)
+
+  const needName = () => {
+    if (name.trim()) return false
+    setNudge('name')
+    nameRef.current?.focus()
+    return true
+  }
+  const create = () => !needName() && onCreate(name.trim())
+  const join = () => {
+    if (needName()) return
+    if (code.length !== CODE_LENGTH) {
+      setNudge('code')
+      codeRef.current?.focus()
+      return
+    }
+    onJoin(code, name.trim())
+  }
+
+  return (
+    <main className="screen home">
+      <Scenery moon="top" />
+      <div className="content">
+        <p className="small">Social deduction · one phone each</p>
+        <h1 className="title">
+          Who wears
+          <br />
+          the mask?
+        </h1>
+        {invitedCode ? (
+          <p className="lede">
+            You've been invited to room <b className="inline-code">{invitedCode}</b>. Pick a name and step inside.
+          </p>
+        ) : (
+          <p className="lede">Gather round one table. Create a room and share the code. No app, no account.</p>
+        )}
+
+        <label className="field">
+          <span className="small">Your name</span>
+          <input
+            ref={nameRef}
+            className={`paper-input ${nudge === 'name' ? 'nudge' : ''}`}
+            value={name}
+            maxLength={MAX_NAME}
+            autoComplete="nickname"
+            enterKeyHint="go"
+            placeholder="e.g. Mara"
+            onChange={(e) => (setName(e.target.value), setNudge(null))}
+            onKeyDown={(e) => e.key === 'Enter' && (invitedCode ? join() : create())}
+          />
+        </label>
+
+        {invitedCode ? (
+          <>
+            <button className="btn primary" onClick={join}>
+              Join room {invitedCode}
+            </button>
+            <button className="btn ghost" onClick={create}>
+              Create my own room instead
+            </button>
+          </>
+        ) : (
+          <>
+            <button className="btn primary" onClick={create}>
+              Create a room
+            </button>
+            <div className="or">
+              <span>or join with a code</span>
+            </div>
+            <div className="join-row">
+              <input
+                ref={codeRef}
+                className={`paper-input code-input ${nudge === 'code' ? 'nudge' : ''}`}
+                value={code}
+                placeholder="ABCD"
+                inputMode="text"
+                autoCapitalize="characters"
+                autoComplete="off"
+                autoCorrect="off"
+                spellCheck={false}
+                enterKeyHint="go"
+                aria-label="Room code"
+                onChange={(e) => (setCode(normalizeCode(e.target.value)), setNudge(null))}
+                onKeyDown={(e) => e.key === 'Enter' && join()}
+              />
+              <button className="btn secondary" onClick={join}>
+                Join
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+    </main>
+  )
+}

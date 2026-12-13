@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>D · Papercut Night</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,700;1,500&family=Karla:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --night: #1a2233;
+    --l1: #24304a;
+    --l2: #2f3e5e;
+    --l3: #3f5275;
+    --moon: #f1e3c0;
+    --ember: #e07a4f;
+    --paper: #efe6d2;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body { min-height: 100vh; font-family: Karla, sans-serif; color: var(--paper); background: #11161f; padding: 40px 24px 80px; }
+  header { max-width: 1160px; margin: 0 auto 44px; }
+  header h1 { font-family: "Cormorant Garamond"; font-size: 54px; font-weight: 700; color: var(--moon); }
+  header p { max-width: 640px; margin-top: 6px; font-size: 16px; line-height: 1.6; color: #b6b0a2; }
+  a.back { color: var(--ember); }
+
+  .row { display: flex; gap: 40px; flex-wrap: wrap; justify-content: center; }
+  .wrap { position: relative; }
+  .label { position: absolute; top: -28px; left: 0; font-family: "Cormorant Garamond"; font-style: italic; font-size: 18px; color: #8f8a7e; }
+  .phone { width: 340px; height: 700px; position: relative; overflow: hidden; border-radius: 6px; background: var(--night);
+    box-shadow: 0 30px 60px rgba(0,0,0,.5); }
+  /* cut paper layers: each one casts a shadow onto the one behind */
+  .layer { position: absolute; left: 0; right: 0; bottom: 0; filter: drop-shadow(0 -4px 6px rgba(0,0,0,.45)); }
+  .layer svg { display: block; width: 100%; }
+  .moon { position: absolute; width: 90px; height: 90px; border-radius: 50%; background: var(--moon); right: 34px; top: 36px;
+    box-shadow: 0 0 0 10px rgba(241,227,192,.06), 0 0 0 22px rgba(241,227,192,.035), 4px 6px 10px rgba(0,0,0,.4); }
+  .stars i { position: absolute; width: 3px; height: 3px; background: var(--moon); border-radius: 50%; opacity: .7; }
+  .content { position: relative; z-index: 2; padding: 30px 24px; height: 100%; }
+
+  .small { font-size: 12px; letter-spacing: .18em; text-transform: uppercase; color: #a9a497; }
+  h2 { font-family: "Cormorant Garamond"; font-weight: 700; font-size: 40px; line-height: 1.05; color: var(--moon); }
+  .code { font-family: "Cormorant Garamond"; font-size: 42px; font-weight: 700; letter-spacing: .06em; color: var(--moon); margin: 2px 0 18px; }
+
+  /* paper slips */
+  .slip { background: var(--paper); color: #222a38; padding: 10px 14px; display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 15px;
+    box-shadow: 2px 4px 0 rgba(0,0,0,.35); margin-bottom: 8px;
+    clip-path: polygon(0 4%, 3% 0, 97% 2%, 100% 0, 99% 96%, 100% 100%, 2% 98%, 0 100%); }
+  .slip:nth-child(odd) { transform: rotate(-.8deg); } .slip:nth-child(even) { transform: rotate(.6deg) translateX(6px); }
+  .slip svg { width: 22px; height: 22px; flex: none; }
+  .slip .meta { margin-left: auto; font-family: "Cormorant Garamond"; font-style: italic; font-size: 16px; color: #7b6f5e; }
+
+  .btn { position: absolute; z-index: 3; left: 24px; right: 24px; bottom: 26px; height: 58px; border: 0; cursor: pointer; background: var(--ember); color: #1b1a1a;
+    font: 700 22px "Cormorant Garamond"; letter-spacing: .04em; box-shadow: 3px 5px 0 rgba(0,0,0,.45);
+    clip-path: polygon(0 6%, 50% 0, 100% 5%, 99% 95%, 50% 100%, 1% 96%); }
+
+  /* role */
+  .lantern { display: flex; flex-direction: column; align-items: center; text-align: center; margin-top: 40px; }
+  .lantern .frame { width: 230px; height: 300px; position: relative; display: grid; place-items: center; }
+  .lantern .glow { position: absolute; inset: 30px; border-radius: 50%; background: radial-gradient(circle, rgba(224,122,79,.55), transparent 70%); }
+  .role { font-family: "Cormorant Garamond"; font-size: 50px; font-weight: 700; color: var(--ember); margin-top: 6px; }
+  .lantern p { color: #c9c2b2; font-size: 15px; line-height: 1.55; max-width: 240px; margin-top: 6px; }
+
+  /* vote */
+  .timer { display: flex; align-items: center; gap: 14px; margin: 8px 0 22px; }
+  .timer svg { width: 56px; height: 56px; }
+  .timer b { font-family: "Cormorant Garamond"; font-size: 46px; color: var(--moon); }
+  .votes { display: flex; gap: 3px; }
+  .votes i { width: 8px; height: 14px; background: var(--ember); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+  .slip.sel { background: var(--ember); color: #1b1a1a; }
+  .slip.sel .votes i { background: #1b1a1a; }
+  /* smartphone: one screen per row, full width */
+  @media (max-width: 440px) { body { padding: 24px 12px 60px; } .row { gap: 56px; } .wrap, .phone { width: 100%; } .phone { max-width: 380px; margin: 0 auto; } header h1 { font-size: 40px; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="hills1" viewBox="0 0 340 160" preserveAspectRatio="none"><path d="M0 70 Q60 20 120 60 T240 40 T340 60 V160 H0Z" fill="#3f5275"/></symbol>
+  <symbol id="hills2" viewBox="0 0 340 140" preserveAspectRatio="none"><path d="M0 60 Q80 100 160 50 T340 70 V140 H0Z" fill="#2f3e5e"/>
+    <!-- little village silhouettes -->
+    <path d="M200 70 v-20 l12 -12 l12 12 v20z M228 74 v-14 l9 -9 l9 9 v14z M60 80 v-16 l10 -10 l10 10 v16z" fill="#2f3e5e"/></symbol>
+  <symbol id="trees" viewBox="0 0 340 120" preserveAspectRatio="none"><path d="M0 50 l14 -40 l14 40 l10 -28 l12 28 l18 -46 l18 46 l12 -22 l12 22 H340 V120 H0Z M240 50 l16 -44 l16 44 l12 -30 l14 30 l14 -38 l14 38 H340" fill="#24304a"/></symbol>
+  <symbol id="m1" viewBox="0 0 22 22"><path d="M3 20 Q3 6 11 6 Q19 6 19 20Z M11 2 l3 4 h-6z" fill="#3f5275"/></symbol>
+  <symbol id="m2" viewBox="0 0 22 22"><path d="M2 20 L11 3 L20 20Z" fill="#e07a4f"/></symbol>
+  <symbol id="m3" viewBox="0 0 22 22"><circle cx="11" cy="11" r="8" fill="#2f3e5e"/><circle cx="15" cy="8" r="7" fill="#efe6d2"/></symbol>
+</svg>
+
+<header>
+  <a class="back" href="index.html">← all proposals</a>
+  <h1>D — Papercut Night</h1>
+  <p>Layered cut-paper silhouettes, like a shadow-box diorama or a storybook. Built for night-time deduction games (werewolf-style villages), and also moody enough for Imposter. Depth comes from real paper layers casting shadows.</p>
+</header>
+
+<div class="row">
+  <div class="wrap"><div class="label">i. the village gathers</div>
+  <div class="phone">
+    <div class="moon" style="width:64px;height:64px;top:28px;right:24px"></div>
+    <div class="stars"><i style="left:40px;top:60px"></i><i style="left:120px;top:30px"></i><i style="left:180px;top:90px"></i><i style="left:70px;top:130px"></i></div>
+    <div class="layer" style="bottom:120px"><svg height="160"><use href="#hills1"/></svg></div>
+    <div class="layer" style="bottom:50px"><svg height="140"><use href="#hills2"/></svg></div>
+    <div class="layer"><svg height="120"><use href="#trees"/></svg></div>
+    <div class="content">
+      <div class="small">Room</div>
+      <div class="code">MOTH·47</div>
+      <div class="slip"><svg><use href="#m2"/></svg>Niclas<span class="meta">keeper of the room</span></div>
+      <div class="slip"><svg><use href="#m1"/></svg>Mara</div>
+      <div class="slip"><svg><use href="#m3"/></svg>Jonas</div>
+      <div class="slip"><svg><use href="#m1"/></svg>Lea</div>
+      <div class="slip"><svg><use href="#m2"/></svg>Tobi</div>
+    </div>
+    <button class="btn">Begin the night</button>
+  </div></div>
+
+  <div class="wrap"><div class="label">ii. what you are</div>
+  <div class="phone">
+    <div class="stars"><i style="left:40px;top:60px"></i><i style="left:280px;top:40px"></i><i style="left:200px;top:120px"></i></div>
+    <div class="layer"><svg height="120"><use href="#trees"/></svg></div>
+    <div class="content">
+      <div class="small">Round three · shield your screen</div>
+      <div class="lantern">
+        <div class="frame">
+          <div class="glow"></div>
+          <svg viewBox="0 0 200 260" width="200" style="position:relative;filter:drop-shadow(3px 5px 0 rgba(0,0,0,.45))">
+            <!-- cut-paper mask with eye holes -->
+            <path d="M100 10 C160 10 190 60 185 120 C180 190 140 250 100 250 C60 250 20 190 15 120 C10 60 40 10 100 10Z" fill="#efe6d2"/>
+            <path d="M50 110 Q70 90 92 112 Q70 124 50 110Z M150 110 Q130 90 108 112 Q130 124 150 110Z" fill="#1a2233"/>
+            <path d="M80 180 Q100 196 120 180" stroke="#1a2233" stroke-width="5" fill="none" stroke-linecap="round"/>
+            <path d="M100 10 L100 60 M60 30 L75 70 M140 30 L125 70" stroke="#d8ccb2" stroke-width="2"/>
+          </svg>
+        </div>
+        <div class="small">you are the</div>
+        <div class="role">Imposter</div>
+        <p>The others share a secret word. Wear the mask well.</p>
+      </div>
+    </div>
+  </div></div>
+
+  <div class="wrap"><div class="label">iii. the reckoning</div>
+  <div class="phone">
+    <div class="moon" style="width:60px;height:60px;top:24px;right:24px"></div>
+    <div class="layer"><svg height="120"><use href="#trees"/></svg></div>
+    <div class="content">
+      <h2>Who wears<br>the mask?</h2>
+      <div class="timer">
+        <svg viewBox="0 0 56 56"><circle cx="28" cy="28" r="24" fill="#24304a"/><path d="M28 28 L28 4 A24 24 0 1 1 6 36 Z" fill="#f1e3c0"/></svg>
+        <b>0:42</b>
+      </div>
+      <div class="slip"><svg><use href="#m1"/></svg>Mara<span class="meta"><span class="votes"><i></i><i></i></span></span></div>
+      <div class="slip sel"><svg><use href="#m3"/></svg>Jonas<span class="meta"><span class="votes"><i></i><i></i><i></i><i></i></span></span></div>
+      <div class="slip"><svg><use href="#m1"/></svg>Lea<span class="meta"><span class="votes"><i></i></span></span></div>
+      <div class="slip"><svg><use href="#m2"/></svg>Tobi<span class="meta"></span></div>
+    </div>
+    <button class="btn">Cast your stone</button>
+  </div></div>
+</div>
+</body>
+</html>

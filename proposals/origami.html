@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>B · Origami / Folded Paper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Young+Serif&family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #e9e2d3;
+    --cream: #f6f1e6;
+    --indigo: #283a63;
+    --indigo-d: #1d2b4b;
+    --vermilion: #d65a35;
+    --vermilion-d: #b2462a;
+    --mustard: #e3a62f;
+    --sage: #8ea58a;
+    --ink: #1e2330;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body {
+    min-height: 100vh; font-family: Figtree, sans-serif; color: var(--ink); padding: 40px 24px 80px;
+    /* a large sheet with diagonal creases */
+    background:
+      linear-gradient(135deg, rgba(255,255,255,.35) 0 50%, rgba(0,0,0,.035) 50% 100%),
+      linear-gradient(45deg, rgba(0,0,0,.025) 0 50%, rgba(255,255,255,.2) 50% 100%),
+      var(--bg);
+    background-attachment: fixed;
+  }
+  body::before { /* fibre texture */
+    content: ""; position: fixed; inset: 0; pointer-events: none; opacity: .5; mix-blend-mode: multiply;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.02 .6' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .45 0 0 0 0 .38 0 0 0 .18 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  header { max-width: 1160px; margin: 0 auto 40px; }
+  header h1 { font-family: "Young Serif"; font-size: 48px; font-weight: 400; }
+  header p { max-width: 640px; margin-top: 8px; font-size: 17px; line-height: 1.5; color: #4d4f58; }
+  a.back { color: var(--vermilion-d); font-weight: 600; text-decoration: none; }
+
+  .row { display: flex; gap: 40px; flex-wrap: wrap; justify-content: center; }
+  .phone {
+    width: 340px; height: 700px; position: relative; padding: 26px 22px; overflow: hidden;
+    background: var(--cream);
+    border-radius: 4px;
+    box-shadow: 0 1px 0 rgba(255,255,255,.8) inset, 0 30px 40px -20px rgba(40,30,10,.35), 0 2px 4px rgba(40,30,10,.12);
+    /* dog-ear corner */
+    clip-path: polygon(0 0, calc(100% - 36px) 0, 100% 36px, 100% 100%, 0 100%);
+  }
+  .phone::before { content: ""; position: absolute; top: 0; right: 0; width: 36px; height: 36px;
+    background: linear-gradient(225deg, transparent 50%, #ddd3bf 50%, #cfc4ad 100%); box-shadow: -2px 2px 4px rgba(0,0,0,.08); }
+  .label { position: absolute; top: -28px; left: 0; font-size: 13px; letter-spacing: .14em; text-transform: uppercase; color: #6d6a62; font-weight: 600; }
+  .wrap { position: relative; }
+
+  .eyebrow { font-size: 12px; letter-spacing: .16em; text-transform: uppercase; font-weight: 600; color: #7a7466; }
+  h2 { font-family: "Young Serif"; font-weight: 400; font-size: 34px; line-height: 1.1; margin-top: 4px; }
+
+  /* room code as folded tabs */
+  .code { display: flex; gap: 6px; margin: 16px 0 20px; }
+  .code span {
+    width: 44px; height: 56px; display: grid; place-items: center; font: 800 28px Figtree; color: var(--cream);
+    background: linear-gradient(180deg, var(--indigo) 0 50%, var(--indigo-d) 50% 100%);
+    box-shadow: 0 6px 10px -6px rgba(0,0,0,.5);
+  }
+  .code span:nth-child(5), .code span:nth-child(6) { background: linear-gradient(180deg, var(--vermilion) 0 50%, var(--vermilion-d) 50% 100%); }
+  .code i { width: 6px; }
+
+  .players { list-style: none; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .players li { display: flex; align-items: center; gap: 10px; padding: 10px; background: #fffaf0; font-weight: 600; font-size: 15px;
+    box-shadow: 0 1px 0 rgba(0,0,0,.06), 0 6px 10px -8px rgba(0,0,0,.3);
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%); }
+  .players li.empty { background: transparent; box-shadow: none; outline: 1.5px dashed #b9b09c; outline-offset: -2px; color: #8d8676; font-weight: 400; }
+  .fold { width: 28px; height: 28px; flex: none; }
+
+  .seg { display: flex; margin: 0 0 18px; background: #e3dccb; padding: 4px; gap: 4px; }
+  .seg span { flex: 1; text-align: center; padding: 8px 0; font-size: 13px; font-weight: 600; color: #6d6a62; }
+  .seg span.on { background: var(--cream); color: var(--ink); box-shadow: 0 2px 4px rgba(0,0,0,.12); }
+
+  .btn {
+    position: absolute; left: 22px; right: 22px; bottom: 26px; height: 58px; border: 0; cursor: pointer;
+    font: 800 17px Figtree; letter-spacing: .04em; color: #fff;
+    background: linear-gradient(170deg, var(--vermilion) 0 55%, var(--vermilion-d) 55% 100%);
+    box-shadow: 0 10px 16px -10px rgba(120,40,10,.7);
+  }
+  .btn::after { content: ""; position: absolute; right: 0; top: 0; border-style: solid; border-width: 0 18px 18px 0; border-color: transparent var(--cream) #f0a587 transparent; }
+
+  /* role: unfolding card */
+  .stage { position: relative; height: 430px; margin-top: 20px; perspective: 900px; }
+  .sheet { position: absolute; left: 20px; right: 20px; top: 10px; height: 390px; background: var(--indigo); color: var(--cream);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 30px;
+    box-shadow: 0 30px 40px -24px rgba(10,20,50,.7); }
+  .sheet::before { /* centre crease */ content:""; position:absolute; left:0; right:0; top:50%; height:1px; background: linear-gradient(90deg, transparent, rgba(255,255,255,.25), transparent); }
+  .sheet::after { content:""; position:absolute; inset:0; background: linear-gradient(180deg, rgba(255,255,255,.07) 0 50%, rgba(0,0,0,.14) 50% 100%); pointer-events:none; }
+  .flap { position: absolute; z-index: 1; left: 20px; right: 20px; top: 10px; height: 90px; clip-path: polygon(0 0, 100% 0, 50% 100%);
+    background: linear-gradient(180deg, #3a5089, #2f4374); filter: drop-shadow(0 6px 6px rgba(0,0,0,.3)); }
+  .sheet .eyebrow, .sheet p { position: relative; }
+  .sheet .eyebrow { color: rgba(246,241,230,.65); }
+  .sheet .role { font-family: "Young Serif"; font-size: 38px; position: relative; color: var(--mustard); margin: 10px 0; }
+  .sheet p { font-size: 15px; line-height: 1.5; color: rgba(246,241,230,.85); max-width: 220px; }
+  .crane { width: 120px; margin-bottom: 14px; position: relative; z-index: 1; }
+
+  /* vote */
+  .timer { display: flex; align-items: baseline; gap: 10px; margin: 10px 0 16px; }
+  .timer b { font: 800 44px Figtree; font-variant-numeric: tabular-nums; }
+  .bar { height: 10px; background: #e0d8c6; margin-bottom: 20px; position: relative; }
+  .bar::after { content: ""; position: absolute; inset: 0 30% 0 0; background: linear-gradient(180deg, var(--mustard) 0 50%, #c98d1e 50% 100%); }
+  .vlist { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+  .vlist li { display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: #fffaf0; font-weight: 600;
+    box-shadow: 0 6px 10px -8px rgba(0,0,0,.35); position: relative; }
+  .vlist li.sel { background: var(--indigo); color: var(--cream); transform: translateX(6px) rotate(-.6deg); }
+  .vlist li.sel::before { content:""; position:absolute; left:-10px; top:0; bottom:0; width:10px; background: var(--indigo-d); clip-path: polygon(100% 0, 100% 100%, 0 50%); }
+  .pips { margin-left: auto; display: flex; gap: 4px; }
+  .pips i { width: 12px; height: 12px; background: var(--vermilion); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+  .sel .pips i { background: var(--mustard); }
+  /* smartphone: one screen per row, full width */
+  @media (max-width: 440px) { body { padding: 24px 12px 60px; } .row { gap: 56px; } .wrap, .phone { width: 100%; } .phone { max-width: 380px; margin: 0 auto; } header h1 { font-size: 40px; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <!-- small faceted "folded" avatar tokens -->
+  <symbol id="t1" viewBox="0 0 28 28"><polygon points="14,2 26,14 14,14" fill="#d65a35"/><polygon points="14,2 2,14 14,14" fill="#b2462a"/><polygon points="2,14 14,26 14,14" fill="#e88a6a"/><polygon points="26,14 14,26 14,14" fill="#d65a35"/></symbol>
+  <symbol id="t2" viewBox="0 0 28 28"><polygon points="2,2 26,2 14,14" fill="#283a63"/><polygon points="2,2 2,26 14,14" fill="#1d2b4b"/><polygon points="26,2 26,26 14,14" fill="#3c5288"/><polygon points="2,26 26,26 14,14" fill="#283a63"/></symbol>
+  <symbol id="t3" viewBox="0 0 28 28"><polygon points="14,2 26,26 14,18" fill="#e3a62f"/><polygon points="14,2 2,26 14,18" fill="#c98d1e"/><polygon points="2,26 26,26 14,18" fill="#f0c264"/></symbol>
+  <symbol id="t4" viewBox="0 0 28 28"><polygon points="2,14 14,2 14,26" fill="#8ea58a"/><polygon points="14,2 26,14 14,26" fill="#6f8a6b"/></symbol>
+  <symbol id="t5" viewBox="0 0 28 28"><polygon points="2,2 26,2 2,26" fill="#d65a35"/><polygon points="26,2 26,26 2,26" fill="#283a63"/></symbol>
+</svg>
+
+<header>
+  <a class="back" href="index.html">← all proposals</a>
+  <h1>B — Origami</h1>
+  <p>Crisp folded paper in washi colours: indigo, vermilion, mustard, sage. Light and shadow come from fold lines, not gradients-for-decoration. Avatars are little folded tokens; the role card literally unfolds.</p>
+</header>
+
+<div class="row">
+  <div class="wrap"><div class="label">1 · Lobby</div>
+  <div class="phone">
+    <div class="eyebrow">Room code</div>
+    <div class="code"><span>M</span><span>O</span><span>T</span><span>H</span><i></i><span>4</span><span>7</span></div>
+    <div class="seg"><span class="on">Imposter</span><span>Undercover</span><span>Werewolf</span></div>
+    <ul class="players">
+      <li><svg class="fold"><use href="#t1"/></svg>Niclas</li>
+      <li><svg class="fold"><use href="#t2"/></svg>Mara</li>
+      <li><svg class="fold"><use href="#t3"/></svg>Jonas</li>
+      <li><svg class="fold"><use href="#t4"/></svg>Lea</li>
+      <li><svg class="fold"><use href="#t5"/></svg>Tobi</li>
+      <li class="empty">+ invite</li>
+    </ul>
+    <button class="btn">START ROUND</button>
+  </div></div>
+
+  <div class="wrap"><div class="label">2 · Secret role</div>
+  <div class="phone">
+    <div class="eyebrow">Round 3 · tap to unfold</div>
+    <h2>Your role</h2>
+    <div class="stage">
+      <div class="sheet-wrap">
+      <div class="sheet">
+        <svg class="crane" viewBox="0 0 120 80">
+          <polygon points="10,20 58,50 44,62" fill="#e3a62f"/>
+          <polygon points="58,50 110,8 74,60" fill="#f0c264"/>
+          <polygon points="44,62 58,50 74,60 62,74" fill="#c98d1e"/>
+          <polygon points="58,50 40,28 62,40" fill="#d65a35"/>
+        </svg>
+        <div class="eyebrow">you are the</div>
+        <div class="role">Imposter</div>
+        <p>Everyone else knows the secret word. Listen closely, bluff confidently.</p>
+      </div>
+      <div class="flap"></div>
+      </div>
+    </div>
+  </div></div>
+
+  <div class="wrap"><div class="label">3 · Vote</div>
+  <div class="phone">
+    <div class="eyebrow">Discussion ends in</div>
+    <div class="timer"><b>0:42</b><span style="color:#7a7466">then votes lock</span></div>
+    <div class="bar"></div>
+    <h2 style="font-size:28px;margin-bottom:14px">Who's folding under pressure?</h2>
+    <ul class="vlist">
+      <li><svg class="fold"><use href="#t2"/></svg>Mara<span class="pips"><i></i><i></i></span></li>
+      <li class="sel"><svg class="fold"><use href="#t3"/></svg>Jonas<span class="pips"><i></i><i></i><i></i><i></i></span></li>
+      <li><svg class="fold"><use href="#t4"/></svg>Lea<span class="pips"><i></i></span></li>
+      <li><svg class="fold"><use href="#t5"/></svg>Tobi<span class="pips"></span></li>
+    </ul>
+    <button class="btn">LOCK IN VOTE</button>
+  </div></div>
+</div>
+</body>
+</html>

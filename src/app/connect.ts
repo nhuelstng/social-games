@@ -1,0 +1,34 @@
+import { createRoom } from '../game/imposter'
+import { broadcastTransport } from '../net/broadcast'
+import { ClientSession, HostSession, type Session } from '../net/session'
+import type { Transport } from '../net/transport'
+import { trysteroTransport } from '../net/trystero'
+import { forgetHost, LOCAL_MODE, loadHost, newCode, playerId, randomId, saveHost } from './store'
+
+function transport(code: string): Transport {
+  return LOCAL_MODE ? broadcastTransport(code) : trysteroTransport(code)
+}
+
+export function hostNewRoom(name: string): { code: string; session: Session } {
+  const code = newCode()
+  const me = playerId()
+  const state = createRoom(code, me, name)
+  const epoch = randomId(8)
+  saveHost(state, epoch)
+  return { code, session: new HostSession(transport(code), { me, state, epoch, save: saveHost }) }
+}
+
+/** Join a room by code. If this device created it, resume as host. */
+export function enterRoom(code: string, name: string): Session {
+  const me = playerId()
+  const saved = loadHost(code)
+  if (saved && saved.state.hostId === me) {
+    return new HostSession(transport(code), { me, state: saved.state, epoch: saved.epoch, save: saveHost })
+  }
+  return new ClientSession(transport(code), { me, name })
+}
+
+export function closeRoom(code: string, session: Session) {
+  if (session.isHost) forgetHost(code)
+  session.leave()
+}
