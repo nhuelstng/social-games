@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>C · Risograph Print</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #f3ecdc;
+    --pink: #ff48b0;
+    --blue: #0078bf;
+    --yellow: #ffe14a;
+    --ink: #1b1b3a;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body { min-height: 100vh; font-family: "Space Mono", monospace; color: var(--ink); background: var(--paper); padding: 40px 24px 80px; }
+  body::after { /* riso grain over everything */
+    content: ""; position: fixed; inset: 0; pointer-events: none; opacity: .55; mix-blend-mode: multiply;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 .1 0 0 0 0 .1 0 0 0 0 .2 0 0 0 .35 -.05'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  header { max-width: 1160px; margin: 0 auto 40px; }
+  header h1 { font-family: "Dela Gothic One"; font-size: 52px; font-weight: 400; color: var(--blue); text-shadow: 3px 2px 0 rgba(255,72,176,.85); mix-blend-mode: multiply; }
+  header p { max-width: 640px; margin-top: 10px; font-size: 14px; line-height: 1.65; }
+  a.back { color: var(--pink); font-weight: 700; }
+
+  .row { display: flex; gap: 40px; flex-wrap: wrap; justify-content: center; }
+  .phone { width: 340px; height: 700px; position: relative; padding: 24px 22px; background: #faf5ea; overflow: hidden;
+    outline: 2px solid var(--ink); outline-offset: -2px; box-shadow: 8px 8px 0 var(--blue); }
+  .label { position: absolute; top: -28px; left: 0; font-size: 12px; font-weight: 700; letter-spacing: .1em; }
+  .wrap { position: relative; }
+
+  /* the two-ink overprint: blue + pink layers multiplied, slightly misregistered */
+  .over { position: relative; display: inline-block; font-family: "Dela Gothic One"; line-height: .95; }
+  .over::before { content: attr(data-t); position: absolute; left: 3px; top: 2px; color: var(--pink); mix-blend-mode: multiply; }
+  .over { color: var(--blue); }
+  .over span { position: relative; mix-blend-mode: multiply; }
+
+  .tag { display: inline-block; background: var(--yellow); padding: 2px 8px; font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; mix-blend-mode: multiply; }
+  .code { font-size: 54px; margin: 12px 0 4px; }
+  .blob { position: absolute; border-radius: 50%; mix-blend-mode: multiply; pointer-events: none; }
+
+  .tabs { display: flex; gap: 0; margin: 14px 0 16px; border: 2px solid var(--ink); }
+  .tabs span { flex: 1; text-align: center; font-size: 11px; font-weight: 700; padding: 7px 0; text-transform: uppercase; }
+  .tabs span + span { border-left: 2px solid var(--ink); }
+  .tabs .on { background: var(--ink); color: var(--paper); }
+
+  ol.players { list-style: none; padding: 0; counter-reset: p; }
+  ol.players li { counter-increment: p; display: flex; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 2px dotted rgba(27,27,58,.4); font-size: 15px; font-weight: 700; }
+  ol.players li::before { content: counter(p, decimal-leading-zero); font-size: 11px; color: var(--pink); width: 20px; }
+  .dot { width: 22px; height: 22px; border-radius: 50%; mix-blend-mode: multiply; position: relative; }
+  .dot::after { content:""; position:absolute; inset:0; border-radius:50%; transform: translate(4px,-2px); mix-blend-mode: multiply; }
+  .d1 { background: var(--pink); } .d1::after { background: var(--yellow); }
+  .d2 { background: var(--blue); } .d2::after { background: var(--pink); }
+  .d3 { background: var(--yellow); } .d3::after { background: var(--blue); }
+
+  .btn { position: absolute; left: 22px; right: 22px; bottom: 24px; height: 60px; border: 2px solid var(--ink); background: var(--pink); color: var(--ink);
+    font: 400 22px "Dela Gothic One"; cursor: pointer; box-shadow: 5px 5px 0 var(--blue); mix-blend-mode: multiply; }
+
+  /* role */
+  .poster { position: relative; margin-top: 18px; height: 470px; border: 2px solid var(--ink); overflow: hidden; background: #faf5ea; }
+  .poster .big { position: absolute; left: 16px; bottom: 16px; font-size: 52px; }
+  .halftone { position: absolute; inset: 0; mix-blend-mode: multiply;
+    background-image: radial-gradient(var(--blue) 30%, transparent 32%); background-size: 9px 9px;
+    -webkit-mask-image: radial-gradient(circle at 70% 30%, #000 0 20%, transparent 62%); mask-image: radial-gradient(circle at 70% 30%, #000 0 20%, transparent 62%); }
+  .poster .eye { position: absolute; right: 22px; top: 40px; width: 180px; mix-blend-mode: multiply; }
+  .poster p { position: absolute; left: 16px; right: 16px; bottom: 150px; font-size: 13px; line-height: 1.6; background: var(--yellow); padding: 8px; z-index: 1; }
+
+  /* vote */
+  .clock { font-family: "Dela Gothic One"; font-size: 92px; line-height: 1; margin: 8px 0 10px; }
+  .vbar { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; font-weight: 700; font-size: 14px; }
+  .vbar .name { width: 66px; }
+  .vbar .track { flex: 1; height: 30px; position: relative; border: 2px solid var(--ink); }
+  .vbar .fill { position: absolute; inset: 0 auto 0 0; background: var(--blue); mix-blend-mode: multiply; }
+  .vbar.sel .fill { background: var(--pink); }
+  .vbar.sel .track::after { content: "YOUR PICK"; position: absolute; right: 6px; top: 4px; font-size: 10px; letter-spacing: .1em; }
+  .vbar .n { width: 18px; text-align: right; }
+  /* smartphone: one screen per row, full width */
+  @media (max-width: 440px) { body { padding: 24px 12px 60px; } .row { gap: 56px; } .wrap, .phone { width: 100%; } .phone { max-width: 380px; margin: 0 auto; } header h1 { font-size: 40px; } }
+</style>
+</head>
+<body>
+<header>
+  <a class="back" href="index.html">← all proposals</a>
+  <h1>C — Risograph</h1>
+  <p>Looks like a cheap, loud zine. Two or three spot inks (fluoro pink, blue, yellow) printed on top of each other and a little off-register, with grain and halftone dots. Very bold and graphic, and it reads well from across a table.</p>
+</header>
+
+<div class="row">
+  <div class="wrap"><div class="label">01 / LOBBY</div>
+  <div class="phone">
+    <div class="blob" style="width:220px;height:220px;right:-80px;top:-60px;background:var(--yellow)"></div>
+    <span class="tag">Room code</span>
+    <div class="over code" data-t="MOTH47"><span>MOTH47</span></div>
+    <div class="tabs"><span class="on">Imposter</span><span>Undercover</span><span>Werewolf</span></div>
+    <ol class="players">
+      <li><i class="dot d1"></i>NICLAS <span class="tag" style="margin-left:auto">host</span></li>
+      <li><i class="dot d2"></i>MARA</li>
+      <li><i class="dot d3"></i>JONAS</li>
+      <li><i class="dot d2"></i>LEA</li>
+      <li><i class="dot d1"></i>TOBI</li>
+      <li style="opacity:.45"><i class="dot" style="border:2px dashed var(--ink)"></i>waiting…</li>
+    </ol>
+    <button class="btn">START →</button>
+  </div></div>
+
+  <div class="wrap"><div class="label">02 / SECRET ROLE</div>
+  <div class="phone">
+    <span class="tag">Round 03 — eyes only</span>
+    <div class="poster">
+      <div class="halftone"></div>
+      <svg class="eye" viewBox="0 0 180 120">
+        <path d="M5 60 Q90 -10 175 60 Q90 130 5 60Z" fill="#ff48b0"/>
+        <circle cx="96" cy="58" r="30" fill="#0078bf"/>
+        <circle cx="96" cy="58" r="12" fill="#1b1b3a"/>
+      </svg>
+      <p>Everyone else got the secret word. You didn't. Fake it till the vote.</p>
+      <div class="over big" data-t="IMPOS-TER"><span>IMPOS-<br>TER</span></div>
+    </div>
+  </div></div>
+
+  <div class="wrap"><div class="label">03 / VOTE</div>
+  <div class="phone">
+    <div class="blob" style="width:260px;height:260px;left:-120px;bottom:60px;background:var(--yellow)"></div>
+    <span class="tag">Time left</span>
+    <div class="over clock" data-t="0:42"><span>0:42</span></div>
+    <p style="font-size:13px;margin-bottom:18px">Point at the faker. Majority is out.</p>
+    <div class="vbar"><span class="name">MARA</span><span class="track"><span class="fill" style="width:40%"></span></span><span class="n">2</span></div>
+    <div class="vbar sel"><span class="name">JONAS</span><span class="track"><span class="fill" style="width:80%"></span></span><span class="n">4</span></div>
+    <div class="vbar"><span class="name">LEA</span><span class="track"><span class="fill" style="width:20%"></span></span><span class="n">1</span></div>
+    <div class="vbar"><span class="name">TOBI</span><span class="track"><span class="fill" style="width:0"></span></span><span class="n">0</span></div>
+    <button class="btn">LOCK VOTE</button>
+  </div></div>
+</div>
+</body>
+</html>
