@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { canReachSignaling } from '../app/connect'
 import type { Session } from '../net/session'
 import { Mask, Scenery } from './art'
 import { useHostNow, useOnline, useSnapshot, useWakeLock } from './hooks'
@@ -72,9 +73,11 @@ function StatusPill({ status, isHost }: { status: string; isHost: boolean }) {
 
 function Connecting({ code, status, onLeave }: { code: string; status: string; onLeave: () => void }) {
   const [slow, setSlow] = useState(false)
+  const [blocked, setBlocked] = useState(false)
   useEffect(() => {
     const t = setTimeout(() => setSlow(true), 8_000)
-    return () => clearTimeout(t)
+    const check = setInterval(() => setBlocked(!canReachSignaling()), 2_000)
+    return () => (clearTimeout(t), clearInterval(check))
   }, [])
 
   if (status === 'full' || status === 'closed') {
@@ -99,7 +102,12 @@ function Connecting({ code, status, onLeave }: { code: string; status: string; o
         <Mask face="hidden" size={120} />
       </div>
       <h2>Finding room {code}…</h2>
-      {slow ? (
+      {slow && blocked ? (
+        <p className="lede">
+          This phone can't reach the online service that connects phones to each other. Check that you're online. Some
+          public or work Wi‑Fi networks block it, so mobile data may work better.
+        </p>
+      ) : slow ? (
         <p className="lede">
           Still searching. Check the code and make sure the host still has the game open. It helps if everyone is on
           the same Wi‑Fi.

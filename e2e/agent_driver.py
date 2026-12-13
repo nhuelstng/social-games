@@ -98,7 +98,7 @@ class Players:
         if cmd == "look":
             return await self.look(name)
         if cmd == "goto":
-            await pg.goto(q["url"])
+            await pg.goto(q["url"], wait_until="domcontentloaded")
             await pg.wait_for_timeout(800)
         elif cmd == "click":
             await (await self.target(name, q)).click(timeout=5000)
@@ -114,7 +114,7 @@ class Players:
             await pg.mouse.up()
             return "WHILE HOLDING:\n" + held
         elif cmd == "reload":
-            await pg.reload()
+            await pg.reload(wait_until="domcontentloaded")
             await pg.wait_for_timeout(1500)
         elif cmd == "offline":
             await self.ctxs[name].set_offline(q.get("on", "1") == "1")
