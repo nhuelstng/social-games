@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { Session } from '../net/session'
 import { Mask, Scenery } from './art'
-import { useHostNow, useSnapshot, useWakeLock } from './hooks'
+import { useHostNow, useOnline, useSnapshot, useWakeLock } from './hooks'
 import { Lobby } from './Lobby'
 import { Round } from './Round'
 
@@ -64,6 +64,8 @@ export function Room({ code, session, onLeave }: Props) {
 }
 
 function StatusPill({ status, isHost }: { status: string; isHost: boolean }) {
+  const online = useOnline()
+  if (!online) return <span className="status warn">no internet</span>
   if (status === 'connected') return <span className="status ok">{isHost ? 'hosting' : 'connected'}</span>
   return <span className="status warn">{status === 'reconnecting' ? 'reconnecting…' : 'connecting…'}</span>
 }

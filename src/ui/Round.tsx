@@ -255,7 +255,7 @@ function Result({ view, round, send }: Props) {
                 ? 'Nobody voted in time, so the imposter got away.'
                 : 'The vote was a tie, so nobody was voted out.'
               : !o.imposterCaught
-                ? `The group voted for ${name(view, o.accusedId)} instead.`
+                ? `${name(view, o.accusedId)} got the most votes (${counts[o.accusedId]} of ${Object.keys(round.votes ?? {}).length}) and was voted out, but was not the imposter.`
                 : o.winner === 'imposter'
                   ? `They were caught, but guessed the word correctly.`
                   : o.guess
