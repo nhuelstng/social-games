@@ -247,6 +247,14 @@ describe('leaving', () => {
     expect(r.votes).toEqual({})
   })
 
+  it('keeps counting rounds after going back to the lobby', () => {
+    const t = setup(3)
+    startAndReveal(t)
+    t.act('p0', { type: 'lobby' })
+    t.act('p0', { type: 'start' })
+    expect(t.get().round!.n).toBe(2)
+  })
+
   it('starts the next round with a fresh word', () => {
     const t = setup(4)
     startAndReveal(t)
