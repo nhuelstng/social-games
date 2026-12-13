@@ -58,7 +58,8 @@ button {
   display: flex;
   flex-direction: column;
   background: radial-gradient(ellipse at 70% 0%, #222c42, var(--night) 60%);
-  overflow: hidden;
+  /* clip, not hidden: hidden would make this a scroll container and break the sticky action bar */
+  overflow: clip;
   isolation: isolate;
 }
 
