@@ -1,4 +1,4 @@
-import { createRoom } from '../game/imposter'
+import { createGameRoom, type GameId } from '../game/registry'
 import { broadcastTransport } from '../net/broadcast'
 import { ClientSession, HostSession, type Session } from '../net/session'
 import type { Transport } from '../net/transport'
@@ -14,13 +14,13 @@ export function canReachSignaling(): boolean {
   return LOCAL_MODE || signalingOnline()
 }
 
-export function hostNewRoom(name: string): { code: string; session: Session } {
+export function hostNewRoom(game: GameId, name: string): { code: string; session: Session } {
   const code = newCode()
   const me = playerId()
-  const state = createRoom(code, me, name)
+  const state = createGameRoom(game, code, me, name)
   const epoch = randomId(8)
   saveHost(state, epoch)
-  return { code, session: new HostSession(transport(code), { me, state, epoch, save: saveHost }) }
+  return { code, session: new HostSession(transport(code), { me, state, epoch, save: saveHost }) as Session }
 }
 
 /** Join a room by code. If this device created it, resume as host. */
@@ -28,9 +28,9 @@ export function enterRoom(code: string, name: string): Session {
   const me = playerId()
   const saved = loadHost(code)
   if (saved && saved.state.hostId === me) {
-    return new HostSession(transport(code), { me, state: saved.state, epoch: saved.epoch, save: saveHost })
+    return new HostSession(transport(code), { me, state: saved.state, epoch: saved.epoch, save: saveHost }) as Session
   }
-  return new ClientSession(transport(code), { me, name })
+  return new ClientSession(transport(code), { me, name }) as Session
 }
 
 export function closeRoom(code: string, session: Session) {

@@ -1,10 +1,11 @@
-import type { Intent, PlayerId, PlayerView } from '../game/types'
+import type { AnyIntent, AnyView } from '../game/registry'
+import type { PlayerId } from '../game/types'
 
 /** Messages exchanged between devices. */
 export type Wire =
   | { k: 'hello'; pid: PlayerId; name: string }
-  | { k: 'intent'; intent: Intent }
-  | { k: 'view'; epoch: string; view: PlayerView; hostNow: number }
+  | { k: 'intent'; intent: AnyIntent }
+  | { k: 'view'; epoch: string; view: AnyView; hostNow: number }
   | { k: 'deny'; reason: 'full' }
   | { k: 'closed' }
 

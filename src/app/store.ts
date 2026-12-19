@@ -1,6 +1,6 @@
 // Device-local persistence: who I am, which room I was in, and (if I host)
 // the full room state so a reload or a locked phone doesn't end the game.
-import type { RoomState } from '../game/types'
+import type { AnyState } from '../game/registry'
 
 /** ?local = same-browser test mode: each tab is its own player. */
 export const LOCAL_MODE = new URLSearchParams(location.search).has('local')
@@ -47,7 +47,7 @@ export function saveName(name: string) {
 }
 
 export interface HostSave {
-  state: RoomState
+  state: AnyState
   epoch: string
   savedAt: number
 }
@@ -57,7 +57,7 @@ export function loadHost(code: string): HostSave | null {
   return s && Date.now() - s.savedAt < HOST_TTL_MS ? s : null
 }
 
-export function saveHost(state: RoomState, epoch: string) {
+export function saveHost(state: AnyState, epoch: string) {
   write(idStore, `sg:host:${state.code}`, { state, epoch, savedAt: Date.now() } satisfies HostSave)
 }
 

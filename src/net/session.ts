@@ -9,54 +9,58 @@
 // - Players are identified by a stable PlayerId stored on their device, so a
 //   reload, flaky Wi-Fi or a locked phone just reconnects into the same seat.
 
-import { reduce, viewFor, type Env } from '../game/imposter'
-import type { Action, Intent, PlayerId, PlayerView, RoomState } from '../game/types'
+import type { Env } from '../game/imposter'
+import { type AnyIntent, type AnyState, type AnyView, reduceAny, viewAny } from '../game/registry'
+import type { Intent, PlayerId, PlayerView, RoomState } from '../game/types'
 import { Emitter } from './emitter'
 import type { Transport, Unsub, Wire } from './transport'
 
 export type Status = 'connecting' | 'connected' | 'reconnecting' | 'full' | 'closed'
 
-export interface Snapshot {
-  view: PlayerView | null
+export interface Snapshot<V extends AnyView = AnyView> {
+  view: V | null
   status: Status
   /** Add to Date.now() to get the host's clock (timers use host time). */
   clockOffset: number
 }
 
-export interface Session {
+export interface Session<V extends AnyView = AnyView, I extends AnyIntent = AnyIntent> {
   readonly isHost: boolean
-  getSnapshot(): Snapshot
+  getSnapshot(): Snapshot<V>
   subscribe(cb: () => void): Unsub
-  send(intent: Intent): void
+  send(intent: I): void
   /** Leave on purpose: clients give up their seat, the host closes the room. */
   leave(): void
   /** Drop the connection only (e.g. before reconnecting). Keeps the seat. */
   disconnect(): void
 }
 
-export interface HostOptions {
+export interface HostOptions<S extends AnyState> {
   me: PlayerId
-  state: RoomState
+  state: S
   epoch: string
   now?: () => number
   rng?: () => number
-  save?: (state: RoomState, epoch: string) => void
+  save?: (state: S, epoch: string) => void
   /** Interval for timer checks; 0 disables (tests call tick()). */
   tickMs?: number
 }
 
-export class HostSession implements Session {
+// Defaults to the Imposter types so existing callers and tests stay simple.
+export class HostSession<S extends AnyState = RoomState, V extends AnyView = PlayerView, I extends AnyIntent = Intent>
+  implements Session<V, I>
+{
   readonly isHost = true
-  private state: RoomState
+  private state: S
   private peers = new Map<string, PlayerId>()
   private changed = new Emitter<[]>()
-  private snapshot: Snapshot
+  private snapshot: Snapshot<V>
   private unsubs: Unsub[] = []
   private timer: ReturnType<typeof setInterval> | undefined
 
   constructor(
     private t: Transport,
-    private o: HostOptions,
+    private o: HostOptions<S>,
   ) {
     this.state = o.state
     this.snapshot = this.makeSnapshot()
@@ -84,7 +88,7 @@ export class HostSession implements Session {
     return this.changed.on(cb)
   }
 
-  send(intent: Intent) {
+  send(intent: I) {
     this.dispatch({ type: 'intent', by: this.o.me, intent })
   }
 
@@ -107,8 +111,8 @@ export class HostSession implements Session {
     return { now: (this.o.now ?? Date.now)(), rng: this.o.rng ?? cryptoRandom }
   }
 
-  private dispatch(a: Action) {
-    const next = reduce(this.state, a, this.env())
+  private dispatch(a: Parameters<typeof reduceAny>[1]) {
+    const next = reduceAny(this.state, a, this.env()) as S
     if (next === this.state) return
     this.state = next
     this.o.save?.(next, this.o.epoch)
@@ -123,13 +127,13 @@ export class HostSession implements Session {
 
   private sendView(peer: string, pid: PlayerId) {
     this.t.send(
-      { k: 'view', epoch: this.o.epoch, view: viewFor(this.state, pid), hostNow: (this.o.now ?? Date.now)() },
+      { k: 'view', epoch: this.o.epoch, view: viewAny(this.state, pid), hostNow: (this.o.now ?? Date.now)() },
       peer,
     )
   }
 
-  private makeSnapshot(): Snapshot {
-    return { view: viewFor(this.state, this.o.me), status: 'connected', clockOffset: 0 }
+  private makeSnapshot(): Snapshot<V> {
+    return { view: viewAny(this.state, this.o.me) as V, status: 'connected', clockOffset: 0 }
   }
 
   private onMessage(m: Wire, from: string) {
@@ -169,10 +173,10 @@ export interface ClientOptions {
   helloMs?: number
 }
 
-export class ClientSession implements Session {
+export class ClientSession<V extends AnyView = PlayerView, I extends AnyIntent = Intent> implements Session<V, I> {
   readonly isHost = false
   private changed = new Emitter<[]>()
-  private snapshot: Snapshot = { view: null, status: 'connecting', clockOffset: 0 }
+  private snapshot: Snapshot<V> = { view: null, status: 'connecting', clockOffset: 0 }
   private host: string | null = null
   private epoch: string | null = null
   private unsubs: Unsub[] = []
@@ -205,12 +209,12 @@ export class ClientSession implements Session {
     return this.changed.on(cb)
   }
 
-  send(intent: Intent) {
+  send(intent: I) {
     this.t.send({ k: 'intent', intent }, this.host ?? undefined)
   }
 
   leave() {
-    this.send({ type: 'leave' })
+    this.send({ type: 'leave' } as I)
     // give the leave message a moment to go out before closing connections
     setTimeout(() => this.disconnect(), 150)
   }
@@ -233,7 +237,7 @@ export class ClientSession implements Session {
       if (!newer) return
       this.epoch = m.epoch
       this.host = from
-      this.set({ view: m.view, status: 'connected', clockOffset: m.hostNow - (this.o.now ?? Date.now)() })
+      this.set({ view: m.view as V, status: 'connected', clockOffset: m.hostNow - (this.o.now ?? Date.now)() })
     } else if (m.k === 'deny') {
       this.set({ status: 'full' })
     } else if (m.k === 'closed' && from === this.host) {
@@ -241,7 +245,7 @@ export class ClientSession implements Session {
     }
   }
 
-  private set(patch: Partial<Snapshot>) {
+  private set(patch: Partial<Snapshot<V>>) {
     this.snapshot = { ...this.snapshot, ...patch }
     this.changed.emit()
   }

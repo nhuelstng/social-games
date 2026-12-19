@@ -22,6 +22,7 @@ export const DEFAULT_SETTINGS: Settings = { category: MIXED, discussSeconds: 180
 
 export function createRoom(code: string, hostId: PlayerId, hostName: string): RoomState {
   return {
+    game: 'imposter',
     code,
     hostId,
     seq: 1,
@@ -287,6 +288,7 @@ function finish(s: RoomState, outcome: Outcome, _env: Env): RoomState {
 export function viewFor(s: RoomState, me: PlayerId): PlayerView {
   const r = s.round
   return {
+    game: 'imposter',
     code: s.code,
     hostId: s.hostId,
     seq: s.seq,
