@@ -1,20 +1,41 @@
-import { useEffect, useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import { canReachSignaling } from '../app/connect'
-import type { Session } from '../net/session'
+import type { GameId } from '../game/registry'
+import type { Intent, PlayerView } from '../game/types'
+import type { Session, Snapshot } from '../net/session'
 import { Mask, Scenery } from './art'
 import { useHostNow, useOnline, useSnapshot, useWakeLock } from './hooks'
 import { Lobby } from './Lobby'
 import { Round } from './Round'
+import { SkRoom } from './schafkopf/SkRoom'
 
 interface Props {
   code: string
+  game: GameId | null
   session: Session
   onLeave: () => void
 }
 
-export function Room({ code, session, onLeave }: Props) {
-  const { view, status, clockOffset } = useSnapshot(session)
+export function Room({ code, game, session, onLeave }: Props) {
+  const snap = useSnapshot(session)
+  // The view says which game the host runs; before it arrives, trust the link.
+  const g = snap.view?.game ?? game
+  if (g === 'schafkopf') return <SkRoom code={code} session={session} snap={snap} onLeave={onLeave} />
+  return <ImposterRoom code={code} session={session} snap={snap} onLeave={onLeave} />
+}
+
+interface GameRoomProps {
+  code: string
+  session: Session
+  snap: Snapshot
+  onLeave: () => void
+}
+
+function ImposterRoom({ code, session, snap, onLeave }: GameRoomProps) {
+  const { status, clockOffset } = snap
+  const view = snap.view?.game === 'imposter' ? (snap.view as PlayerView) : null
   const now = useHostNow(clockOffset)
+  const send = (i: Intent) => session.send(i)
   const [confirmLeave, setConfirmLeave] = useState(false)
   useWakeLock(true)
 
@@ -42,9 +63,9 @@ export function Room({ code, session, onLeave }: Props) {
       {!view || status === 'closed' || status === 'full' ? (
         <Connecting code={code} status={status} onLeave={onLeave} />
       ) : round ? (
-        <Round view={view} round={round} now={now} send={(i) => session.send(i)} />
+        <Round view={view} round={round} now={now} send={send} />
       ) : (
-        <Lobby view={view} send={(i) => session.send(i)} />
+        <Lobby view={view} send={send} />
       )}
 
       {confirmLeave && (
@@ -70,7 +91,7 @@ export function Room({ code, session, onLeave }: Props) {
 }
 
 /** Says nothing while the connection is fine; only problems are worth the space. */
-function Status({ status }: { status: string }) {
+export function Status({ status }: { status: string }) {
   const online = useOnline()
   const problem = !online
     ? 'No internet'
@@ -90,7 +111,17 @@ function Status({ status }: { status: string }) {
   ) : null
 }
 
-function Connecting({ code, status, onLeave }: { code: string; status: string; onLeave: () => void }) {
+export function Connecting({
+  code,
+  status,
+  onLeave,
+  art = <Mask face="hidden" size={120} />,
+}: {
+  code: string
+  status: string
+  onLeave: () => void
+  art?: ReactNode
+}) {
   const [slow, setSlow] = useState(false)
   const [blocked, setBlocked] = useState(false)
   useEffect(() => {
@@ -102,7 +133,7 @@ function Connecting({ code, status, onLeave }: { code: string; status: string; o
   if (status === 'full' || status === 'closed') {
     return (
       <div className="content center">
-        <Mask face="hidden" size={120} />
+        {art}
         <h2>{status === 'full' ? 'This room is full' : 'The room was closed'}</h2>
         <p className="lede">
           {status === 'full'
@@ -117,9 +148,7 @@ function Connecting({ code, status, onLeave }: { code: string; status: string; o
   }
   return (
     <div className="content center">
-      <div className="searching">
-        <Mask face="hidden" size={120} />
-      </div>
+      <div className="searching">{art}</div>
       <h2>Finding room {code}…</h2>
       {slow && blocked ? (
         <p className="lede">

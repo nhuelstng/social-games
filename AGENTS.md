@@ -26,9 +26,16 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
 
 ## Architektur
 
-- `src/game/` – reiner, deterministischer Reducer (`reduce(state, action, env)`)
-  für Lobby → reveal → discuss → vote → guess → result. `viewFor()` erzeugt pro
-  Spieler eine Sicht ohne fremde Geheimnisse. Tests: `imposter.test.ts`.
+- `src/game/` – reine, deterministische Reducer (`reduce(state, action, env)`),
+  einer pro Spiel. `viewFor()` erzeugt pro Spieler eine Sicht ohne fremde
+  Geheimnisse. `registry.ts` wählt den Reducer über `state.game`; jede View trägt
+  `game`, damit Clients den passenden Screen zeigen.
+  - Imposter: Lobby → reveal → discuss → vote → guess → result (`imposter.test.ts`).
+  - Schafkopf (`schafkopf/`): genau 4 Spieler, lobby → [knock] → bid → play →
+    result. Sauspiel, Wenz, Solo, Tout, Sie, optional Geier/Farbwenz, Ramsch oder
+    Zusammenwerfen (Hausregel), Klopfen/Kontra/Re, Laufende/Schneider/Schwarz.
+    Die View enthält `legal` und `bidOptions`, die UI rechnet keine Regeln.
+    Host kann für Offline-Spieler ziehen (`autoplay`). Tests: `schafkopf.test.ts`.
 - `src/net/` – host-autoritative Sessions über ein `Transport`-Interface.
   Der Host (Ersteller des Raums) hält den vollen State, Clients senden nur
   Intents. Jede View trägt `(epoch, seq)`; ältere werden verworfen. Stabile
@@ -38,14 +45,31 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
 - Transports: `trystero.ts` (WebRTC, Signaling über öffentliche Nostr-Relays,
   verschlüsselt mit dem Raumcode), `broadcast.ts` (BroadcastChannel, `?local`
   im URL ⇒ jeder Tab ist ein eigener Spieler), `memory.ts` (Tests).
-- `src/ui/` – „Papercut Night“-Design, mobile first. Raumcode steht im Hash
-  (`#/ABCD`), damit Links einladen und Reloads automatisch rejoinen.
+- `src/ui/` – „Papercut Night“-Design, mobile first. Raumcode und Spiel stehen
+  im Hash (`#/ABCD/schafkopf`; alte `#/ABCD`-Links gehen weiter), damit Links
+  einladen und Reloads automatisch rejoinen. Schafkopf (`ui/schafkopf/`):
+  Wirtsstube-Look (Entwurf B1 + Wirtshausschild „Eisenring mit Sau“, siehe
+  `proposals/schafkopf/`), ab 900px Desktop-Layout mit Tafel und Spielzettel.
+- `window.__sg` – Automations-Hook (`snapshot()`, `send(intent)`) für E2E und
+  den MCP-Server; zeigt nur, was der Spieler ohnehin sieht.
 
 ## Entwicklung
 
 - Node 22 via `mise` (`mise.toml`). `npm run dev`, `npm test`, `npm run build`.
 - Lokal mehrspielern: `http://localhost:5173/social-games/?local` in mehreren Tabs.
 - E2E (Playwright/Python, Dev-Server muss laufen):
-  `uv run --with playwright python e2e/play_local.py` (ganze Runde, 4 Tabs) und
+  `uv run --with playwright python e2e/play_local.py` (Imposter, ganze Runde, 4 Tabs),
+  `e2e/schafkopf_local.py` (Schafkopf, ein Spiel über die UI; `W=1440 H=860` für Desktop) und
   `e2e/webrtc.py` (echtes WebRTC zwischen zwei isolierten Browsern; in VMs
   Chromium mit `--disable-features=WebRtcHideLocalIpsWithMdns`).
+
+## KI-Mitspieler (Schafkopf)
+
+- `mcp-server/schafkopf_table.py` – MCP-Server (in `.mcp.json` registriert, läuft
+  über `uv`, `mcp<2` + Playwright). Jeder Spieler ist ein eigener headless
+  Browser-Kontext auf der deployten Seite (`SG_BASE` zum Überschreiben, z. B. Dev-Server).
+  Tools: `join`, `wait` (blockiert bis man dran ist), `knock`, `bid`, `play`,
+  `kontra_re`, `state`, `leave`, `create_room`, `next_game`.
+- `.claude/agents/schafkopf-player.md` – Haiku-Agent, der einen Platz spielt.
+  Nutzung: Raum auf der Seite erstellen, dann z. B. „spawn 3 schafkopf-player
+  agents for room ABCD“ (je ein Agent mit eigenem Namen).

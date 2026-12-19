@@ -5,9 +5,9 @@ import type { Intent, PlayerView } from '../game/types'
 import { CATEGORY_NAMES, MIXED } from '../game/words'
 import { Token } from './art'
 
-export function joinLink(code: string): string {
+export function joinLink(code: string, game: string = 'imposter'): string {
   const local = new URLSearchParams(location.search).has('local') ? '?local' : ''
-  return `${location.origin}${location.pathname}${local}#/${code}`
+  return `${location.origin}${location.pathname}${local}#/${code}/${game}`
 }
 
 export function Lobby({ view, send }: { view: PlayerView; send: (i: Intent) => void }) {
@@ -67,10 +67,10 @@ export function Lobby({ view, send }: { view: PlayerView; send: (i: Intent) => v
   )
 }
 
-function Share({ code }: { code: string }) {
+export function Share({ code, game }: { code: string; game?: string }) {
   const [qr, setQr] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
-  const link = joinLink(code)
+  const link = joinLink(code, game)
 
   const share = async () => {
     const data = { title: 'Join my game', text: `Join my game: room ${code}`, url: link }

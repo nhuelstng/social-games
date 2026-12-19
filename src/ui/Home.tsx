@@ -2,15 +2,19 @@ import { useRef, useState } from 'react'
 import { CODE_LENGTH, normalizeCode, savedName } from '../app/store'
 import { MAX_NAME } from '../game/imposter'
 import { Scenery } from './art'
+import type { GameInfo } from './games'
+import { Sign } from './schafkopf/art'
 
 interface Props {
   invitedCode: string | null
+  /** null: an invite link that doesn't say which game (older links). */
+  game: GameInfo | null
   onCreate: (name: string) => void
   onJoin: (code: string, name: string) => void
   onBack: () => void
 }
 
-export function Home({ invitedCode, onCreate, onJoin, onBack }: Props) {
+export function Home({ invitedCode, game, onCreate, onJoin, onBack }: Props) {
   const [name, setName] = useState(savedName)
   const [code, setCode] = useState(invitedCode ?? '')
   const [nudge, setNudge] = useState<'name' | 'code' | null>(null)
@@ -35,22 +39,25 @@ export function Home({ invitedCode, onCreate, onJoin, onBack }: Props) {
   }
 
   return (
-    <main className="screen home">
-      <Scenery moon="top" />
+    <main className={`screen home ${game?.id === 'schafkopf' ? 'sk-home' : ''}`}>
+      {game?.id === 'schafkopf' ? (
+        <div className="sk-home-wall" aria-hidden>
+          <Sign className="sk-home-sign" />
+        </div>
+      ) : (
+        <Scenery moon="top" />
+      )}
       <div className="content">
         <button className="link back-link" onClick={onBack}>
           ← All games
         </button>
-        <h1 className="title">Imposter</h1>
+        <h1 className="title">{game?.name ?? 'Join a game'}</h1>
         {invitedCode ? (
           <p className="lede">
             You're invited to room <b className="inline-code">{invitedCode}</b>. Enter your name to join.
           </p>
         ) : (
-          <p className="lede">
-            A word game for 3 to 12 people in the same room. Everyone gets the same secret word except one player,
-            and the rest of you have to work out who it is. Each person plays on their own phone.
-          </p>
+          <p className="lede">{game?.lede}</p>
         )}
 
         <label className="field">
