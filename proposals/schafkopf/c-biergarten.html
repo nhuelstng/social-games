@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>C. Biergarten bei Nacht</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,500&family=Karla:wght@400;600;700&display=swap" />
+<style>
+:root { --night: #1a2233; --l1: #24304a; --l2: #2f3e5e; --l3: #3f5275; --moon: #f1e3c0; --ember: #e07a4f;
+  --paper: #efe6d2; --paper-ink: #222a38; --muted: #a9a497; --soft: #c9c2b2;
+  --serif: 'Cormorant Garamond', Georgia, serif; --sans: Karla, system-ui, sans-serif; }
+* { box-sizing: border-box; margin: 0; }
+body { background: #131a28; color: var(--paper); font-family: var(--sans); -webkit-font-smoothing: antialiased; }
+.app { overflow: hidden; background: radial-gradient(ellipse at 70% 0%, #222c42, var(--night) 60%); }
+.sky { position: absolute; inset: 0 0 auto; height: 190px; z-index: -1; }
+.sky svg { width: 100%; height: 100%; display: block; }
+.bulb { animation: glow 3.6s ease-in-out infinite; }
+.bulb:nth-child(2n) { animation-delay: -1.2s; } .bulb:nth-child(3n) { animation-delay: -2.4s; }
+@keyframes glow { 50% { opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { .bulb { animation: none; } }
+.spacer { height: 84px; }
+/* long beer-garden table seen from above: planks across, gravel around */
+.app::before { content: ''; position: absolute; inset: 190px 0 0; z-index: -2;
+  background: radial-gradient(circle, #2b3550 1px, transparent 1.5px) 0 0/9px 9px, #1f2738; }
+.surface { inset: 4px 34px 0; background:
+  repeating-linear-gradient(90deg, #4a4456 0 30px, #2e2a38 30px 33px);
+  box-shadow: 0 9px 0 #12161f, -6px 0 0 #2a2633, 6px 0 0 #2a2633;
+  clip-path: polygon(0 .5%, 30% 0, 100% .8%, 99.6% 99.4%, 50% 100%, .5% 99.6%); }
+.surface::after { content: ''; position: absolute; inset: 0;
+  background: radial-gradient(ellipse at 50% 30%, rgba(241,200,120,.22), transparent 65%); }
+.seat .tag { background: var(--l1); box-shadow: 2px 3px 0 rgba(0,0,0,.35); }
+.seat.left { left: -4px; } .seat.right { right: -4px; }
+.mass { position: absolute; width: 34px; z-index: 1; }
+</style></head>
+<body><main class="app" id="app"></main>
+<script type="module">
+import { renderTable } from './table.js'
+const MASS = `<svg class="mass" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="15" fill="#d9c9a0" opacity=".25"/><circle cx="20" cy="20" r="12" fill="#e2a83e"/><circle cx="20" cy="20" r="10" fill="#f1e3c0"/><circle cx="17" cy="17" r="2" fill="#fff" opacity=".7"/><rect x="31" y="16" width="8" height="8" rx="3" fill="#d9c9a0" opacity=".4"/></svg>`
+renderTable(document.getElementById('app'), { top: `
+<div class="sky" aria-hidden="true"><svg viewBox="0 0 390 190" preserveAspectRatio="xMidYMin slice">
+  <g fill="#f1e3c0" opacity=".6"><circle cx="40" cy="30" r="1.2"/><circle cx="120" cy="16" r="1"/><circle cx="210" cy="40" r="1.2"/><circle cx="300" cy="22" r="1"/><circle cx="360" cy="60" r="1.2"/></g>
+  <circle cx="330" cy="58" r="20" fill="#f1e3c0"/>
+  <!-- Maibaum in the distance -->
+  <g transform="translate(250 54)">
+    <rect x="-2.5" y="0" width="5" height="150" fill="#3f5275"/>
+    <path d="M-2.5 20 h5 v10 h-5z M-2.5 44 h5 v10 h-5z M-2.5 68 h5 v10 h-5z M-2.5 92 h5 v10 h-5z" fill="#7f97bb"/>
+    <path d="M-18 4 C-8 -4 8 -4 18 4 L14 6 C6 0 -6 0 -14 6Z" fill="#3f5275"/>
+    <path d="M-16 40 h32 M-13 64 h26" stroke="#3f5275" stroke-width="2"/>
+  </g>
+  <path d="M0 150 C60 120 120 140 200 132 C280 124 330 140 390 128 V190 H0Z" fill="#24304a"/>
+  <!-- chestnut canopy -->
+  <path d="M0 0 H180 C170 20 150 28 130 26 C120 44 96 48 80 38 C66 56 40 54 30 42 C18 52 6 50 0 46Z" fill="#2f3e5e"/>
+  <path d="M0 0 H130 C122 14 104 18 92 14 C84 28 62 30 52 22 C40 34 18 32 0 26Z" fill="#3f5275"/>
+  <path d="M270 0 H390 V40 C380 48 360 46 352 36 C340 46 318 42 312 30 C296 34 280 24 280 12Z" fill="#2f3e5e"/>
+  <!-- string of lights -->
+  <g transform="translate(0 30)">
+  <path d="M-4 30 C80 70 160 74 230 52 C280 36 330 50 394 34" stroke="#3f5275" stroke-width="1.2" fill="none"/>
+  <g fill="#f3c86d">
+    <circle class="bulb" cx="20" cy="40" r="3.4"/><circle class="bulb" cx="55" cy="54" r="3.4"/><circle class="bulb" cx="92" cy="63" r="3.4"/>
+    <circle class="bulb" cx="130" cy="67" r="3.4"/><circle class="bulb" cx="168" cy="66" r="3.4"/><circle class="bulb" cx="204" cy="59" r="3.4"/>
+    <circle class="bulb" cx="262" cy="44" r="3.4"/><circle class="bulb" cx="300" cy="42" r="3.4"/><circle class="bulb" cx="340" cy="45" r="3.4"/><circle class="bulb" cx="376" cy="38" r="3.4"/>
+  </g></g>
+</svg></div><div class="spacer"></div>` })
+// a Maß next to each player
+const t = document.querySelector('.table')
+t.insertAdjacentHTML('beforeend', MASS.replace('class="mass"', 'class="mass" style="left:30%;top:22px"') + MASS.replace('class="mass"', 'class="mass" style="left:42px;top:31%"') + MASS.replace('class="mass"', 'class="mass" style="right:42px;top:62%"'))
+</script></body></html>

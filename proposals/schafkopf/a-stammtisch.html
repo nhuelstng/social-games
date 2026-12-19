@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>A. Stammtisch bei Nacht</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,500&family=Karla:wght@400;600;700&display=swap" />
+<style>
+:root { --night: #1a2233; --l1: #24304a; --l2: #2f3e5e; --l3: #3f5275; --moon: #f1e3c0; --ember: #e07a4f;
+  --paper: #efe6d2; --paper-ink: #222a38; --muted: #a9a497; --soft: #c9c2b2;
+  --serif: 'Cormorant Garamond', Georgia, serif; --sans: Karla, system-ui, sans-serif; }
+* { box-sizing: border-box; margin: 0; }
+body { background: #131a28; color: var(--paper); font-family: var(--sans); -webkit-font-smoothing: antialiased; }
+.app { background: radial-gradient(ellipse at 50% 10%, #222c42, var(--night) 65%); overflow: hidden; }
+
+/* wall strip: window with moon, antlers, the lamp cord */
+.wall { position: relative; height: 92px; margin: 4px -14px -26px; z-index: 0; }
+.wall svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+/* top-down round table, cut from layered paper, lit by the lamp */
+.surface { inset: 6px -40px 0; }
+.table { min-height: 430px; }
+.surface::before, .surface::after { content: ''; position: absolute; border-radius: 50%; }
+.surface::before { inset: 0; background: #2a2433; box-shadow: 0 10px 0 #151a26, 0 0 0 10px #241f2c; }
+.surface::after { inset: 18px; background:
+  radial-gradient(ellipse at 50% 42%, rgba(241,227,192,.22), transparent 62%),
+  repeating-radial-gradient(ellipse at 50% 50%, #3a3040 0 9px, #362d3c 9px 18px);
+  box-shadow: inset 0 0 0 3px #4a3d4c; }
+.seat .tag { background: var(--l1); box-shadow: 2px 3px 0 rgba(0,0,0,.35); }
+
+</style></head>
+<body><main class="app" id="app"></main>
+<script type="module">
+import { renderTable } from './table.js'
+renderTable(document.getElementById('app'), { top: `
+<div class="wall" aria-hidden="true"><svg viewBox="0 0 390 92" preserveAspectRatio="xMidYMid slice">
+  <rect x="268" y="6" width="84" height="70" fill="#24304a"/>
+  <circle cx="320" cy="30" r="13" fill="#f1e3c0"/>
+  <circle cx="290" cy="20" r="1.2" fill="#f1e3c0"/><circle cx="340" cy="56" r="1.2" fill="#f1e3c0"/>
+  <path d="M268 6h84v70h-84z M308 6v70 M268 40h84" fill="none" stroke="#3f5275" stroke-width="5"/>
+  <path d="M262 76 h96 v6 h-96z" fill="#3f5275"/>
+  <g fill="#3f5275" transform="translate(84 6)">
+    <ellipse cx="30" cy="40" rx="10" ry="13"/>
+    <path d="M24 32 C14 26 8 14 10 2 L13 2 C13 10 16 18 22 22 C20 14 20 8 22 4 L25 5 C24 12 25 20 28 27Z"/>
+    <path d="M36 32 C46 26 52 14 50 2 L47 2 C47 10 44 18 38 22 C40 14 40 8 38 4 L35 5 C36 12 35 20 32 27Z"/>
+    <path d="M14 14 L4 12 L5 9 L15 11Z M46 14 L56 12 L55 9 L45 11Z"/>
+  </g>
+  <path d="M195 0 V60" stroke="#3f5275" stroke-width="2"/>
+  <path d="M175 72 C175 62 183 58 195 58 C207 58 215 62 215 72Z" fill="#3f5275"/>
+  <ellipse cx="195" cy="73" rx="12" ry="3" fill="#f1e3c0"/>
+</svg></div>` })
+</script></body></html>

@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "schafkopf-table": {
+      "command": "uv",
+      "args": ["run", "--with", "mcp<2", "--with", "playwright", "python", "mcp-server/schafkopf_table.py"]
+    }
+  }
+}

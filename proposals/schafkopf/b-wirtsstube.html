@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>B. Wirtsstube</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,500&family=Karla:wght@400;600;700&display=swap" />
+<style>
+:root { --night: #1a2233; --l1: #24304a; --l2: #2f3e5e; --l3: #3f5275; --moon: #f1e3c0; --ember: #e07a4f;
+  --paper: #efe6d2; --paper-ink: #222a38; --muted: #b8a993; --soft: #d6c9b2;
+  --wood-d: #2b1f19; --wood: #3a2a20; --wood-l: #4b3627; --kachel: #3d5a4c;
+  --serif: 'Cormorant Garamond', Georgia, serif; --sans: Karla, system-ui, sans-serif; }
+* { box-sizing: border-box; margin: 0; }
+body { background: var(--wood-d); color: var(--paper); font-family: var(--sans); -webkit-font-smoothing: antialiased; }
+/* wood panelling: vertical planks, a dado rail, darker wainscot below */
+.app { overflow: hidden; background:
+  linear-gradient(to bottom, transparent 0 128px, #1f1712 128px 136px, transparent 136px),
+  repeating-linear-gradient(90deg, var(--wood) 0 46px, #33251c 46px 48px, var(--wood-l) 48px 49px, var(--wood) 49px 94px, #2e2119 94px 96px); }
+.app::after { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(ellipse at 50% 55%, rgba(241,227,192,.14), transparent 60%), linear-gradient(transparent 70%, rgba(0,0,0,.35)); }
+
+.wall { position: relative; height: 96px; margin: 2px -14px -10px; }
+.wall svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+/* the table: scrubbed wood top with a blue-white Rauten runner */
+.surface { inset: 0 -6px; background:
+  repeating-linear-gradient(0deg, #6b4c34 0 22px, #5e422d 22px 23px, #73533a 23px 44px, #5a3f2b 44px 45px);
+  border-radius: 14px; box-shadow: 0 8px 0 #1a130f, inset 0 0 0 4px #7d5d42, inset 0 0 60px rgba(0,0,0,.35);
+  clip-path: polygon(0 1%, 20% 0, 60% .6%, 100% 0, 99.4% 99%, 70% 100%, 30% 99.4%, .4% 100%); }
+.surface::before { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 180px; transform: translateX(-50%);
+  background: conic-gradient(from 45deg, #e9e1cc 0 25%, #7f97bb 0 50%, #e9e1cc 0 75%, #7f97bb 0) 0 0/18px 18px;
+  box-shadow: inset 0 0 0 6px #e9e1cc, 0 0 0 2px rgba(0,0,0,.15); opacity: .72; }
+.surface::after { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 50%, transparent 40%, rgba(30,20,14,.35)); }
+.seat .tag { background: var(--wood-d); box-shadow: 2px 3px 0 rgba(0,0,0,.4); }
+.seat .tricks { color: #f0e3c8; background: rgba(43,31,25,.88); padding: 0 8px; border-radius: 2px; }
+.trick .slot { border-color: rgba(34,42,56,.5); }
+.call { background: #f4ecd8; }
+.game-no { color: var(--moon); }
+</style></head>
+<body><main class="app" id="app"></main>
+<script type="module">
+import { renderTable } from './table.js'
+renderTable(document.getElementById('app'), { top: `
+<div class="wall" aria-hidden="true"><svg viewBox="0 0 390 96" preserveAspectRatio="xMidYMid slice">
+  <!-- slate with chalk tally -->
+  <rect x="20" y="10" width="132" height="76" rx="3" fill="#6b4c34"/>
+  <rect x="26" y="16" width="120" height="64" fill="#26302e"/>
+  <g font-family="Karla, sans-serif" font-size="11" fill="#e8e3d6" opacity=".9">
+    <text x="34" y="32">Sepp</text><text x="34" y="47">Mara</text><text x="34" y="62">Vroni</text><text x="34" y="76">You</text>
+  </g>
+  <g stroke="#e8e3d6" stroke-width="1.4" stroke-linecap="round" opacity=".85">
+    <path d="M80 23v10M85 23v10M90 23v10M95 23v10M77 32l22-8"/>
+    <path d="M80 38v10M85 38v10"/>
+    <path d="M80 53v10M85 53v10M90 53v10"/>
+    <path d="M80 67v10M85 67v10M90 67v10M95 67v10"/>
+  </g>
+  <!-- window with moon -->
+  <rect x="172" y="8" width="64" height="74" fill="#1a2233"/>
+  <circle cx="214" cy="28" r="9" fill="#f1e3c0"/>
+  <path d="M172 8h64v74h-64z M204 8v74 M172 44h64" fill="none" stroke="#5e422d" stroke-width="5"/>
+  <path d="M168 0 h8 v86 h-8z M232 0 h8 v86 h-8z" fill="#3d5a4c" opacity=".0"/>
+  <!-- Kachelofen corner -->
+  <g transform="translate(270 4)">
+    <rect width="104" height="92" fill="#2f4a3e"/>
+    <g fill="#3d5a4c" stroke="#25392f" stroke-width="2">
+      <rect x="4" y="4" width="30" height="26" rx="3"/><rect x="37" y="4" width="30" height="26" rx="3"/><rect x="70" y="4" width="30" height="26" rx="3"/>
+      <rect x="4" y="33" width="30" height="26" rx="3"/><rect x="37" y="33" width="30" height="26" rx="3"/><rect x="70" y="33" width="30" height="26" rx="3"/>
+      <rect x="4" y="62" width="30" height="26" rx="3"/><rect x="37" y="62" width="30" height="26" rx="3"/><rect x="70" y="62" width="30" height="26" rx="3"/>
+    </g>
+    <g fill="#5d7a6a"><circle cx="19" cy="17" r="4"/><circle cx="52" cy="17" r="4"/><circle cx="85" cy="17" r="4"/><circle cx="19" cy="46" r="4"/><circle cx="52" cy="46" r="4"/><circle cx="85" cy="46" r="4"/></g>
+  </g>
+</svg></div>` })
+</script></body></html>

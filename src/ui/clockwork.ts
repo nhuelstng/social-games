@@ -12,6 +12,8 @@ const RING = 166
 
 export interface DialGame {
   name: string
+  /** SVG markup for the slot (dark on cream). Defaults to the mask. */
+  icon?: string
 }
 
 export interface Clockwork {
@@ -221,7 +223,7 @@ export function mountClockwork(
     b.tabIndex = -1
     const [x, y] = polar(200, 200, RING, i * STEP)
     Object.assign(b.style, { left: `calc(${x / 4}% - 5.75%)`, top: `calc(${y / 4}% - 5.75%)` })
-    b.innerHTML = `<span class="cw-face">${g ? MASK : LOCK}</span>`
+    b.innerHTML = `<span class="cw-face">${g ? (g.icon ?? MASK) : LOCK}</span>`
     b.dataset.i = String(i)
     dial.append(b)
     slots.push(b)

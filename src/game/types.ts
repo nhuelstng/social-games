@@ -43,6 +43,7 @@ export interface Outcome {
 }
 
 export interface RoomState {
+  game?: 'imposter'
   code: string
   hostId: PlayerId
   /** Monotonic version, bumped on every change. Clients ignore older states. */
@@ -77,6 +78,7 @@ export type Action =
 
 /** What a single player is allowed to see. Secrets of others are stripped. */
 export interface PlayerView {
+  game: 'imposter'
   code: string
   hostId: PlayerId
   seq: number

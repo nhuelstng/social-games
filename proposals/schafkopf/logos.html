@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Schafkopf – logo drafts</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,500&family=Karla:wght@400;600;700&display=swap" />
+<style>
+:root { --serif: 'Cormorant Garamond', Georgia, serif; }
+* { box-sizing: border-box; margin: 0; }
+body { background: radial-gradient(ellipse at 70% 0%, #222c42, #1a2233 60%) fixed; color: #efe6d2; font: 15px/1.5 Karla, system-ui, sans-serif; padding: 26px 18px 40px; }
+h1 { font: 700 32px var(--serif); color: #f1e3c0; }
+.lead { color: #a9a497; max-width: 640px; margin: 4px 0 22px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 18px; }
+.opt { background: #24304a; padding: 18px; box-shadow: 3px 5px 0 rgba(0,0,0,.4);
+  clip-path: polygon(0 1%, 40% 0, 100% 1.2%, 99.4% 99%, 60% 100%, .4% 99.4%); }
+.opt h2 { font: 700 23px var(--serif); color: #f1e3c0; }
+.opt p { color: #c9c2b2; font-size: 14px; margin: 2px 0 12px; }
+.hero { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
+.hero svg { width: 120px; height: 120px; flex: none; }
+.word { font: 700 34px/1 var(--serif); color: #f1e3c0; }
+.word small { display: block; font: italic 500 16px var(--serif); color: #a9a497; margin-top: 4px; }
+.uses { display: flex; align-items: center; gap: 18px; font-size: 12px; color: #a9a497; }
+.uses figure { display: flex; flex-direction: column; align-items: center; gap: 4px; margin: 0; }
+.slot { width: 50px; height: 50px; border-radius: 50%; background: #efe6d2; display: grid; place-items: center; box-shadow: 0 0 0 4px #2f3e5e, 2px 3px 0 4px rgba(0,0,0,.3); }
+.slot svg { width: 34px; height: 34px; }
+.fav { width: 32px; height: 32px; border-radius: 7px; background: #1a2233; display: grid; place-items: center; overflow: hidden; box-shadow: 0 0 0 1px #3f5275; }
+.fav svg { width: 28px; height: 28px; }
+.fav.s { width: 16px; height: 16px; border-radius: 3px; } .fav.s svg { width: 15px; height: 15px; }
+.mask { opacity: .85; }
+</style></head><body>
+<h1>Schafkopf logo drafts</h1>
+<p class="lead">Each mark shown large with the wordmark, as it would sit in the game dial next to the Imposter mask (dark on cream), and as a favicon at 32 and 16 px.</p>
+<div class="grid" id="grid"></div>
+<script type="module">
+import { SUITS } from './cards.js'
+const MASK = `<svg viewBox="0 0 200 260"><path d="M100 10 C160 10 190 60 185 120 C180 190 140 250 100 250 C60 250 20 190 15 120 C10 60 40 10 100 10Z" fill="#222a38"/><path d="M50 110 Q70 90 92 112 Q70 124 50 110Z M150 110 Q130 90 108 112 Q130 124 150 110Z M80 180 Q100 196 120 180 L120 186 Q100 202 80 186Z" fill="#efe6d2"/></svg>`
+
+// c = { wool, face, eye, ... } so each mark works light-on-dark and dark-on-cream
+const LOGOS = [
+  {
+    id: 'sheep', name: '1. Schafkopf, literally',
+    note: 'A cut-paper sheep head with a Herz card tucked behind one ear. Plays on the name, reads at any size, and sits next to the Imposter mask as a sibling face.',
+    mark: (c) => `<svg viewBox="0 0 100 100">
+      <g transform="translate(5 6) rotate(20 78 40)"><rect x="66" y="16" width="24" height="36" rx="3" fill="${c.card}" stroke="${c.cardEdge}" stroke-width="1.5"/>
+      <g transform="translate(70.5 25) scale(.38)">${SUITS.herz.svg}</g></g>
+      <g fill="${c.wool}"><circle cx="30" cy="34" r="14"/><circle cx="50" cy="25" r="16"/><circle cx="70" cy="34" r="14"/><circle cx="26" cy="50" r="11"/><circle cx="74" cy="50" r="11"/></g>
+      <path d="M32 48 C21 44 12 49 9 56 C19 60 28 57 34 54Z M68 48 C79 44 88 49 91 56 C81 60 72 57 66 54Z" fill="${c.face}"/>
+      <path d="M50 34 C63 34 69 46 67 61 C65 77 58 88 50 88 C42 88 35 77 33 61 C31 46 37 34 50 34Z" fill="${c.face}"/>
+      <g fill="${c.wool}"><circle cx="43" cy="37" r="7"/><circle cx="57" cy="37" r="7"/><circle cx="50" cy="33" r="8"/></g>
+      <path d="M38 56 Q43 51 48 57 Q43 60 38 56Z M62 56 Q57 51 52 57 Q57 60 62 56Z" fill="${c.eye}"/>
+      <path d="M45 76 Q50 80 55 76" stroke="${c.eye}" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+    </svg>`,
+    dark: { wool: '#efe6d2', face: '#222a38', eye: '#efe6d2', card: '#f1e3c0', cardEdge: '#c9a24a' },
+    slot: { wool: '#8a9ab8', face: '#222a38', eye: '#efe6d2', card: '#fff8e8', cardEdge: '#222a38' },
+  },
+  {
+    id: 'rosette', name: '2. Four-suit rosette',
+    note: 'Eichel, Gras, Herz and Schellen around a brass rivet, like a carved inlay on a Stammtisch. Unmistakably the Bavarian deck, but busy at 16 px.',
+    mark: (c) => `<svg viewBox="0 0 100 100">
+      <circle cx="50" cy="50" r="47" fill="${c.ring}"/><circle cx="50" cy="50" r="41" fill="none" stroke="${c.line}" stroke-width="1.5" stroke-dasharray="3 3"/>
+      <g transform="translate(36 8) scale(.7)">${SUITS.eichel.svg}</g>
+      <g transform="translate(64 36) scale(.7)">${SUITS.schellen.svg}</g>
+      <g transform="translate(36 64) scale(.7)">${SUITS.herz.svg}</g>
+      <g transform="translate(8 36) scale(.7)">${SUITS.gras.svg}</g>
+      <path d="M50 42 L58 50 L50 58 L42 50Z" fill="${c.mid}"/></svg>`,
+    dark: { ring: '#efe6d2', line: '#c9b98f', mid: '#e07a4f' },
+    slot: { ring: 'none', line: '#8a9ab8', mid: '#e07a4f' },
+  },
+  {
+    id: 'schild', name: '3. Wirtshausschild',
+    note: 'A wrought-iron inn sign hanging from its bracket, with a Herz on the board. The most "Wirtshaus" of the four; works as a header, weaker as a tiny icon.',
+    mark: (c) => `<svg viewBox="0 0 100 100">
+      <rect x="6" y="8" width="6" height="26" rx="1" fill="${c.iron}"/>
+      <path d="M12 14 H88 M12 26 C30 26 34 14 50 14" stroke="${c.iron}" stroke-width="3.2" fill="none" stroke-linecap="round"/>
+      <path d="M50 14 C58 14 60 22 54 24 C49 25 48 19 52 19" stroke="${c.iron}" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+      <path d="M84 6 C92 6 94 14 88 14" stroke="${c.iron}" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+      <path d="M34 14 V30 M78 14 V30" stroke="${c.iron}" stroke-width="2"/>
+      <path d="M26 34 C26 28 30 28 34 28 H78 C82 28 86 28 86 34 V84 C86 90 82 92 78 92 H34 C30 92 26 90 26 84Z" fill="${c.board}"/>
+      <path d="M31 36 H81 V87 H31Z" fill="none" stroke="${c.trim}" stroke-width="1.6"/>
+      <g transform="translate(40 44) scale(.8)">${SUITS.herz.svg}</g>
+      <path d="M36 80 H76" stroke="${c.trim}" stroke-width="2" stroke-dasharray="4 3"/></svg>`,
+    dark: { iron: '#8a9ab8', board: '#efe6d2', trim: '#c9a24a' },
+    slot: { iron: '#222a38', board: '#fff8e8', trim: '#8a6a4a' },
+  },
+  {
+    id: 'sau', name: '4. Die Sau',
+    note: 'The boar from the ace, standing on a card with an acorn. The Sau is the card everyone fights over in a Sauspiel, so players will get the joke.',
+    mark: (c) => `<svg viewBox="0 0 100 100">
+      <g transform="rotate(-8 50 50)"><rect x="22" y="10" width="56" height="82" rx="6" fill="${c.card}" stroke="${c.edge}" stroke-width="2"/>
+      <g transform="translate(25 30) scale(.84)" fill="${c.ink}">
+        <path d="M8 22 C8 14 16 10 28 10 C38 10 44 12 48 16 L55.5 18.5 L55.5 23.5 L50 24 C48 28 44 30 42 30 L42 36.5 L38.2 36.5 L37 30.5 L21 30.5 L19.6 36.5 L15.6 36.5 L14.5 29 C10.5 28 8 25.8 8 22Z"/>
+        <path d="M43 12.5 L46.5 5.5 L49 14.5Z"/><path d="M8.5 20 C4 18.5 4 13.5 7.5 14.6" fill="none" stroke="${c.ink}" stroke-width="1.6" stroke-linecap="round"/></g>
+      <g transform="translate(41 64) scale(.45)">${SUITS.eichel.svg}</g></g></svg>`,
+    dark: { card: '#efe6d2', edge: '#c9a24a', ink: '#222a38' },
+    slot: { card: 'none', edge: 'none', ink: '#222a38' },
+  },
+]
+document.getElementById('grid').innerHTML = LOGOS.map(l => `
+  <section class="opt">
+    <h2>${l.name}</h2><p>${l.note}</p>
+    <div class="hero">${l.mark(l.dark)}<div class="word">Schafkopf<small>Sauspiel, Wenz &amp; Solo</small></div></div>
+    <div class="uses">
+      <figure><div style="display:flex;gap:12px"><span class="slot mask">${MASK}</span><span class="slot">${l.mark(l.slot)}</span></div>dial slot</figure>
+      <figure><span class="fav">${l.mark(l.dark)}</span>32 px</figure>
+      <figure><span class="fav s">${l.mark(l.dark)}</span>16 px</figure>
+    </div>
+  </section>`).join('')
+</script></body></html>

@@ -1,20 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { mountClockwork, type DialGame } from './clockwork'
+import { mountClockwork } from './clockwork'
+import { GAMES, type GameInfo } from './games'
 
-export interface Game extends DialGame {
-  id: 'imposter'
-  desc: string
-}
-
-export const GAMES: Game[] = [
-  {
-    id: 'imposter',
-    name: 'Imposter',
-    desc: 'A word game for 3 to 12 people in one room. All but one of you know the secret word. Find the one who is bluffing.',
-  },
-]
-
-export function Menu({ onPlay }: { onPlay: (game: Game) => void }) {
+export function Menu({ onPlay }: { onPlay: (game: GameInfo) => void }) {
   const clockRef = useRef<HTMLDivElement>(null)
   const [index, setIndex] = useState(0)
   const game = GAMES[index]
@@ -69,7 +57,7 @@ export function Menu({ onPlay }: { onPlay: (game: Game) => void }) {
       <section className="cw-info" aria-live="polite">
         <h2>{game ? game.name : 'Sealed'}</h2>
         <p>{game ? game.desc : 'There is no game behind this seal yet. New games will take the empty hours.'}</p>
-        {game && <p className="facts">Each player uses their own phone.</p>}
+        {game && <p className="facts">{game.facts}</p>}
         <button className="btn primary cw-play" hidden={!game} onClick={() => game && onPlay(game)}>
           Play
         </button>
