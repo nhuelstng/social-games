@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Schafkopf – Wirtshausschild, round 2</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,500&family=Karla:wght@400;600;700&display=swap" />
+<style>
+:root { --serif: 'Cormorant Garamond', Georgia, serif; }
+* { box-sizing: border-box; margin: 0; }
+body { background: radial-gradient(ellipse at 70% 0%, #222c42, #1a2233 60%) fixed; color: #efe6d2; font: 15px/1.5 Karla, system-ui, sans-serif; padding: 26px 18px 40px; }
+h1 { font: 700 32px var(--serif); color: #f1e3c0; }
+.lead { color: #a9a497; max-width: 680px; margin: 4px 0 22px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 18px; }
+.opt { background: #24304a; padding: 18px; box-shadow: 3px 5px 0 rgba(0,0,0,.4);
+  clip-path: polygon(0 1%, 40% 0, 100% 1.2%, 99.4% 99%, 60% 100%, .4% 99.4%); }
+.opt h2 { font: 700 23px var(--serif); color: #f1e3c0; }
+.opt p { color: #c9c2b2; font-size: 14px; margin: 2px 0 12px; min-height: 42px; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; margin-bottom: 14px; }
+.pair > div { display: grid; place-items: center; padding: 10px 0; }
+.pair .on-wood { background: repeating-linear-gradient(90deg, #3a2a20 0 46px, #33251c 46px 48px, #4b3627 48px 49px, #3a2a20 49px 94px); }
+.pair svg { width: 132px; height: 134px; }
+.word { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.word svg { width: 64px; height: 66px; }
+.word b { font: 700 34px/1 var(--serif); color: #f1e3c0; }
+.uses { display: flex; align-items: center; gap: 18px; font-size: 12px; color: #a9a497; }
+.uses figure { display: flex; flex-direction: column; align-items: center; gap: 4px; margin: 0; }
+.slot { width: 50px; height: 50px; border-radius: 50%; background: #efe6d2; display: grid; place-items: center; box-shadow: 0 0 0 4px #2f3e5e, 2px 3px 0 4px rgba(0,0,0,.3); }
+.slot svg { width: 36px; height: 38px; }
+.mask { opacity: .85; } .mask svg { width: 30px; height: 36px; }
+.fav { width: 32px; height: 32px; border-radius: 7px; background: #1a2233; display: grid; place-items: center; box-shadow: 0 0 0 1px #3f5275; }
+.fav svg { width: 28px; height: 28px; }
+.fav.s { width: 16px; height: 16px; border-radius: 3px; } .fav.s svg { width: 15px; height: 15px; }
+</style></head><body>
+<h1>Wirtshausschild, round 2</h1>
+<p class="lead">Five inn signs with the sheep's head or the Sau. Each shown on the night background of the other games and hanging on the Wirtsstube wall, as a wordmark, in the dial next to the Imposter mask, and as a favicon. At small sizes the bracket is dropped and only the board stays.</p>
+<div class="grid" id="grid"></div>
+<script type="module">
+import { SIGNS, PAL, sign, badge } from './signs.js'
+const MASK = `<svg viewBox="0 0 200 260"><path d="M100 10 C160 10 190 60 185 120 C180 190 140 250 100 250 C60 250 20 190 15 120 C10 60 40 10 100 10Z" fill="#222a38"/><path d="M50 110 Q70 90 92 112 Q70 124 50 110Z M150 110 Q130 90 108 112 Q130 124 150 110Z M80 180 Q100 196 120 180 L120 186 Q100 202 80 186Z" fill="#efe6d2"/></svg>`
+const NOTES = {
+  'rect-sheep': 'A painted board with the sheep\'s head and a Herz card tucked behind its ear. The most readable; the classic shape of a Bavarian inn sign.',
+  'oval-sau': 'Round board with the boar from the Sau and an acorn. A wink for players: the Sau is what everyone hunts in a Sauspiel.',
+  'shield-sheep': 'The sheep on a shield-shaped board, a bit more heraldic, like the guild signs over old inn doors.',
+  'iron-sheep': 'No board: the sheep is cut from the iron itself, inside a ring. Closest to real wrought-iron Ausleger signs; very strong as a dark silhouette.',
+  'iron-sau': 'The same iron ring with the boar. The silhouette is very clear at small sizes.',
+}
+document.getElementById('grid').innerHTML = Object.entries(SIGNS).map(([id, s], i) => `
+  <section class="opt">
+    <h2>${i + 1}. ${s.name}</h2><p>${NOTES[id]}</p>
+    <div class="pair"><div>${sign(id, PAL.night)}</div><div class="on-wood">${sign(id, PAL.wood)}</div></div>
+    <div class="word">${sign(id, PAL.night)}<b>Schafkopf</b></div>
+    <div class="uses">
+      <figure><div style="display:flex;gap:12px"><span class="slot mask">${MASK}</span><span class="slot">${badge(id, PAL.cream)}</span></div>dial slot</figure>
+      <figure><span class="fav">${badge(id, PAL.night)}</span>32 px</figure>
+      <figure><span class="fav s">${badge(id, PAL.night)}</span>16 px</figure>
+    </div>
+  </section>`).join('')
+</script></body></html>

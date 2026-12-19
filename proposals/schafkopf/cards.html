@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Schafkopf – Karten</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Karla:wght@400;700&display=swap" />
+<style>
+:root { --serif: 'Cormorant Garamond', Georgia, serif; }
+body { margin: 0; background: #1a2233; color: #efe6d2; font: 15px Karla, system-ui, sans-serif; padding: 24px; }
+h1 { font: 700 30px var(--serif); color: #f1e3c0; margin: 0 0 6px; }
+p { color: #a9a497; margin: 0 0 18px; }
+.row { display: flex; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+.row .card { --w: 74px; }
+</style></head><body>
+<h1>Das Blatt</h1>
+<p>32 cards, cut from paper. Ober holds the suit up, Unter holds it low, the König wears a crown, the Sau shows the boar.</p>
+<div id="rows"></div>
+<script type="module">
+import { card, back, CARD_CSS } from './cards.js'
+document.head.insertAdjacentHTML('beforeend', `<style>${CARD_CSS}</style>`)
+const ranks = ['O','U','K','A','10','9','8','7']
+document.getElementById('rows').innerHTML =
+  ['eichel','gras','herz','schellen'].map(s => `<div class="row">${ranks.map(r => card(s, r, { trump: r==='O'||r==='U'||s==='herz' })).join('')}</div>`).join('')
+  + `<div class="row">${back()}${back()}</div>`
+</script>
+</body></html>
