@@ -9,6 +9,7 @@ type Frame =
   | { f: 'bye'; from: string }
   | { f: 'beat'; from: string }
   | { f: 'data'; from: string; to?: string; msg: Wire }
+  | { f: 'fast'; from: string; to?: string; data: Uint8Array }
 
 const BEAT_MS = 1000
 const TIMEOUT_MS = 4000
@@ -18,6 +19,7 @@ export function broadcastTransport(code: string): Transport {
   const ch = new BroadcastChannel(`social-games:${code}`)
   const seen = new Map<string, number>()
   const msgs = new Emitter<[Wire, string]>()
+  const fast = new Emitter<[Uint8Array, string]>()
   const joined = new Emitter<[string]>()
   const left = new Emitter<[string]>()
 
@@ -38,6 +40,7 @@ export function broadcastTransport(code: string): Transport {
     }
     if (touch(f.from) && f.f === 'hi' && !f.to) post({ f: 'hi', from: id, to: f.from })
     if (f.f === 'data') msgs.emit(f.msg, f.from)
+    if (f.f === 'fast') fast.emit(f.data, f.from)
   }
 
   const beat = setInterval(() => {
@@ -58,6 +61,8 @@ export function broadcastTransport(code: string): Transport {
   return {
     send: (msg, to) => post({ f: 'data', from: id, to, msg }),
     onMessage: (cb) => msgs.on(cb),
+    sendFast: (data, to) => post({ f: 'fast', from: id, to, data }),
+    onFast: (cb) => fast.on(cb),
     onPeerJoin: (cb) => joined.on(cb),
     onPeerLeave: (cb) => left.on(cb),
     leave() {
@@ -66,6 +71,7 @@ export function broadcastTransport(code: string): Transport {
       removeEventListener('pagehide', bye)
       ch.close()
       msgs.clear()
+      fast.clear()
       joined.clear()
       left.clear()
     },

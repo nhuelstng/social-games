@@ -36,12 +36,26 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
     Zusammenwerfen (Hausregel), Klopfen/Kontra/Re, Laufende/Schneider/Schwarz.
     Die View enthält `legal` und `bidOptions`, die UI rechnet keine Regeln.
     Host kann für Offline-Spieler ziehen (`autoplay`). Tests: `schafkopf.test.ts`.
+  - Kart „Almabtrieb“ (`kart/`): 1–8 Fahrer, Rest Bots; lobby → race → result.
+    Der Reducer (`kart.ts`) hält nur Raum, Wahl, Startzeit und Ergebnisse. Das
+    Rennen selbst läuft in Echtzeit daneben (`race.ts`): Jedes Gerät fährt sein
+    eigenes Kart sofort (`physics.ts`) und meldet es 20×/s dem Host, der Host
+    (`sim.ts`) entscheidet Kisten, Items, Treffer, Blumen, Bots und schickt 20×/s
+    einen vollständigen Schnappschuss (<1 kB, `codec.ts`) an alle. Verlorene
+    Pakete, Reload und spätes Beitreten brauchen deshalb keinen Sonderfall. Wer
+    2,5 s schweigt, wird vom Host gefahren (`epoch` regelt, wer am Steuer sitzt).
+    `track.ts` = Strecke, `catalog.ts` = Fahrer, Fahrzeuge, Items: neue einfach
+    anhängen (Reihenfolge der Items geht über die Leitung) und in
+    `ui/kart/models.ts` ein Modell bauen. Tests: `kart.test.ts`.
 - `src/net/` – host-autoritative Sessions über ein `Transport`-Interface.
   Der Host (Ersteller des Raums) hält den vollen State, Clients senden nur
   Intents. Jede View trägt `(epoch, seq)`; ältere werden verworfen. Stabile
   `PlayerId` (localStorage) ⇒ Reload/Sperrbildschirm = Rejoin auf denselben Platz.
   Host speichert den State lokal und setzt nach Reload fort. Timer laufen als
   `endsAt` in Host-Zeit; Clients korrigieren per Clock-Offset.
+- `Session.rt` – Echtzeit-Nebenkanal für Spiele, die nicht auf den Reducer warten
+  können: `fast` (verlustbehaftet, WebRTC-DataChannel ohne Retransmits) und
+  `event` (zuverlässig). Clients sprechen nur mit dem Host.
 - Transports: `trystero.ts` (WebRTC, Signaling über öffentliche Nostr-Relays,
   verschlüsselt mit dem Raumcode), `broadcast.ts` (BroadcastChannel, `?local`
   im URL ⇒ jeder Tab ist ein eigener Spieler), `memory.ts` (Tests).
@@ -50,6 +64,12 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
   einladen und Reloads automatisch rejoinen. Schafkopf (`ui/schafkopf/`):
   Wirtsstube-Look (Entwurf B1 + Wirtshausschild „Eisenring mit Sau“, siehe
   `proposals/schafkopf/`), ab 900px Desktop-Layout mit Tafel und Spielzettel.
+  Kart (`ui/kart/`): three.js, erst beim Öffnen eines Kart-Raums geladen. Welt,
+  Modelle und alle Klänge entstehen im Code (keine Assets); Modelle werden zu
+  einem Mesh mit Vertexfarben gebacken (`kit.ts`), Auflösung und Schatten passen
+  sich an langsame Handys an. `input.ts`: Touch, Tastatur, Gamepad.
+  `?gfx=low|off` für schwache Geräte bzw. Tests ohne GPU; `window.__kart` =
+  laufendes Rennen (`runtime.autopilot = true` fährt selbst).
 - `window.__sg` – Automations-Hook (`snapshot()`, `send(intent)`) für E2E und
   den MCP-Server; zeigt nur, was der Spieler ohnehin sieht.
 
@@ -59,7 +79,9 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
 - Lokal mehrspielern: `http://localhost:5173/social-games/?local` in mehreren Tabs.
 - E2E (Playwright/Python, Dev-Server muss laufen):
   `uv run --with playwright python e2e/play_local.py` (Imposter, ganze Runde, 4 Tabs),
-  `e2e/schafkopf_local.py` (Schafkopf, ein Spiel über die UI; `W=1440 H=860` für Desktop) und
+  `e2e/schafkopf_local.py` (Schafkopf, ein Spiel über die UI; `W=1440 H=860` für Desktop),
+  `e2e/kart_local.py` (Almabtrieb, ganzes Rennen; `WEBRTC=1` für zwei getrennte
+  Browser über echtes WebRTC), `e2e/fastlane.py` (nur der schnelle Kanal) und
   `e2e/webrtc.py` (echtes WebRTC zwischen zwei isolierten Browsern; in VMs
   Chromium mit `--disable-features=WebRtcHideLocalIpsWithMdns`).
 

@@ -1,0 +1,161 @@
+// Thumbs, keys and gamepads, all boiled down to steer / drift / brake / item.
+import type { Input } from '../../game/kart/physics'
+
+export type Device = 'touch' | 'keys' | 'pad'
+const REACH = 62 // px of thumb travel for full lock
+const DEAD = 5
+
+const KEYS: Record<string, 'left' | 'right' | 'down' | 'drift' | 'item'> = {
+  ArrowLeft: 'left',
+  KeyA: 'left',
+  ArrowRight: 'right',
+  KeyD: 'right',
+  ArrowDown: 'down',
+  KeyS: 'down',
+  ShiftLeft: 'drift',
+  ShiftRight: 'drift',
+  KeyJ: 'drift',
+  Space: 'item',
+  Enter: 'item',
+  KeyK: 'item',
+}
+
+export class Controls {
+  readonly input: Input = { steer: 0, drift: false, brake: false }
+  device: Device = matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys'
+  onItem: (back: boolean) => void = () => {}
+  onDevice: (d: Device) => void = () => {}
+  /** Any tap or key: the moment browsers allow sound. */
+  onGesture: () => void = () => {}
+  /** Where the thumb went down and where it is, for drawing the stick. */
+  stick: { x: number; y: number; dx: number; dy: number } | null = null
+
+  private down = new Set<string>()
+  private stickId = -1
+  private drifts = new Set<number>()
+  private itemTouch: { id: number; y: number } | null = null
+  private padItem = false
+  private keySteer = 0
+  private off: (() => void)[] = []
+
+  constructor(private el: HTMLElement) {
+    const on = <K extends keyof HTMLElementEventMap>(t: EventTarget, k: K, f: (e: HTMLElementEventMap[K]) => void) => {
+      const g = f as EventListener
+      t.addEventListener(k, g, { passive: false })
+      this.off.push(() => t.removeEventListener(k, g))
+    }
+    on(el, 'pointerdown', this.press)
+    on(window, 'pointermove', this.move)
+    on(window, 'pointerup', this.lift)
+    on(window, 'pointercancel', this.lift)
+    on(el, 'contextmenu', (e) => e.preventDefault())
+    // iOS still scrolls and zooms unless the touch itself is refused.
+    on(el, 'touchmove', (e) => e.preventDefault())
+    on(window, 'keydown', this.key)
+    on(window, 'keyup', (e) => this.down.delete(e.code))
+    on(window, 'blur', () => this.down.clear())
+  }
+  dispose() {
+    this.off.forEach((f) => f())
+  }
+
+  private use(d: Device) {
+    if (d !== this.device) this.onDevice((this.device = d))
+  }
+
+  private press = (e: PointerEvent) => {
+    this.onGesture()
+    const t = e.target as HTMLElement
+    if (t.closest('button:not([data-act]), a, .kt-sheet')) return
+    if (e.pointerType === 'mouse' && !t.closest('[data-act]')) return
+    if (e.pointerType !== 'mouse') this.use('touch')
+    e.preventDefault()
+    const act = t.closest<HTMLElement>('[data-act]')?.dataset.act
+    if (act === 'item') this.itemTouch = { id: e.pointerId, y: e.clientY }
+    // The whole right side drifts, so nobody has to look for the button.
+    else if (act === 'drift' || e.clientX > this.el.clientWidth * 0.55) this.drifts.add(e.pointerId)
+    else if (this.stickId < 0) {
+      this.stickId = e.pointerId
+      this.stick = { x: e.clientX, y: e.clientY, dx: 0, dy: 0 }
+    }
+  }
+  private move = (e: PointerEvent) => {
+    if (e.pointerId !== this.stickId || !this.stick) return
+    const s = this.stick
+    s.dx = e.clientX - s.x
+    s.dy = e.clientY - s.y
+    // The stick follows a thumb that wanders off, so turning back is instant.
+    if (Math.abs(s.dx) > REACH) {
+      s.x += s.dx - Math.sign(s.dx) * REACH
+      s.dx = Math.sign(s.dx) * REACH
+    }
+    s.dy = Math.max(-REACH, Math.min(REACH, s.dy))
+  }
+  private lift = (e: PointerEvent) => {
+    if (e.type === 'pointerup') this.onGesture()
+    this.drifts.delete(e.pointerId)
+    if (e.pointerId === this.stickId) {
+      this.stickId = -1
+      this.stick = null
+    }
+    if (this.itemTouch?.id === e.pointerId) {
+      const back = e.clientY - this.itemTouch.y > 28 || this.input.brake
+      this.itemTouch = null
+      if (e.type === 'pointerup') this.onItem(back)
+    }
+  }
+  private key = (e: KeyboardEvent) => {
+    this.onGesture()
+    const k = KEYS[e.code]
+    if (!k || e.ctrlKey || e.metaKey || e.altKey) return
+    const t = e.target as HTMLElement
+    if (t.closest?.('input, .kt-sheet')) return
+    e.preventDefault()
+    this.use('keys')
+    if (k === 'item' && !e.repeat) this.onItem(this.has('down'))
+    this.down.add(e.code)
+  }
+  private has(k: string) {
+    for (const c of this.down) if (KEYS[c] === k) return true
+    return false
+  }
+
+  /** Read everything once per frame. */
+  poll(dt: number): Input {
+    const i = this.input
+    const want = (this.has('right') ? 1 : 0) - (this.has('left') ? 1 : 0)
+    // Keys are all or nothing: ease them in so a short tap is a small correction.
+    this.keySteer += Math.max(-dt * 9, Math.min(dt * 9, want - this.keySteer))
+    let steer = this.keySteer, drift = this.has('drift') || this.drifts.size > 0, brake = this.has('down')
+    if (this.stick) {
+      const { dx, dy } = this.stick, a = Math.max(0, Math.abs(dx) - DEAD) / (REACH - DEAD)
+      steer = Math.sign(dx) * a ** 1.25
+      brake ||= dy > REACH * 0.8 && dy > Math.abs(dx)
+    }
+    const pad = navigator.getGamepads?.().find((p) => p?.connected && p.buttons.length > 3)
+    if (pad) {
+      const b = (n: number) => !!pad.buttons[n]?.pressed, x = pad.axes[0] ?? 0, y = pad.axes[1] ?? 0
+      const s = b(14) ? -1 : b(15) ? 1 : Math.abs(x) > 0.14 ? Math.sign(x) * ((Math.abs(x) - 0.14) / 0.86) ** 1.2 : 0
+      const it = b(2) || b(1) || b(4) || b(6), dr = b(0) || b(5) || b(7), br = b(13) || y > 0.7
+      if (s || it || dr) this.use('pad')
+      if (s) steer = s
+      drift ||= dr
+      brake ||= br
+      if (it && !this.padItem) this.onItem(brake)
+      this.padItem = it
+    }
+    i.steer = Math.max(-1, Math.min(1, steer))
+    i.drift = drift
+    i.brake = brake
+    return i
+  }
+
+  /** Shake what the player holds. */
+  rumble(ms: number, strength = 0.6) {
+    if (this.device === 'touch') navigator.vibrate?.(ms)
+    else if (this.device === 'pad') {
+      const p = navigator.getGamepads?.().find((p) => p?.connected)
+      void p?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms * 2, strongMagnitude: strength, weakMagnitude: strength }).catch(() => {})
+    }
+  }
+}

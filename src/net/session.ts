@@ -28,11 +28,25 @@ export interface Session<V extends AnyView = AnyView, I extends AnyIntent = AnyI
   readonly isHost: boolean
   getSnapshot(): Snapshot<V>
   subscribe(cb: () => void): Unsub
+  readonly rt: Realtime
   send(intent: I): void
   /** Leave on purpose: clients give up their seat, the host closes the room. */
   leave(): void
   /** Drop the connection only (e.g. before reconnecting). Keeps the seat. */
   disconnect(): void
+}
+
+/**
+ * Realtime side channel for games that can't wait for the reducer. Clients talk
+ * to the host only; the host talks to everyone. `from` is the sending player.
+ */
+export interface Realtime {
+  /** Lossy and quick; see Transport.sendFast. */
+  fast(data: Uint8Array): void
+  onFast(cb: (data: Uint8Array, from: PlayerId) => void): Unsub
+  /** Reliable, for things that must arrive. */
+  event(e: unknown): void
+  onEvent(cb: (e: unknown, from: PlayerId) => void): Unsub
 }
 
 export interface HostOptions<S extends AnyState> {
@@ -57,6 +71,21 @@ export class HostSession<S extends AnyState = RoomState, V extends AnyView = Pla
   private snapshot: Snapshot<V>
   private unsubs: Unsub[] = []
   private timer: ReturnType<typeof setInterval> | undefined
+  private events = new Emitter<[unknown, PlayerId]>()
+  readonly rt: Realtime = {
+    fast: (data) => {
+      for (const peer of this.peers.keys()) this.t.sendFast(data, peer)
+    },
+    onFast: (cb) =>
+      this.t.onFast((data, peer) => {
+        const pid = this.peers.get(peer)
+        if (pid) cb(data, pid)
+      }),
+    event: (e) => {
+      for (const peer of this.peers.keys()) this.t.send({ k: 'event', e }, peer)
+    },
+    onEvent: (cb) => this.events.on(cb),
+  }
 
   constructor(
     private t: Transport,
@@ -152,6 +181,9 @@ export class HostSession<S extends AnyState = RoomState, V extends AnyView = Pla
       if (!pid || m.intent.type === 'join') return
       this.dispatch({ type: 'intent', by: pid, intent: m.intent })
       if (m.intent.type === 'leave') this.peers.delete(from)
+    } else if (m.k === 'event') {
+      const pid = this.peers.get(from)
+      if (pid) this.events.emit(m.e, pid)
     }
   }
 
@@ -181,6 +213,17 @@ export class ClientSession<V extends AnyView = PlayerView, I extends AnyIntent =
   private epoch: string | null = null
   private unsubs: Unsub[] = []
   private timer: ReturnType<typeof setInterval> | undefined
+  private events = new Emitter<[unknown, PlayerId]>()
+  readonly rt: Realtime = {
+    fast: (data) => {
+      if (this.host) this.t.sendFast(data, this.host)
+    },
+    onFast: (cb) => this.t.onFast((data, peer) => peer === this.host && cb(data, this.snapshot.view!.hostId)),
+    event: (e) => {
+      if (this.host) this.t.send({ k: 'event', e }, this.host)
+    },
+    onEvent: (cb) => this.events.on(cb),
+  }
 
   constructor(
     private t: Transport,
@@ -240,6 +283,8 @@ export class ClientSession<V extends AnyView = PlayerView, I extends AnyIntent =
       this.set({ view: m.view as V, status: 'connected', clockOffset: m.hostNow - (this.o.now ?? Date.now)() })
     } else if (m.k === 'deny') {
       this.set({ status: 'full' })
+    } else if (m.k === 'event' && from === this.host) {
+      this.events.emit(m.e, this.snapshot.view!.hostId)
     } else if (m.k === 'closed' && from === this.host) {
       this.set({ status: 'closed' })
     }

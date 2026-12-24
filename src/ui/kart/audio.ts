@@ -1,0 +1,347 @@
+// Every sound is synthesised here: no files to load, nothing to license.
+import type { DriverId } from '../../game/kart/catalog'
+
+type Wave = OscillatorType
+interface Tone {
+  at?: number
+  vol?: number
+  wave?: Wave
+  /** Glide to this frequency. */
+  to?: number
+  attack?: number
+  /** Low-pass cut-off, or a band-pass when `q` is given. */
+  cut?: number
+  cutTo?: number
+  q?: number
+  vibrato?: number
+  bus?: 'fx' | 'music'
+  pan?: number
+}
+
+const KEY = 'sg:kart:muted'
+const hz = (midi: number) => 440 * 2 ** ((midi - 69) / 12)
+
+// Two eight-bar strains in F, four quavers a bar; 0 holds the note before.
+const CHORDS = [5, 5, 0, 0, 0, 0, 5, 5, 10, 10, 5, 5, 0, 0, 5, 5]
+const TUNE = [
+  [72, 69, 65, 69], [72, 0, 74, 72], [70, 67, 64, 67], [70, 0, 72, 70], [67, 70, 74, 70], [67, 0, 64, 60], [65, 69, 72, 69], [65, 0, 0, 60],
+  [62, 65, 70, 65], [74, 0, 72, 70], [69, 72, 77, 72], [69, 0, 65, 69], [67, 70, 72, 76], [79, 0, 76, 72], [77, 72, 69, 72], [65, 0, 0, 0],
+]
+
+export class Sound {
+  private ctx: AudioContext | null = null
+  private fx!: GainNode
+  private music!: GainNode
+  private out!: GainNode
+  private hiss!: AudioBuffer
+  private motor: { osc: OscillatorNode; sub: OscillatorNode; lfo: OscillatorNode; gain: GainNode; slide: GainNode; stop: () => void } | null = null
+  private beat = 0
+  private nextAt = 0
+  private bandAt = 0
+  playing = false
+  hurry = false
+  muted = (() => {
+    try {
+      return localStorage.getItem(KEY) === '1'
+    } catch {
+      return false
+    }
+  })()
+
+  /** Browsers only allow sound after a tap: call this from tap and key handlers. */
+  unlock = () => {
+    if (!this.ctx) {
+      const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+      if (!AC) return
+      const c = (this.ctx = new AC())
+      const press = c.createDynamicsCompressor()
+      this.out = c.createGain()
+      this.out.gain.value = this.muted ? 0 : 0.8
+      this.fx = c.createGain()
+      this.music = c.createGain()
+      this.music.gain.value = 0.32
+      this.fx.connect(this.out)
+      this.music.connect(this.out)
+      this.out.connect(press).connect(c.destination)
+      this.hiss = c.createBuffer(1, c.sampleRate, c.sampleRate)
+      const d = this.hiss.getChannelData(0)
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
+    }
+    if (this.ctx.state !== 'running') void this.ctx.resume().catch(() => {})
+  }
+  get ready() {
+    return this.ctx?.state === 'running'
+  }
+  setMuted(m: boolean) {
+    this.muted = m
+    try {
+      localStorage.setItem(KEY, m ? '1' : '0')
+    } catch {
+      /* private window */
+    }
+    if (this.ctx) this.out.gain.setTargetAtTime(m ? 0 : 0.8, this.ctx.currentTime, 0.03)
+  }
+  sleep(on: boolean) {
+    if (this.ctx) void (on ? this.ctx.suspend() : this.ctx.resume()).catch(() => {})
+  }
+
+  // ---------- building blocks ----------
+
+  private chain(src: AudioNode, dur: number, o: Tone): { t: number; g: GainNode } {
+    const c = this.ctx!, t = c.currentTime + (o.at ?? 0), g = c.createGain(), vol = o.vol ?? 0.3
+    g.gain.setValueAtTime(0.0001, t)
+    g.gain.linearRampToValueAtTime(vol, t + (o.attack ?? 0.008))
+    g.gain.exponentialRampToValueAtTime(0.0008, t + dur)
+    let last: AudioNode = src
+    if (o.cut) {
+      const f = c.createBiquadFilter()
+      f.type = o.q ? 'bandpass' : 'lowpass'
+      f.Q.value = o.q ?? 0.7
+      f.frequency.setValueAtTime(o.cut, t)
+      if (o.cutTo) f.frequency.exponentialRampToValueAtTime(o.cutTo, t + dur)
+      last = last.connect(f)
+    }
+    last = last.connect(g)
+    if (o.pan && c.createStereoPanner) {
+      const p = c.createStereoPanner()
+      p.pan.value = Math.max(-1, Math.min(1, o.pan))
+      last = last.connect(p)
+    }
+    last.connect(o.bus === 'music' ? this.music : this.fx)
+    return { t, g }
+  }
+  private tone(f: number, dur: number, o: Tone = {}) {
+    if (!this.ready) return
+    const c = this.ctx!, osc = c.createOscillator()
+    osc.type = o.wave ?? 'triangle'
+    const { t } = this.chain(osc, dur, o)
+    osc.frequency.setValueAtTime(f, t)
+    if (o.to) osc.frequency.exponentialRampToValueAtTime(o.to, t + dur * 0.9)
+    if (o.vibrato) {
+      const v = c.createOscillator(), d = c.createGain()
+      v.frequency.value = 6.5
+      d.gain.value = f * o.vibrato
+      v.connect(d).connect(osc.frequency)
+      v.start(t)
+      v.stop(t + dur)
+    }
+    osc.start(t)
+    osc.stop(t + dur + 0.02)
+  }
+  private noise(dur: number, o: Tone = {}) {
+    if (!this.ready) return
+    const s = this.ctx!.createBufferSource()
+    s.buffer = this.hiss
+    s.loop = true
+    const { t } = this.chain(s, dur, o)
+    s.start(t, Math.random() * 0.8)
+    s.stop(t + dur + 0.02)
+  }
+  /** Bright, slightly late attack: reads as brass even on a phone speaker. */
+  private brass(midi: number, dur: number, o: Tone = {}) {
+    const f = hz(midi)
+    this.tone(f, dur, { wave: 'sawtooth', attack: 0.03, cut: f * 5, cutTo: f * 2, ...o })
+  }
+
+  // ---------- voices ----------
+
+  voice(d: DriverId, vol = 1, pan = 0) {
+    const v = (x: number) => x * vol
+    switch (d) {
+      case 'zenzi': // moo
+        this.tone(118, 1.05, { wave: 'sawtooth', to: 92, vol: v(0.5), attack: 0.12, cut: 260, cutTo: 620, vibrato: 0.02, pan })
+        return this.tone(236, 0.95, { wave: 'triangle', to: 186, vol: v(0.25), attack: 0.16, pan })
+      case 'wolpi': // half rabbit, half duck: chatters
+        for (let i = 0; i < 6; i++) this.tone(700 + (i % 2) * 520 + i * 40, 0.07, { wave: 'square', at: i * 0.07, vol: v(0.13), cut: 2200, pan })
+        return
+      case 'alte': // oink oink
+        for (const at of [0, 0.2]) {
+          this.tone(150, 0.16, { wave: 'sawtooth', to: 330, at, vol: v(0.5), cut: 1100, q: 3, pan })
+          this.noise(0.15, { at, vol: v(0.4), cut: 900, cutTo: 1600, q: 4, pan })
+        }
+        return
+      case 'waldi': // wuff wuff
+        for (const at of [0, 0.19]) {
+          this.tone(520, 0.12, { wave: 'sawtooth', to: 190, at, vol: v(0.55), cut: 1300, q: 1.5, pan })
+          this.noise(0.07, { at, vol: v(0.25), cut: 1500, q: 1, pan })
+        }
+        return
+      case 'kramperl': // cackle
+        for (let i = 0; i < 6; i++) this.tone(330 - i * 24, 0.1, { wave: 'sawtooth', to: 240 - i * 20, at: i * 0.11, vol: v(0.42), cut: 900, q: 2, pan })
+        return
+      case 'mankei': // marmot alarm whistle
+        this.tone(2500, 0.16, { wave: 'sine', to: 3500, vol: v(0.28), pan })
+        return this.tone(2700, 0.2, { wave: 'sine', to: 3700, at: 0.22, vol: v(0.28), pan })
+      case 'sepp':
+        return this.yodel(vol, pan)
+      case 'kini': // his own fanfare, slightly flat
+        ;[65, 65, 72, 69].forEach((n, i) => this.brass(n + 5, i === 3 ? 0.4 : 0.13, { at: i * 0.12, vol: v(0.22), pan }))
+        return this.brass(68.6, 0.4, { at: 0.36, vol: v(0.14), pan })
+    }
+  }
+  yodel(vol = 1, pan = 0) {
+    // chest – head – chest – head: ho-la-re-i-di-ri
+    ;[60, 69, 64, 72, 69, 76, 72].forEach((n, i) =>
+      this.tone(hz(n), i === 6 ? 0.55 : 0.13, { wave: i % 2 ? 'triangle' : 'sawtooth', at: i * 0.115, vol: 0.3 * vol, cut: i % 2 ? 3000 : 1300, vibrato: i === 6 ? 0.025 : 0, pan }),
+    )
+  }
+
+  // ---------- things that happen ----------
+
+  bell(size: 1 | 2 | 3, vol = 1, pan = 0) {
+    const f = [820, 690, 540][size - 1]
+    for (const [k, a] of [[1, 0.3], [1.48, 0.22], [2.1, 0.08]]) this.tone(f * k, 0.18 + size * 0.14, { wave: 'square', vol: a * vol * 0.6, attack: 0.002, cut: f * 3.2, q: 1.2, pan })
+  }
+  clang(vol = 1, pan = 0) {
+    for (const [f, a] of [[262, 0.4], [391, 0.35], [548, 0.3], [820, 0.2]]) this.tone(f, 2, { wave: 'square', vol: a * vol * 0.8, attack: 0.002, cut: 1800, q: 0.8, pan })
+    this.noise(0.08, { vol: 0.5 * vol, cut: 3000, pan })
+  }
+  hop() {
+    this.tone(190, 0.13, { wave: 'sine', to: 430, vol: 0.3 })
+  }
+  land(vol = 1) {
+    this.tone(130, 0.2, { wave: 'sine', to: 46, vol: 0.6 * vol })
+    this.noise(0.1, { vol: 0.3 * vol, cut: 500 })
+  }
+  fence() {
+    this.tone(210, 0.09, { wave: 'square', to: 120, vol: 0.28, cut: 900 })
+    this.noise(0.07, { vol: 0.4, cut: 1400, q: 1 })
+  }
+  bump() {
+    this.tone(160, 0.14, { wave: 'triangle', to: 80, vol: 0.55 })
+    this.tone(520, 0.08, { wave: 'square', vol: 0.08, cut: 1600 })
+  }
+  whoosh(long = false, vol = 1, pan = 0) {
+    this.noise(long ? 1.6 : 0.55, { vol: 0.4 * vol, attack: 0.08, cut: 500, cutTo: 2600, q: 1.2, pan })
+  }
+  splat(vol = 1, pan = 0) {
+    this.noise(0.22, { vol: 0.7 * vol, cut: 2200, cutTo: 200, pan })
+    this.tone(210, 0.2, { wave: 'sine', to: 55, vol: 0.6 * vol, pan })
+  }
+  /** Slide whistle for a spin. */
+  spin(vol = 1, pan = 0) {
+    this.tone(1350, 0.85, { wave: 'sine', to: 210, vol: 0.22 * vol, vibrato: 0.06, pan })
+  }
+  sneeze(vol = 1, pan = 0) {
+    this.noise(0.26, { vol: 0.16 * vol, attack: 0.2, cut: 700, cutTo: 2400, q: 2, pan })
+    this.noise(0.24, { at: 0.27, vol: 0.75 * vol, attack: 0.004, cut: 5200, cutTo: 1500, q: 0.8, pan })
+    this.tone(420, 0.2, { wave: 'sawtooth', at: 0.27, to: 200, vol: 0.25 * vol, cut: 1500, pan })
+  }
+  prost(vol = 1, pan = 0) {
+    this.tone(2100, 0.5, { wave: 'sine', vol: 0.16 * vol, attack: 0.002, pan })
+    this.tone(2790, 0.4, { wave: 'sine', vol: 0.1 * vol, attack: 0.002, pan })
+    for (let i = 0; i < 7; i++) this.tone(300 + Math.random() * 500, 0.06, { wave: 'sine', to: 900, at: 0.15 + i * 0.07, vol: 0.14 * vol, pan })
+  }
+  throwIt(vol = 1, pan = 0) {
+    this.noise(0.18, { vol: 0.35 * vol, cut: 900, cutTo: 2600, q: 1.5, pan })
+    this.tone(240, 0.16, { wave: 'sine', to: 560, vol: 0.2 * vol, pan })
+  }
+  flower(n: number) {
+    this.tone(hz(72 + [0, 2, 4, 5, 7, 9, 11, 12, 14, 16][Math.min(9, n)]), 0.22, { wave: 'sine', vol: 0.22 })
+  }
+  tick() {
+    this.tone(1100, 0.03, { wave: 'square', vol: 0.05 })
+  }
+  gotItem() {
+    this.tone(hz(77), 0.12, { vol: 0.22 })
+    this.tone(hz(84), 0.25, { at: 0.09, vol: 0.22 })
+  }
+  /** Tuba for "Oans, zwoa, drei", the whole band for "go". */
+  count(n: number) {
+    if (n > 0) return this.brass(41, 0.32, { vol: 0.7 })
+    for (const m of [53, 60, 65, 69, 77]) this.brass(m, 0.7, { vol: 0.2 })
+  }
+  lap(last: boolean) {
+    ;(last ? [65, 69, 72, 77, 72, 77] : [69, 72, 77]).forEach((m, i) => this.brass(m, 0.16, { at: i * 0.1, vol: 0.25 }))
+  }
+  finish(place: number) {
+    if (place < 3) [65, 65, 65, 69, 72, 69, 72, 77].forEach((m, i) => [m, m - 5].forEach((q) => this.brass(q, i === 7 ? 0.9 : 0.15, { at: [0, 0.12, 0.24, 0.36, 0.54, 0.72, 0.84, 1][i], vol: 0.2 })))
+    else [65, 64, 63, 62].forEach((m, i) => this.brass(m - 12, i === 3 ? 0.9 : 0.24, { at: i * 0.26, vol: 0.35, vibrato: i === 3 ? 0.03 : 0 }))
+    this.noise(2.6, { vol: 0.2, attack: 0.5, cut: 1300, q: 0.6 })
+  }
+
+  // ---------- every frame ----------
+
+  drive(o: { v: number; drift: boolean; boost: boolean; deep: boolean; on: boolean; band: number }) {
+    if (!this.ready) return
+    const c = this.ctx!, t = c.currentTime
+    if (!this.motor && o.on) {
+      const osc = c.createOscillator(), sub = c.createOscillator(), lfo = c.createOscillator(), depth = c.createGain(), putt = c.createGain(), low = c.createBiquadFilter(), gain = c.createGain()
+      osc.type = 'sawtooth'
+      sub.type = 'square'
+      lfo.type = 'square'
+      depth.gain.value = 0.42
+      putt.gain.value = 0.55
+      low.type = 'lowpass'
+      low.frequency.value = 620
+      gain.gain.value = 0
+      lfo.connect(depth).connect(putt.gain)
+      osc.connect(low)
+      sub.connect(low)
+      low.connect(putt).connect(gain).connect(this.fx)
+      const n = c.createBufferSource(), band = c.createBiquadFilter(), slide = c.createGain()
+      n.buffer = this.hiss
+      n.loop = true
+      band.type = 'bandpass'
+      band.frequency.value = 1900
+      band.Q.value = 0.9
+      slide.gain.value = 0
+      n.connect(band).connect(slide).connect(this.fx)
+      const all = [osc, sub, lfo, n]
+      all.forEach((x) => x.start())
+      this.motor = { osc, sub, lfo, gain, slide, stop: () => all.forEach((x) => x.stop()) }
+    }
+    const m = this.motor
+    if (m) {
+      const f = (o.deep ? 34 : 52) + o.v * (o.deep ? 1.7 : 2.6) + (o.boost ? 26 : 0)
+      m.osc.frequency.setTargetAtTime(f, t, 0.05)
+      m.sub.frequency.setTargetAtTime(f / 2, t, 0.05)
+      m.lfo.frequency.setTargetAtTime(5 + o.v * (o.deep ? 0.34 : 0.62), t, 0.05)
+      m.gain.gain.setTargetAtTime(o.on ? 0.17 : 0, t, 0.08)
+      m.slide.gain.setTargetAtTime(o.on && o.drift ? 0.075 : 0, t, 0.04)
+    }
+    // A brass band on the road gets louder the closer it comes.
+    if (o.band > 0.02 && t > this.bandAt) {
+      const n = Math.round(t / 0.19) % 4
+      this.bandAt = t + 0.19
+      if (n % 2 === 0) this.brass(n ? 36 : 41, 0.17, { vol: 0.75 * o.band })
+      else for (const q of [60, 65, 69]) this.brass(q, 0.09, { vol: 0.2 * o.band })
+    }
+    if (this.playing) this.oompah(t)
+  }
+
+  /** Schedules the next stretch of the polka a little ahead of time. */
+  private oompah(t: number) {
+    if (this.nextAt < t - 0.5) this.nextAt = t + 0.05
+    while (this.nextAt < t + 0.25) {
+      const q = 60 / (this.hurry ? 148 : 122) / 2, bar = Math.floor(this.beat / 4) % 16, n = this.beat % 4, at = this.nextAt - t, up = this.hurry ? 2 : 0
+      const root = CHORDS[bar] + 36 + up
+      const o = { at, bus: 'music' as const }
+      if (n % 2 === 0) this.brass(n === 0 ? root : root + (CHORDS[bar] === 0 ? -5 : 7) - (CHORDS[bar] > 0 ? 12 : 0), q * 1.4, { ...o, vol: 0.85 })
+      else {
+        const third = CHORDS[bar] === 0 ? [24, 28, 34] : [24, 28, 31]
+        for (const k of third) this.brass(root + k, q * 0.6, { ...o, vol: 0.13 })
+        this.noise(0.05, { ...o, vol: 0.14, cut: 6000 })
+      }
+      const m = TUNE[bar][n]
+      if (m) {
+        const hold = TUNE[bar][n + 1] === 0 ? 1.9 : 0.95
+        this.tone(hz(m + up), q * hold, { ...o, wave: 'square', vol: 0.13, attack: 0.015, cut: 2600, vibrato: hold > 1 ? 0.008 : 0 })
+        if (this.beat % 128 >= 64) this.tone(hz(m + up + 12), q * hold, { ...o, wave: 'triangle', vol: 0.12 })
+      }
+      this.beat++
+      this.nextAt += q
+    }
+  }
+
+  stopRace() {
+    this.playing = false
+    this.hurry = false
+    this.beat = 0
+    this.motor?.stop()
+    this.motor = null
+  }
+}
+
+/** One for the whole visit: the permission a tap gives belongs to the context. */
+export const sound = new Sound()
