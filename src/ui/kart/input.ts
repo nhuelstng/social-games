@@ -1,11 +1,15 @@
-// Thumbs, keys and gamepads, all boiled down to steer / drift / brake / item.
+// Thumbs, keys and gamepads, all boiled down to steer / gas / drift / brake / item.
 import type { Input } from '../../game/kart/physics'
 
 export type Device = 'touch' | 'keys' | 'pad'
 const REACH = 62 // px of thumb travel for full lock
+/** Shorter forwards and back, so gas and brake are both close. */
+const REACH_Y = 42
 const DEAD = 5
 
-const KEYS: Record<string, 'left' | 'right' | 'down' | 'drift' | 'item'> = {
+const KEYS: Record<string, 'left' | 'right' | 'up' | 'down' | 'drift' | 'item'> = {
+  ArrowUp: 'up',
+  KeyW: 'up',
   ArrowLeft: 'left',
   KeyA: 'left',
   ArrowRight: 'right',
@@ -21,7 +25,7 @@ const KEYS: Record<string, 'left' | 'right' | 'down' | 'drift' | 'item'> = {
 }
 
 export class Controls {
-  readonly input: Input = { steer: 0, drift: false, brake: false }
+  readonly input: Input = { steer: 0, drift: false, gas: false, brake: false }
   device: Device = matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys'
   onItem: (back: boolean) => void = () => {}
   onDevice: (d: Device) => void = () => {}
@@ -89,7 +93,10 @@ export class Controls {
       s.x += s.dx - Math.sign(s.dx) * REACH
       s.dx = Math.sign(s.dx) * REACH
     }
-    s.dy = Math.max(-REACH, Math.min(REACH, s.dy))
+    if (Math.abs(s.dy) > REACH_Y) {
+      s.y += s.dy - Math.sign(s.dy) * REACH_Y
+      s.dy = Math.sign(s.dy) * REACH_Y
+    }
   }
   private lift = (e: PointerEvent) => {
     if (e.type === 'pointerup') this.onGesture()
@@ -126,26 +133,30 @@ export class Controls {
     const want = (this.has('right') ? 1 : 0) - (this.has('left') ? 1 : 0)
     // Keys are all or nothing: ease them in so a short tap is a small correction.
     this.keySteer += Math.max(-dt * 9, Math.min(dt * 9, want - this.keySteer))
-    let steer = this.keySteer, drift = this.has('drift') || this.drifts.size > 0, brake = this.has('down')
+    let steer = this.keySteer, drift = this.has('drift') || this.drifts.size > 0, gas = this.has('up'), brake = this.has('down')
     if (this.stick) {
       const { dx, dy } = this.stick, a = Math.max(0, Math.abs(dx) - DEAD) / (REACH - DEAD)
       steer = Math.sign(dx) * a ** 1.25
-      brake ||= dy > REACH * 0.8 && dy > Math.abs(dx)
+      // A little forward is enough, and it holds until the thumb comes back to where it started.
+      gas ||= dy < (i.gas ? -4 : -10)
+      brake ||= dy > REACH_Y * 0.7 && dy > Math.abs(dx) * 0.6
     }
     const pad = navigator.getGamepads?.().find((p) => p?.connected && p.buttons.length > 3)
     if (pad) {
       const b = (n: number) => !!pad.buttons[n]?.pressed, x = pad.axes[0] ?? 0, y = pad.axes[1] ?? 0
       const s = b(14) ? -1 : b(15) ? 1 : Math.abs(x) > 0.14 ? Math.sign(x) * ((Math.abs(x) - 0.14) / 0.86) ** 1.2 : 0
-      const it = b(2) || b(1) || b(4) || b(6), dr = b(0) || b(5) || b(7), br = b(13) || y > 0.7
-      if (s || it || dr) this.use('pad')
+      const it = b(1) || b(2) || b(3), dr = b(4) || b(5), go = b(0) || b(7) || b(12) || y < -0.4, br = b(6) || b(13) || (y > 0.7 && y > Math.abs(x))
+      if (s || it || dr || go) this.use('pad')
       if (s) steer = s
       drift ||= dr
+      gas ||= go
       brake ||= br
       if (it && !this.padItem) this.onItem(brake)
       this.padItem = it
     }
     i.steer = Math.max(-1, Math.min(1, steer))
     i.drift = drift
+    i.gas = gas && !brake
     i.brake = brake
     return i
   }

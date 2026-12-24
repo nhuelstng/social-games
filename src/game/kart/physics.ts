@@ -41,6 +41,8 @@ export interface Input {
   /** -1 left … 1 right. */
   steer: number
   drift: boolean
+  /** Without it the kart rolls to a stop. */
+  gas: boolean
   brake: boolean
 }
 export interface Road {
@@ -137,6 +139,7 @@ export function step(k: Kart, i: Input, r: Road, dt = DT): Moment[] {
   if (!k.air) top *= 1 - here.slope * (0.55 + 0.5 * stats.weight)
   if (spinning) k.v *= Math.exp(-dt * 2.6)
   else if (i.brake) k.v += ((k.v > 0.5 ? -26 : -9) * dt)
+  else if (!i.gas && k.boost <= 0) k.v = Math.sign(k.v) * Math.max(0, Math.abs(k.v) - (2.2 + 0.32 * Math.abs(k.v)) * (grass ? 2 : 1) * dt)
   else if (k.v > top) k.v += (top - k.v) * Math.min(1, dt * 1.7)
   else k.v += (top - k.v) * Math.min(1, dt * stats.accel * (k.boost > 0 ? 3.2 : 1)) * (1 - 0.12 * Math.abs(k.steer))
   k.v = Math.max(-6, k.v)
@@ -160,6 +163,8 @@ export function step(k: Kart, i: Input, r: Road, dt = DT): Moment[] {
       k.v *= 1 - 0.55 * into
       // Glance off along the fence, so one touch costs speed only once.
       if (Math.cos(off) >= 0) k.dir = wrapA(along + side * 0.05)
+      // Scraping along costs speed too, or the fence would do the steering for you.
+      if (k.v > 5) k.v -= 14 * dt
       if (into > 0.45) k.drift = 0
       if (into > 0.22 && k.v > 7) out.push('fence')
     }
@@ -219,15 +224,4 @@ export function bump(k: Kart, weight: number, o: Body): number {
   k.kx = nx * hit
   k.kz = nz * hit
   return deep
-}
-
-/** Gentle help for thumbs: steer back when the kart is about to leave the road. */
-export function assist(k: Kart, i: Input, strength: number): Input {
-  if (strength <= 0 || k.spin > 0) return i
-  const ahead = spotAt(k.s + 5 + k.v * 0.42)
-  const off = wrapA(k.dir - Math.atan2(ahead.tx, ahead.tz))
-  const lat = k.lat - Math.sin(off) * k.v * 0.45
-  const over = Math.max(0, Math.abs(lat) - (HALF - 2.6)) / 3
-  const want = clamp(off * 1.7, -1, 1) * Math.min(1, 0.25 + over) - Math.sign(lat) * Math.min(1, over) * 0.7
-  return { ...i, steer: clamp(i.steer + want * strength * (1 - 0.55 * Math.abs(i.steer)), -1, 1) }
 }

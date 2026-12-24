@@ -68,20 +68,34 @@ with sync_playwright() as p:
     for page in (host, guest):
         page.wait_for_function("window.__kart?.runtime.ms > 500", timeout=30_000)
 
-    # Touch: left thumb to the right turns right, letting go stops it.
+    # Nobody touches anything: the kart stays on the line, and the game says how to go.
+    speed = "Math.abs(__kart.runtime.kart.v)"
+    host.wait_for_function("__kart.runtime.ms > 3000")
+    assert host.evaluate(speed) < 1, "the kart drives without gas"
+    expect(host.get_by_text("Push your left thumb forward to drive")).to_be_visible()
+
+    # Touch: left thumb forward drives, sideways steers, letting go rolls out.
     cdp = phone.new_cdp_session(host)
     touch = lambda t, pts: cdp.send("Input.dispatchTouchEvent", {"type": t, "touchPoints": [{"x": x, "y": y, "id": i} for i, x, y in pts]})
     touch("touchStart", [(0, 90, 600)])
-    touch("touchMove", [(0, 150, 600)])
-    host.wait_for_function("__kart.controls.input.steer > 0.8")
-    touch("touchStart", [(0, 150, 600), (1, 260, 700)])
+    touch("touchMove", [(0, 90, 570)])
+    host.wait_for_function("__kart.controls.input.gas && __kart.controls.input.steer === 0")
+    host.wait_for_function(f"{speed} > 8")
+    shot(host, "driving")
+    touch("touchMove", [(0, 150, 570)])
+    host.wait_for_function("__kart.controls.input.gas && __kart.controls.input.steer > 0.8")
+    touch("touchStart", [(0, 150, 570), (1, 260, 700)])
     host.wait_for_function("__kart.controls.input.drift")
     touch("touchEnd", [])
-    host.wait_for_function("!__kart.controls.input.drift && Math.abs(__kart.controls.input.steer) < 0.01")
+    host.wait_for_function("(i => !i.drift && !i.gas && Math.abs(i.steer) < 0.01)(__kart.controls.input)")
+    host.wait_for_function(f"{speed} < 1", timeout=15_000)
     # Keys on the same page.
+    host.keyboard.down("ArrowUp")
     host.keyboard.down("ArrowLeft")
-    host.wait_for_function("__kart.controls.input.steer < -0.8")
+    host.wait_for_function("__kart.controls.input.gas && __kart.controls.input.steer < -0.8")
     host.keyboard.up("ArrowLeft")
+    host.keyboard.up("ArrowUp")
+    host.wait_for_function("!__kart.controls.input.gas")
 
     for page in (host, guest):
         page.evaluate("__kart.runtime.autopilot = true")

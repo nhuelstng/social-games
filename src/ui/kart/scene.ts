@@ -321,6 +321,13 @@ export class RaceScene {
     const drift = s.dir + (s.yaw - s.dir) * 0.28, back = tall ? 8.2 : 6.8, up = tall ? 4.1 : 3.3
     const want = new THREE.Vector3(s.x - Math.sin(drift) * back, s.y + up, s.z - Math.cos(drift) * back)
     const to = new THREE.Vector3(s.x + Math.sin(s.dir) * 5.5, s.y + 1.5, s.z + Math.cos(s.dir) * 5.5)
+    // The lens stays between the fences, so no wall or tree gets in front of it.
+    const c = locate(want.x, want.z, s.s), edge = HALF + 1.4
+    if (Math.abs(c.lat) > edge) {
+      const p = spotAt(c.s, Math.sign(c.lat) * edge)
+      want.x = p.x
+      want.z = p.z
+    }
     if (intro > 0) {
       // Swing around the grid before the countdown.
       const a = s.dir + Math.PI + intro * 2.4, d = back + intro * 3

@@ -820,18 +820,6 @@ body:has(.kt-screen) {
 .kt-sheet.wide {
   width: min(540px, 100%);
 }
-.kt-switch {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  min-height: 44px;
-}
-.kt-switch input {
-  width: 24px;
-  height: 24px;
-  flex: none;
-  accent-color: var(--cobalt);
-}
 .kt-board {
   list-style: none;
   padding: 0;

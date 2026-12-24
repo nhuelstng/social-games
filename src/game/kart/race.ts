@@ -5,7 +5,7 @@ import type { Realtime } from '../../net/session'
 import { type Mind, newMind, think } from './bot'
 import { ITEMS, vehicle, type ItemId } from './catalog'
 import { decodeKart, decodePing, decodeSnapshot, encodeKart, encodePing, encodeSnapshot, PKT, type KartNet, type ShotNet, type SlotNet, type Snapshot } from './codec'
-import { assist, boost, bump, DT, gridKart, type Input, type Kart, type Moment, progress, spinOut, step, tierOf, wrapA } from './physics'
+import { boost, bump, DT, gridKart, type Input, type Kart, type Moment, progress, spinOut, step, tierOf, wrapA } from './physics'
 import { fromNet, HostRace, near, type RaceEvent, type RaceRequest, toNet } from './sim'
 import { COURSE, cowAt, COWS, FLOWERS, gapS, locate, spotAt } from './track'
 import type { KartIntent, Race, BotLevel } from './types'
@@ -65,7 +65,6 @@ export class RaceRuntime {
   finishedMs: number | null = null
   /** Let the bot drive my kart (e2e, and the lap of honour). */
   autopilot = false
-  assist = 0.5
   onHappening: (h: Happening) => void = () => {}
 
   private epoch = -1
@@ -197,7 +196,7 @@ export class RaceRuntime {
       const t = this.ms - this.acc * 1000
       if (mine && stats && t >= 0 && this.epoch >= 0) {
         const auto = this.autopilot || this.finishedMs !== null
-        const i = auto ? think(mine, this.mind, t, 'wild', this.rng, Array.from({ length: COWS }, (_, c) => cowAt(c, t))) : assist(mine, input, this.assist)
+        const i = auto ? think(mine, this.mind, t, 'wild', this.rng, Array.from({ length: COWS }, (_, c) => cowAt(c, t))) : input
         const lap = mine.lap
         for (const m of step(mine, i, { stats, flowers: me?.flowers ?? 0 })) this.onHappening({ kind: 'moment', m })
         if (mine.lap > lap && mine.lap > 1 && mine.lap <= race.laps) this.onHappening({ kind: 'lap', lap: mine.lap })

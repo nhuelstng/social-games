@@ -7,7 +7,7 @@ import { Bell } from './art'
 import { sound } from './audio'
 import { Garage } from './Garage'
 import { loadFont } from './kit'
-import { localStorageHelp, RaceView, saveHelp } from './RaceView'
+import { RaceView } from './RaceView'
 import { pictures } from './scene'
 import { clock } from './words'
 import './kart.css'
@@ -23,7 +23,6 @@ export default function KartRoom({ code, session, snap, onLeave }: Props) {
   const { status } = snap
   const view = snap.view?.game === 'kart' ? (snap.view as unknown as KartView) : null
   const [menu, setMenu] = useState(false)
-  const [help, setHelp] = useState(localStorageHelp)
   useWakeLock(true)
   const send = (i: KartIntent) => session.send(i)
   const race = view?.race ?? null
@@ -48,7 +47,7 @@ export default function KartRoom({ code, session, snap, onLeave }: Props) {
   return (
     <main className={`kt-screen ${race && !gone ? 'racing' : ''}`}>
       {view && race && !gone ? (
-        <RaceView session={session} view={view} race={race} onMenu={() => setMenu(true)} help={help} />
+        <RaceView session={session} view={view} race={race} onMenu={() => setMenu(true)} />
       ) : (
         <>
           <header className="kt-bar">
@@ -69,21 +68,6 @@ export default function KartRoom({ code, session, snap, onLeave }: Props) {
         <div className="kt-veil" onClick={() => setMenu(false)}>
           <div className="kt-sheet" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
             <h3>Room {code}</h3>
-            {race && (
-              <label className="kt-switch">
-                <input
-                  type="checkbox"
-                  checked={help}
-                  onChange={(e) => {
-                    setHelp(e.target.checked)
-                    saveHelp(e.target.checked)
-                  }}
-                />
-                <span>
-                  <b>Steering help</b> keeps you away from the fences
-                </span>
-              </label>
-            )}
             <button className="kt-btn" onClick={() => setMenu(false)}>
               {race && !race.results ? 'Back to the race' : 'Stay'}
             </button>

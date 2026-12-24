@@ -434,15 +434,30 @@ export function buildWorld(scene: THREE.Scene, detail: 0 | 1): World {
   cs.rotation.y = 0.8
   scene.add(cs)
 
-  // drive-through barn
-  const barn = G(), bw = FENCE * 2 + 3
-  for (const s of [-1, 1]) {
-    M(barn, box(1, 7, 26), C.wood, [(s * bw) / 2, 3.5, 0])
-    M(barn, box(bw * 0.68, 0.45, 30), C.roof, [s * bw * 0.29, 10.2, 0], [0, 0, -s * 0.5])
+  // Drive-through barn on the straight before the bend. Built in slices that follow
+  // the road, so its walls can never end up standing on it.
+  {
+    const from = 0.589, to = 0.6135, n = 6, slice = ((to - from) * COURSE.len) / n, bw = FENCE * 2 + 3
+    const barn = new THREE.Group()
+    const at0 = (f: number) => {
+      const q = at(f), g = G(barn, [q.x, q.y - 0.2, q.z])
+      g.rotation.set(-Math.atan(q.slope), Math.atan2(q.tx, q.tz), 0, 'YXZ')
+      return g
+    }
+    for (let i = 0; i < n; i++) {
+      const g = at0(from + ((i + 0.5) / n) * (to - from))
+      for (const s of [-1, 1]) {
+        M(g, box(0.6, 7, slice + 0.3), C.wood, [s * (bw / 2 + 0.2), 3.5, 0])
+        M(g, box(bw * 0.63, 0.4, slice + 1.1), C.roof, [s * bw * 0.28, 10, 0], [0, 0, -s * 0.5])
+      }
+    }
+    for (const f of [from, to]) {
+      const g = at0(f), out = f === from ? -1 : 1
+      M(g, slab(shape([[-bw / 2, 0], [bw / 2, 0], [bw / 2, 0.5], [0, bw * 0.289], [-bw / 2, 0.5]]), 0.4), C.dark, [0, 6.6, -0.2])
+      if (out < 0) M(g, new THREE.PlaneGeometry(13, 2.6), TEX(signTex('Obacht!', 'Hint geht’s abi', '#7a2a1c', 1024, 210)), [0, 8.7, -0.3], [0, Math.PI, 0])
+    }
+    scene.add(bake(barn))
   }
-  for (const z of [-13, 13]) M(barn, slab(shape([[-bw / 2, 0], [bw / 2, 0], [bw / 2, 0.3], [0, bw * 0.285], [-bw / 2, 0.3]]), 0.4), C.dark, [0, 6.6, z])
-  M(barn, new THREE.PlaneGeometry(13, 2.6), TEX(signTex('Obacht!', 'Hint geht’s abi', '#7a2a1c', 1024, 210)), [0, 9.0, -13.1], [0, Math.PI, 0])
-  place(barn, 0.625, 0, -0.2)
 
   // signs along the way
   const sign = (f: number, lat: number, text: string, sub: string, bg?: string, w = 6) => {
