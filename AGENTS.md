@@ -103,13 +103,14 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
 ## Neue Kart-Strecke
 
 1. `src/game/kart/maps/<id>.ts`: `MapDef` mit Mittellinie (`points`, Ziel am ersten Punkt),
-   Schanzen, Kisten- und Blumenreihen, optional jemand, der die Straße quert. In
+   Schanzen (`kick` = Absprung nach oben, für echte Sprünge), Kisten- und Blumenreihen, optional jemand, der die Straße quert. In
    `maps/index.ts` an `MAPS` anhängen.
 2. `src/ui/kart/maps/<id>.ts`: `MapLook` mit Farben, Licht, Hügeln, Seen und `decor(site)`; in
    `LOOKS` eintragen (fehlt es, meckert `tsc`). `site` kennt `place` (ein Modell an der
-   Straße), `scatter` + `beside`/`row` (viele Kopien), `crowd`, `sign`, `tunnel`, `band`,
+   Straße), `street` (Häuserzeile, lässt aus, was nicht passt), `scatter` + `beside`/`row` (viele Kopien), `crowd`, `sign`, `tunnel`, `band`,
    `put`, `tick`. Alles in Streckenkoordinaten: `f` = Anteil der Runde, `lat` = Meter
-   rechts der Mitte. Großes zuerst, Bewuchs zuletzt. `frost` legt Schnee auf alles.
+   rechts der Mitte. Großes zuerst, Bewuchs zuletzt. `frost` legt Schnee auf alles,
+   `road.paint` malt einen eigenen Belag, `sky.ts` hat Sterne, Mond, Schneefall und Lichter.
 3. `npm test`: beide `maps.test.ts` prüfen jede Strecke in `MAPS` von selbst (Kurven weit genug,
    Bots kommen rum, jede Schanze trägt, nichts steht auf der Straße, leicht genug fürs
    Handy) und sagen, an welcher Stelle der Runde etwas nicht passt.

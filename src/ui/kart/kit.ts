@@ -26,6 +26,8 @@ export const S = (color: string, double = false) => lambert(color, false, double
 export const GLOW = (color: string) => new THREE.MeshBasicMaterial({ color })
 export const TEX = (map: THREE.Texture, o: THREE.MeshLambertMaterialParameters = {}) => new THREE.MeshLambertMaterial({ map, ...o })
 
+/** Like PAINT, for what shines by itself: bulbs, flames, lit windows. */
+const SHINE = new THREE.MeshBasicMaterial({ vertexColors: true })
 const PAINT = [THREE.FrontSide, THREE.DoubleSide].map((side) => new THREE.MeshLambertMaterial({ vertexColors: true, side }))
 
 // ---------- shapes ----------
@@ -116,7 +118,8 @@ export function bake<T extends THREE.Object3D>(root: T): T {
       if (m.isMesh && !Array.isArray(m.material) && !(m as unknown as THREE.InstancedMesh).isInstancedMesh) {
         const lam = m.material as THREE.MeshLambertMaterial
         const plain = lam.isMeshLambertMaterial && !lam.map && !lam.transparent && !lam.vertexColors
-        const key = plain ? PAINT[lam.side === THREE.DoubleSide ? 1 : 0] : m.material
+        const bulb = (m.material as THREE.MeshBasicMaterial).isMeshBasicMaterial && !lam.map && !lam.transparent && !lam.vertexColors && lam.side === THREE.FrontSide
+        const key = plain ? PAINT[lam.side === THREE.DoubleSide ? 1 : 0] : bulb ? SHINE : m.material
         by.set(key, [...(by.get(key) ?? []), m])
       }
       walk(c)
@@ -124,7 +127,7 @@ export function bake<T extends THREE.Object3D>(root: T): T {
   }
   walk(root)
   for (const [mat, list] of by) {
-    const painted = PAINT.includes(mat as THREE.MeshLambertMaterial)
+    const painted = mat === SHINE || PAINT.includes(mat as THREE.MeshLambertMaterial)
     const parts = list.map((m) => {
       const lam = m.material as THREE.MeshLambertMaterial, facets = painted && lam.flatShading
       // Shared corners stay shared; only facets need corners of their own.
@@ -176,7 +179,7 @@ export function frost(root: THREE.Object3D, color = '#eef4ff') {
   const c = new THREE.Color(color)
   root.traverse((o) => {
     const { normal, color: paint } = (o as THREE.Mesh).geometry?.attributes ?? {}
-    if (!normal || !paint) return
+    if (!normal || !paint || (o as THREE.Mesh).material === SHINE) return
     const a = paint.array as Float32Array
     for (let i = 0; i < normal.count; i++) {
       const w = smooth(0.3, 0.62, normal.getY(i))

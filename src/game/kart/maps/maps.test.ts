@@ -59,6 +59,16 @@ describe.each(MAPS.map((m) => [m.id, m] as const))('map %s', (id, def) => {
     expect(jumps, 'one jump per ramp, none anywhere else').toHaveLength(def.ramps.length)
     def.ramps.forEach((r, i) => expect(Math.abs(jumps[i] - (r.at + r.len / t.len))).toBeLessThan(0.01))
   })
+
+  it('throws even a kart that creeps off a tall ramp clear of its edge, where the camera can see it', () => {
+    for (const r of def.ramps.filter((r) => r.h > 3)) {
+      const lip = r.at * t.len + r.len, at = t.spotAt(lip - 1)
+      const k = Object.assign(gridKart(t, 0), { x: at.x, y: at.y, z: at.z, s: lip - 1, lat: 0, dir: Math.atan2(at.tx, at.tz), v: 5 })
+      let landed = 0
+      for (let i = 0; i < 240 && !landed; i++) if (step(k, { steer: 0, drift: false, gas: false, brake: false }, { track: t, stats: VEHICLES[0].stats, flowers: 0 }).includes('land')) landed = t.gapS(lip, k.s)
+      expect(landed, `metres past the edge of the ramp at ${r.at}`).toBeGreaterThan(9)
+    }
+  })
   it('never lets anyone out, whatever they press', () => {
     let seed = 5
     const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647

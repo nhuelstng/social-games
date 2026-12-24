@@ -52,7 +52,8 @@ class Puffs {
     this.im.setColorAt(i, new THREE.Color(color))
     this.im.instanceColor!.needsUpdate = true
   }
-  tick(dt: number) {
+  /** Puffs shrink away close to a lens, where a single one would fill the picture. */
+  tick(dt: number, lenses: THREE.Vector3[]) {
     this.a.forEach((q, i) => {
       if (q.life <= 0) return
       q.life -= dt
@@ -60,7 +61,8 @@ class Puffs {
       q.v.y -= q.grav * dt
       const f = Math.max(0, q.life / q.max)
       this.o.position.copy(q.p)
-      this.o.scale.setScalar(q.life > 0 ? q.size * Math.sin(Math.min(1, f * 1.15) * 2.7 + 0.05) : 0)
+      const gap = Math.min(...lenses.map((c) => c.distanceTo(q.p)))
+      this.o.scale.setScalar(q.life > 0 ? q.size * Math.sin(Math.min(1, f * 1.15) * 2.7 + 0.05) * clamp((gap - 1.2) / 2, 0, 1) : 0)
       this.o.rotation.set(f * 5, i, f * 3)
       this.o.updateMatrix()
       this.im.setMatrixAt(i, this.o.matrix)
@@ -280,8 +282,8 @@ export class RaceScene {
     })
     race.shown.forEach((s, i) => this.karts[i] && this.kart(this.karts[i], s, i, dt))
     this.throwables(dt)
-    this.puffs.tick(dt)
-    this.sparks.tick(dt)
+    this.puffs.tick(dt, this.camsAt)
+    this.sparks.tick(dt, this.camsAt)
     this.rings = this.rings.filter((r) => {
       r.life -= dt * 1.7
       r.m.scale.setScalar(1 + (1 - r.life) * 14)
@@ -410,8 +412,9 @@ export class RaceScene {
     e.ready = true
     e.pos.lerp(want, jump ? 1 : 1 - Math.exp(-dt * 9))
     e.look.lerp(to, jump ? 1 : 1 - Math.exp(-dt * 13))
-    // Stay on our side of fences and out of the hillside.
-    e.pos.y = Math.max(e.pos.y, s.y + 1.6)
+    // Stay out of the hillside, and out of the ramp when its edge is between us and the kart.
+    const road = this.track.spotAt(this.track.locate(e.pos.x, e.pos.z, s.s).s).y
+    e.pos.y = Math.max(e.pos.y, s.y + 1.6, road + 2)
     e.shake = Math.max(0, e.shake - dt * 2.2)
     e.cam.position.copy(e.pos)
     e.cam.position.y += Math.sin(this.t * 47) * e.shake * 0.35

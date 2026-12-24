@@ -201,7 +201,10 @@ export function step(k: Kart, i: Input, r: Road, dt = DT): Moment[] {
     // must be a real edge: cutting a tight downhill bend can cost 15 cm in one tick.
     if (ground < k.y - 0.35 && rise < k.vy - G * dt * 4) {
       k.air = true
-      k.vy = Math.max(k.vy, 3)
+      const kick = track.kickAt(k.s)
+      k.vy = Math.max(k.vy, kick)
+      // Nobody drops down right behind the edge of a big one, out of their own sight.
+      if (kick > 5) k.v = Math.max(k.v, 13)
       out.push('air')
     } else {
       k.vy = clamp(rise, -14, 11)

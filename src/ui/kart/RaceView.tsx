@@ -175,6 +175,7 @@ export function RaceView({ session, view, race, bindings, onMenu }: { session: S
         const t = setTimeout(() => (timers.delete(t), put(null)), big ? 1700 : 2300)
         timers.add(t)
       }
+      const tookOff = Array.from({ length: views }, () => -1)
       const name = (i: number) => raceRef.current.racers[i]?.name ?? 'Someone'
       const watched = (n: number) => scene?.eyes[n].target ?? Math.max(0, rt.drivers[n]?.racer ?? 0)
       /** How loud and from where: distance to the nearest kart we follow. */
@@ -204,8 +205,15 @@ export function RaceView({ session, view, race, bindings, onMenu }: { session: S
               sound.fence()
               ctl.rumble(35)
               scene?.kick(0.4, n)
+            } else if (h.m === 'air') {
+              // Off a real jump, the distance counts.
+              const { s } = rt.drivers[n].kart
+              tookOff[n] = rt.track.kickAt(s) > 5 ? s : -1
             } else if (h.m === 'land') {
               sound.land()
+              const far = Math.round(rt.track.gapS(tookOff[n], rt.drivers[n]?.kart.s ?? 0))
+              if (tookOff[n] >= 0) say(n, `${far} m!`, true)
+              tookOff[n] = -1
               ctl.rumble(30)
               scene?.kick(0.5, n)
             } else if (h.m === 'yodel') {

@@ -3,7 +3,7 @@ import type { MapDef } from '../track'
 export const rauhnacht: MapDef & { id: 'rauhnacht' } = {
   id: 'rauhnacht',
   name: 'Rauhnacht',
-  note: 'Snow, torches and a full moon. The Perchten are out, and they don’t look left or right.',
+  note: 'Snow, torches, full moon, and the Perchten are out.',
   points: [
     [0, 8, -120], [60, 8, -124], [120, 6, -102], [142, 3, -48], [108, 1, 0], [126, 0, 52], [92, 0, 106], [38, 2, 98], [22, 4, 46],
     [-18, 6, 26], [-48, 8, 66], [-94, 11, 112], [-150, 13, 78], [-142, 14, 14], [-94, 15, -18], [-118, 13, -70], [-76, 10, -116],

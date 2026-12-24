@@ -2,9 +2,13 @@
 // MAPS, give it scenery in ui/kart/maps/, run the tests. See AGENTS.md.
 import { Track } from '../track'
 import { alm } from './alm'
+import { garmisch } from './garmisch'
+import { himmel } from './himmel'
+import { muenchen } from './muenchen'
 import { rauhnacht } from './rauhnacht'
+import { wiesn } from './wiesn'
 
-export const MAPS = [alm, rauhnacht] as const
+export const MAPS = [alm, rauhnacht, muenchen, wiesn, garmisch, himmel] as const
 export type MapId = (typeof MAPS)[number]['id']
 export const isMapId = (x: unknown): x is MapId => MAPS.some((m) => m.id === x)
 

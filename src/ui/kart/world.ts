@@ -20,12 +20,24 @@ export interface MapLook {
   land: { stripes: [string, string]; dry: string; rock: string }
   /** Metres above or below the nearest road, once you are well away from it. */
   hills(x: number, z: number): number
+  /** Metres it takes to get there; short means the road runs along an edge. */
+  shore?: number
   lakes?: { x: number; z: number; rx: number; rz: number; up: number; color: string }[]
-  peaks: { top: string; rock: string; foot: string; snowline: number }
-  road: { base: string; rut: string; pebbles: string[]; verge: string; kerb: [string, string]; rail: string }
+  peaks?: { top: string; rock: string; foot: string; snowline: number }
+  road: {
+    /** Paint your own surface instead of gravel: a square that repeats every 10 m, the width of the road across. */
+    paint?(x: CanvasRenderingContext2D, w: number, h: number): void
+    /** A line along both edges, for roads that look like the land beside them. */
+    edge?: string
+    /** Shines by itself in the dark. */
+    glow?: boolean
+    post?: string
+    /** Boards of the ramps. */
+    planks?: [string, string]
+    base: string; rut: string; pebbles: string[]; verge: string; kerb: [string, string]; rail: string }
   /** Lays snow on every model. */
   frost?: string
-  banner: { front: string; back: string; bg?: string }
+  banner: { front: string; back: string; bg?: string; frame?: string }
   /** What the wheels throw up. */
   dust: string
   /** Who wanders across the road, and what you read after hitting one. */
@@ -103,11 +115,41 @@ export class Site {
       const list = stands.flatMap(([a, b, n]) =>
         Array.from({ length: this.many(n) }, (): [number, number, number, number] => {
           const side = this.rnd() > 0.5 ? 1 : -1
-          return [a + this.rnd() * (b - a), side * (FENCE + 1.2 + this.rnd() * 2.2), 0.95 + this.rnd() * 0.2, (-side * Math.PI) / 2]
+          return [a + this.rnd() * (b - a), side * (FENCE + 1.2 + this.rnd() * 2.2), 0.95 + this.rnd() * 0.2, (side * Math.PI) / 2]
         }),
       )
       this.scatter(m, this.row(list), { shadow: this.detail > 0, hop: true, snow: false })
     }
+  }
+  /**
+   * Buildings side by side along the road, fronts (+z) towards it. `w` and `d` are their width
+   * and depth. Where one would not fit, there is a gap.
+   */
+  street(models: { o: THREE.Object3D; w: number; d: number }[], from: number, to: number, { sides = [1, -1], gap = 0.6, back = 1.6 } = {}) {
+    const { track } = this, spots: Spot3[][] = models.map(() => [])
+    for (const side of sides) {
+      let n = Math.floor(this.rnd() * models.length)
+      for (let f = from; f < to; ) {
+        const { w, d } = models[n % models.length], mid = f + w / 2 / track.len, q = this.at(mid, side * (FENCE + back + d / 2))
+        const corners = [-1, 1].flatMap((a) => [-1, 1].map((b): [number, number] => [q.x + (q.tx * a * w - q.tz * b * d) / 2, q.z + (q.tz * a * w + q.tx * b * d) / 2]))
+        const fits = corners.every(([x, z]) => Math.abs(track.locate(x, z).lat) > FENCE + 0.8) && this.free(q.x, q.z, Math.min(w, d) / 2 - 1.5)
+        if (!fits) {
+          f += 4 / track.len
+          continue
+        }
+        spots[n % models.length].push([q.x, Math.min(...corners.map(([x, z]) => this.ground(x, z))), q.z, 1, Math.atan2(q.tx, q.tz) + (side * Math.PI) / 2])
+        this.taken.push({ x: q.x, z: q.z, r: Math.min(w, d) / 2 })
+        f += (w + gap) / track.len
+        n += 1 + Math.floor(this.rnd() * (models.length - 1))
+      }
+    }
+    models.forEach(({ o }, i) => spots[i].length && this.scatter(o, spots[i]))
+  }
+  /** Put a model at a point in the world, on the ground. */
+  stand<T extends THREE.Object3D>(o: T, x: number, z: number, yaw = 0, y = 0): T {
+    o.position.set(x, this.ground(x, z) + y, z)
+    o.rotation.y = yaw
+    return this.put(o)
   }
   sign(f: number, lat: number, text: string, sub: string, bg?: string) {
     this.place(signBoard(text, sub, bg), f, lat, lat > 0 ? 0.25 : -0.25)
@@ -146,8 +188,8 @@ export class Site {
     this.movers.push(fn)
   }
 
-  free(x: number, z: number) {
-    return !this.look.lakes?.some((l) => Math.hypot((x - l.x) / l.rx, (z - l.z) / l.rz) < 1.15) && !this.taken.some((t) => Math.hypot(x - t.x, z - t.z) < t.r + 1.5)
+  free(x: number, z: number, room = 1.5) {
+    return !this.look.lakes?.some((l) => Math.hypot((x - l.x) / l.rx, (z - l.z) / l.rz) < 1.15) && !this.taken.some((t) => Math.hypot(x - t.x, z - t.z) < t.r + room)
   }
   /** Height of the land. */
   ground = (x: number, z: number) => {
@@ -210,7 +252,7 @@ export class Site {
     for (let j = 0, i = 0; j < n; j++)
       for (let q = 0; q < n; q++, i++) {
         const x = (q / seg - 0.5) * SIZE, z = (j / seg - 0.5) * SIZE, near = track.locate(x, z), road = track.spotAt(near.s), y0 = road.y - track.rampAt(near.s), d = Math.hypot(road.x - x, road.z - z)
-        const w = smooth(FENCE + 1.5, FENCE + 34, d), y = (y0 - 0.16) * (1 - w) + (y0 * 0.9 + look.hills(x, z)) * w
+        const w = smooth(FENCE + 1.5, FENCE + (look.shore ?? 34), d), y = (y0 - 0.16) * (1 - w) + (y0 * 0.9 + look.hills(x, z)) * w
         H[i] = y
         pos.set([x, y, z], i * 3)
         c.copy(Math.sin(d * 0.55) > 0 ? g1 : g2).lerp(dry, 0.35 + 0.35 * Math.sin(x * 0.043) * Math.sin(z * 0.05)) // mown stripes
@@ -234,7 +276,8 @@ export class Site {
 
   road() {
     const { track, look } = this, { road } = look
-    const gravel = canvasTex(512, 512, (x, w, h) => {
+    const top = canvasTex(512, 512, (x, w, h) => {
+      if (road.paint) return road.paint(x, w, h)
       x.fillStyle = road.base
       x.fillRect(0, 0, w, h)
       const r = rng(3)
@@ -250,8 +293,12 @@ export class Site {
         x.fillStyle = road.pebbles[i % road.pebbles.length]
         x.fillRect(r() * w, r() * h, 1 + r() * 2.4, 1 + r() * 3.6)
       }
+      if (road.edge) {
+        x.fillStyle = road.edge
+        for (const u of [0.035, 0.945]) x.fillRect(u * w, 0, 0.02 * w, h)
+      }
     }, [1, 1])
-    this.strip(this.ribbon(-HALF, HALF, 0.03, 10), TEX(gravel))
+    this.strip(this.ribbon(-HALF, HALF, 0.03, 10), TEX(top, road.glow ? { emissive: '#ffffff', emissiveMap: top, emissiveIntensity: 0.5 } : {}))
     const verge = S(road.verge)
     this.strip(this.ribbon((i) => -FENCE - 0.8 - Math.sin(i * 0.9) * 0.3, -HALF + 0.1, (u) => (u ? 0.05 : -0.05), 10), verge)
     this.strip(this.ribbon(HALF - 0.1, (i) => FENCE + 0.8 + Math.sin(i * 0.8) * 0.3, (u) => (u ? -0.05 : 0.05), 10), verge)
@@ -275,16 +322,17 @@ export class Site {
       this.scatter(m, list, { shadow: false })
     })
     const post = G()
-    M(post, cyl(0.13, 0.15, 1.5, 5), C.wood, [0, 0.6, 0])
+    M(post, cyl(0.13, 0.15, 1.5, 5), road.post ? S(road.post) : C.wood, [0, 0.6, 0])
     this.scatter(post, posts)
     const rail = S(road.rail, true)
     for (const side of [-1, 1]) for (const y of [0.5, 1.02]) this.strip(this.ribbon(side * (FENCE + 0.12), side * (FENCE + 0.12), (u) => y + u * 0.2, 10, 0, 1, 2), rail, true)
 
+    const planks = road.planks?.map((c) => S(c)) ?? [C.wood, C.pale]
     for (const r of track.def.ramps) {
       const n = 10, s0 = r.at * track.len, g = new THREE.Group()
       for (let i = 0; i < n; i++) {
         const s = s0 + ((i + 0.5) / n) * r.len, q = track.spotAt(s), slope = (track.rampAt(s + 0.4) - track.rampAt(s - 0.4)) / 0.8 + q.slope
-        const plank = M(g, box(HALF * 2 - 0.4, 0.14, r.len / n + 0.05), i % 2 ? C.pale : C.wood, [q.x, q.y - 0.02, q.z])
+        const plank = M(g, box(HALF * 2 - 0.4, 0.14, r.len / n + 0.05), planks[i % 2], [q.x, q.y - 0.02, q.z])
         plank.rotation.set(-Math.atan(slope), Math.atan2(q.tx, q.tz), 0, 'YXZ')
       }
       const e = track.spotAt(s0 + r.len - 0.05), lip = M(g, box(HALF * 2 - 0.4, r.h, 0.12), C.dark, [e.x, e.y - r.h * 0.5, e.z])
@@ -294,11 +342,11 @@ export class Site {
   }
 
   start() {
-    const { banner } = this.look, arch = G()
+    const { banner } = this.look, arch = G(), wood = banner.frame ? S(banner.frame) : C.wood
     for (const s of [-1, 1]) {
-      M(arch, box(0.8, 7.8, 0.8), C.wood, [s * (FENCE + 0.7), 3.9, 0])
+      M(arch, box(0.8, 7.8, 0.8), wood, [s * (FENCE + 0.7), 3.9, 0])
       M(arch, box(1.2, 0.6, 1.2), C.stone, [s * (FENCE + 0.7), 0.3, 0])
-      M(arch, box(0.35, 2.6, 0.35), C.wood, [s * (FENCE - 0.6), 6.5, 0], [0, 0, s * 0.8])
+      M(arch, box(0.35, 2.6, 0.35), wood, [s * (FENCE - 0.6), 6.5, 0], [0, 0, s * 0.8])
       wreath(arch, 0, 0.8, 11).position.set(s * (FENCE + 0.7), 8.1, 0)
       M(arch, box(FENCE + 1.6, 0.35, 2), C.roof, [s * (FENCE / 2 + 0.6), 9.8, 0], [0, 0, -s * 0.16])
     }
@@ -348,6 +396,7 @@ export class Site {
 
   /** The mountains all around, as one mesh. */
   peaks() {
+    if (!this.look.peaks) return
     const { rnd } = this, { top, rock, foot, snowline } = this.look.peaks, all = new THREE.Group(), c = new THREE.Color()
     const pos: number[] = [], col: number[] = []
     for (let i = 0; i < 26; i++) {
