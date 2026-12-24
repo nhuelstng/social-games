@@ -231,6 +231,7 @@ export const wiesn: MapLook = {
     const words: [number, number, string][] = [[0.14, -13, 'I mog di'], [0.35, -13, 'Spatzl'], [0.53, -13, 'Oida!'], [0.75, -13, 'Schleich di'], [0.89, 13, 'Bussi']]
     words.forEach(([f, lat, t], i) => site.place(heart(t, PETALS[[2, 1, 4, 1, 2][i]]), f, lat))
     site.sign(0.465, 13.5, 'Achterbahn', 'Maß vorher austrinken', '#a3202b')
+    site.sign(0.737, -13.5, 'Teufelsrad', 'Mitdrahn, ned dagegen', '#a3202b')
     site.sign(0.655, 13.5, 'Bedienung quert', 'Zehn Maß, koa Bremsn', '#2f6b34')
     site.band(0.55, 0.5525)
     halos(site, site.row([0.965, 0.985, 0.025, 0.05, 0.075, 0.1, 0.22, 0.25, 0.41, 0.44, 0.68, 0.71].flatMap((f): [number, number][] => [[f, -FENCE - 2], [f, FENCE + 2]])).map(([x, y, z]) => [x, y + 0.25, z, 4]))

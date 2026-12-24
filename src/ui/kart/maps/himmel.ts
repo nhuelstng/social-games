@@ -168,6 +168,7 @@ export const himmel: MapLook = {
     site.sign(0.255, 13.5, 'Obacht, Loch', 'Ned obifalln', '#a3202b')
     site.sign(0.44, -13.5, 'Hausordnung', '8 bis 12 frohlocken', '#3a3f9a')
     site.sign(0.64, 13.5, 'Engel queren', 'Luja!', '#a3202b')
+    site.sign(0.715, 13.5, 'Schwerelos', 'Ab hier werd gschwebt', '#3a3f9a')
     site.sign(0.845, -13.5, 'Göttliche Ratschläge', 'Regierung wart no heit', '#17417f')
     const angel = [aloisius(), aloisius(false)]
     site.crowd(angel, [[0.96, 1.05, 9], [0.28, 0.34, 4], [0.5, 0.54, 4], [0.74, 0.79, 5]])

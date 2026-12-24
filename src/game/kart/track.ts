@@ -2,6 +2,8 @@
 // Every map is a MapDef (see maps/); Track turns it into something to drive on.
 // Right-hand side is positive `lat`; a yaw of 0 looks along +z.
 
+import type { Special } from './special'
+
 /** Half the width of the road. The same everywhere, so karts and items feel the same on every map. */
 export const HALF = 8
 /** Grass between the road and the fence. */
@@ -24,6 +26,8 @@ export interface MapDef {
   flowers: number[]
   /** Somebody who wanders across the road and has right of way. */
   crossing?: { from: number; every: number; count: number }
+  /** The one thing no other course has. */
+  special: Special
 }
 
 type P = [number, number, number]

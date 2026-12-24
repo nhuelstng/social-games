@@ -68,6 +68,7 @@ export const rauhnacht: MapLook = {
     site.tunnel(0.17, 0.195, ['Kopf eiziagn!', 'Dachlawine', '#17417f'], C.dark, L('#5c3a24'))
     site.sign(0.11, 13.5, 'Pfiat eich!', 'Kemmts guad hoam')
     site.sign(0.27, 13.5, 'Eisschanze', 'Oabacht, glatt', '#17417f')
+    site.sign(0.505, 13.5, 'Gfrorner Weiher', 'Lenka huift da nix', '#17417f')
     site.sign(0.685, -13.5, 'Perchtenlauf', 'De schaugn ned', '#5b1420')
     site.sign(0.9, -13.5, 'Grüß Gott', 'Schneeketten waarn guad')
     site.crowd([folk(0), folk(1), folk(2), folk(3), percht(FURS[0]), percht(FURS[2])], [[0.955, 1.06, 10], [0.29, 0.33, 4], [0.4, 0.43, 3], [0.6, 0.64, 4]])

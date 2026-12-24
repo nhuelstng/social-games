@@ -271,6 +271,7 @@ export const muenchen: MapLook = {
 
     for (const f of [0.985, 0.02, 0.785]) site.place(flagLine(FENCE * 2 + 1.5, C.black, C.gold), f, 0)
     site.sign(0.28, 13.5, 'Englischer Garten', 'Badehosn freiwillig', '#2f6b34')
+    site.sign(0.306, -13.5, 'Eisbachwelle', 'Auf’m Kamm geht’s dahi', '#17417f')
     site.sign(0.4, -13.5, 'Zwoate Stammstrecke', 'Bald fertig', '#a3202b')
     site.sign(0.49, 13.5, 'Radlweg', 'Mir war’n zerst da', '#a3202b')
     site.sign(0.745, 13.5, 'Viktualienmarkt', 'Ned olanga!', '#2f6b34')

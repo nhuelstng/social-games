@@ -1,5 +1,6 @@
 import type { Input, Kart } from './physics'
 import { tierOf, wrapA } from './physics'
+import { aim } from './special'
 import type { Track } from './track'
 import type { BotLevel } from './types'
 
@@ -40,7 +41,7 @@ export function think(track: Track, k: Kart, m: Mind, ms: number, level: BotLeve
     const gap = d.s - k.s
     if (gap > 0 && gap < reach + 12 && Math.abs(d.lat - lat) < 2.4) lat = d.lat + (lat >= d.lat ? 2.8 : -2.8)
   }
-  lat = Math.max(-6.4, Math.min(6.4, lat))
+  lat = Math.max(-6.4, Math.min(6.4, aim(track, k, lat, ms)))
   const t = track.spotAt(k.s + reach, lat)
   const off = wrapA(k.dir - Math.atan2(t.x - k.x, t.z - k.z))
   const steer = Math.max(-1, Math.min(1, off * 2.6))

@@ -46,7 +46,7 @@ describe('course', () => {
 })
 
 describe('driving', () => {
-  const road = { stats: vehicle('tub').stats, flowers: 0 }
+  const road = { ms: 0, stats: vehicle('tub').stats, flowers: 0 }
   const run = (k = gridKart(0), secs: number, f: (t: number) => Input) => {
     const seen = new Set<string>()
     for (let t = 0; t < secs; t += DT) step(k, f(t), road).forEach((m) => seen.add(m))
@@ -79,7 +79,7 @@ describe('driving', () => {
     const times = VEHICLES.map((v) => {
       const k = gridKart(0), m = newMind(() => 0.5)
       let t = 0
-      for (; k.lap < 4; t += DT) step(k, think(k, m, t * 1000, 'wild', () => 0.5), { stats: v.stats, flowers: 0 })
+      for (; k.lap < 4; t += DT) step(k, think(k, m, t * 1000, 'wild', () => 0.5), { stats: v.stats, ms: t * 1000, flowers: 0 })
       return t
     })
     expect(Math.max(...times) / Math.min(...times)).toBeLessThan(1.05)

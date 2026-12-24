@@ -8,6 +8,7 @@ import { HALF, type Track, VERGE } from '../../game/kart/track'
 import { bake, box, canvasTex, clamp, cyl, frost, G, M, rbox, rng, S, type Scatter, scatter, shape, slab, smooth, type Spot3, TAU, TEX, type V } from './kit'
 import { buildFlower, C, wreath } from './models'
 import { rauten, signBoard, signTex } from './props'
+import { buildSpecial, type Moving } from './specials'
 
 export const FENCE = HALF + VERGE
 const SIZE = 640
@@ -17,7 +18,13 @@ export interface MapLook {
   sky: [number, string][]
   fog: [color: string, near: number, far: number]
   light: { sky: string; ground: string; ambient: number; sun: string; power: number; from: V }
-  land: { stripes: [string, string]; dry: string; rock: string }
+  land: {
+    stripes: [string, string]
+    dry: string
+    rock: string
+    /** A floor instead of meadows: a square that repeats every `every` metres. */
+    floor?: { every: number; paint(x: CanvasRenderingContext2D, w: number, h: number): void }
+  }
   /** Metres above or below the nearest road, once you are well away from it. */
   hills(x: number, z: number): number
   /** Metres it takes to get there; short means the road runs along an edge. */
@@ -84,6 +91,14 @@ export class Site {
     o.position.set(p.x, floor + y, p.z)
     o.rotation.y = Math.atan2(p.tx, p.tz) + yaw
     return this.put(o)
+  }
+  /** Keep the ground around a point free. */
+  reserve(x: number, z: number, r: number) {
+    this.taken.push({ x, z, r })
+  }
+  /** Copies of a small model in a place of their own, never left out. */
+  copies(root: THREE.Object3D, model: THREE.Object3D, spots: Spot3[]) {
+    scatter(root, bake(model), spots, { shadow: false })
   }
   /** Many copies of one model at points in the world. */
   scatter(model: THREE.Object3D, spots: Spot3[], opt: Scatter & { snow?: boolean } = {}) {
@@ -270,7 +285,9 @@ export class Site {
     g.setAttribute('color', new THREE.BufferAttribute(col, 3))
     g.setIndex(new THREE.BufferAttribute(Uint32Array.from(tiles.flat()), 1))
     g.computeVertexNormals()
-    this.cut(g, new THREE.MeshLambertMaterial({ vertexColors: true }), tiles, false)
+    const { floor } = look.land
+    if (floor) g.setAttribute('uv', new THREE.BufferAttribute(Float32Array.from({ length: n * n * 2 }, (_, i) => pos[(i >> 1) * 3 + (i % 2 ? 2 : 0)] / floor.every), 2))
+    this.cut(g, floor ? TEX(canvasTex(512, 512, floor.paint, [1, 1])) : new THREE.MeshLambertMaterial({ vertexColors: true }), tiles, false)
     for (const l of look.lakes ?? []) M(this.root, cyl(1, 1, 0.3, 36), S(l.color), [l.x, this.ground(l.x, l.z) + l.up, l.z], [0, 0, 0], [l.rx, 1, l.rz]).castShadow = false
   }
 
@@ -471,6 +488,7 @@ export class World {
   readonly site: Site
   private pickups: [Pickups, Pickups] | null = null
   private steps: (() => void)[]
+  private special: Moving | null = null
   constructor(readonly track: Track, readonly look: MapLook, detail: 0 | 1) {
     const s = (this.site = new Site(track, look, detail))
     this.root.add(s.root)
@@ -478,6 +496,11 @@ export class World {
       () => s.land(),
       () => s.road(),
       () => (s.start(), s.bends(), s.peaks()),
+      () => {
+        const g = new THREE.Group()
+        this.special = buildSpecial(s, g)
+        this.root.add(bake(g))
+      },
       () => look.decor(s),
       () => {
         const g = new THREE.Group()
@@ -502,6 +525,7 @@ export class World {
   }
   tick(t: number, race: RaceRuntime, eyes: THREE.Vector3[]) {
     for (const f of this.site.movers) f(t)
+    this.special?.(race.ms, t)
     this.pickups![0].tick(t, eyes, (i) => race.boxesOut[i])
     this.pickups![1].tick(t, eyes, (i) => race.flowerGone(i))
   }

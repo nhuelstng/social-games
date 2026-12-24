@@ -45,6 +45,7 @@ export const alm: MapLook = {
     site.tunnel(0.589, 0.6135, ['Obacht!', 'Hint geht’s abi', '#7a2a1c'])
     site.sign(0.1, -13.5, 'Pfiat eich!', 'Schee war’s')
     site.sign(0.895, 13.5, 'Grüß Gott', 'Bitte Schritt fahren')
+    site.sign(0.312, 13.5, 'Heihupfa', 'Mittn auffe!', '#7a2a1c')
     site.sign(0.395, 13.5, 'Kuahweide', 'De ham Vorfahrt', '#2f6b34')
     site.sign(0.545, -13.5, 'Weißwurstäquator', 'Ab hier wird gschmatzt', '#7a2a1c')
     site.sign(0.822, 13.5, 'Biergarten', 'Nur a hoibe Stund', '#2f6b34')

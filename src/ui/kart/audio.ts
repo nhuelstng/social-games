@@ -210,6 +210,20 @@ export class Sound {
   hop() {
     this.tone(190, 0.13, { wave: 'sine', to: 430, vol: 0.3 })
   }
+  /** Springs under the hay. */
+  boing() {
+    this.tone(120, 0.5, { wave: 'triangle', to: 520, vol: 0.4, vibrato: 0.12 })
+    this.noise(0.12, { vol: 0.25, cut: 2400 })
+  }
+  /** Wood on wood, or a fist on the table. */
+  crack() {
+    this.noise(0.06, { vol: 0.8, attack: 0.002, cut: 3200, cutTo: 700 })
+    this.tone(150, 0.3, { wave: 'sine', to: 42, vol: 0.8 })
+  }
+  cheer() {
+    this.noise(1.6, { vol: 0.3, attack: 0.25, cut: 1300, q: 0.7 })
+    ;[72, 77, 81].forEach((m, i) => this.brass(m, 0.2, { at: i * 0.1, vol: 0.2 }))
+  }
   land(vol = 1) {
     this.tone(130, 0.2, { wave: 'sine', to: 46, vol: 0.6 * vol })
     this.noise(0.1, { vol: 0.3 * vol, cut: 500 })

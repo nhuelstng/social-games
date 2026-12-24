@@ -199,6 +199,7 @@ export const garmisch: MapLook = {
     site.scatter(beerTable(), site.row(Array.from({ length: 6 }, (_, i) => [0.8 + (i % 3) * 0.009, -16 - Math.floor(i / 3) * 5, 1.1, 0])))
     site.sign(0.79, -13.5, 'Après-Ski', 'Zerst Jagatee, dann hoam', '#a3202b')
     site.sign(0.53, 13.5, 'Zur Schanze', 'Helm auf, Zähn zam', '#a3202b')
+    site.sign(0.703, -13.5, 'K-Punkt', 'Mit Telemark, bittschön', '#a3202b')
     site.sign(0.115, -13.5, 'Zugspitze', 'A bissl weiter', '#17417f')
     site.sign(0.44, -13.5, 'Kreuzeck', 'Pause? Nix Pause', '#2f6b34')
     site.crowd([0, 1, 2, 3, 4, 5].map(folk), [[0.96, 1.05, 9], [0.77, 0.81, 4], [0.45, 0.5, 3]])
