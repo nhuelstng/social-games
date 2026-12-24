@@ -5,6 +5,7 @@
 import { defaultRelayUrls, getRelaySockets, joinRoom } from 'trystero'
 import { Emitter } from './emitter'
 import type { Transport, Wire } from './transport'
+import { turnConfig } from './turn'
 
 const APP_ID = 'nhuelstng-social-games-v1'
 
@@ -18,7 +19,11 @@ export function signalingOnline(): boolean {
 }
 
 export function trysteroTransport(code: string): Transport {
-  const room = joinRoom({ appId: APP_ID, password: `sg-${code}`, relayConfig: { urls: RELAYS } }, `room-${code}`)
+  const rtcConfig = turnConfig(location.search)
+  const room = joinRoom(
+    { appId: APP_ID, password: `sg-${code}`, relayConfig: { urls: RELAYS }, ...(rtcConfig && { rtcConfig }) },
+    `room-${code}`,
+  )
   const action = room.makeAction<string>('m')
   const msgs = new Emitter<[Wire, string]>()
 
