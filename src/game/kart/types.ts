@@ -1,8 +1,10 @@
 import type { Player, PlayerId } from '../types'
 import type { DriverId, VehicleId } from './catalog'
+import type { MapId } from './maps'
 
 export type BotLevel = 'off' | 'easy' | 'normal' | 'wild'
 export interface KartSettings {
+  map: MapId
   laps: number
   bots: BotLevel
 }
@@ -26,6 +28,7 @@ export interface Placing {
 }
 export interface Race {
   n: number
+  map: MapId
   seed: number
   /** Host time at which everyone may go. */
   startAt: number

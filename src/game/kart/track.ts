@@ -1,28 +1,29 @@
-// The course as plain numbers, shared by physics, bots, items and the 3D scene.
+// A course as plain numbers, shared by physics, bots, items and the 3D scene.
+// Every map is a MapDef (see maps/); Track turns it into something to drive on.
 // Right-hand side is positive `lat`; a yaw of 0 looks along +z.
 
-const POINTS: [number, number, number][] = [
-  [0, 0, 62], [-50, 0, 64], [-96, 2, 46], [-112, 6, 6], [-80, 11, -22], [-98, 16, -62], [-58, 20, -96], [-6, 17, -82],
-  [12, 13, -46], [46, 10, -42], [72, 8, -82], [114, 4, -62], [110, 2, -10], [80, 1, 18], [86, 0, 50], [45, 0, 66],
-]
-const SCALE = 1.4
+/** Half the width of the road. The same everywhere, so karts and items feel the same on every map. */
 export const HALF = 8
 /** Grass between the road and the fence. */
 export const VERGE = 2.4
 const N = 1200
 
-export interface Course {
-  n: number
-  len: number
-  x: Float32Array
-  y: Float32Array
-  z: Float32Array
-  tx: Float32Array
-  tz: Float32Array
-  /** Curvature, 1/m. Positive bends right. */
-  k: Float32Array
-  /** Height change per metre. */
-  slope: Float32Array
+export interface MapDef {
+  id: string
+  name: string
+  note: string
+  /** Centre line as a closed loop of [x, height, z]; the finish line is at the first point. Metres after `scale`. */
+  points: [number, number, number][]
+  scale?: number
+  // Everything below is placed by `at`: how far round the lap, 0 … 1.
+  /** Wooden ramps: rise over `len` metres to `h`, then end in mid-air. */
+  ramps: { at: number; len: number; h: number }[]
+  /** Rows of item boxes across the road. */
+  boxes: number[]
+  /** Trails of six flowers. */
+  flowers: number[]
+  /** Somebody who wanders across the road and has right of way. */
+  crossing?: { from: number; every: number; count: number }
 }
 
 type P = [number, number, number]
@@ -42,53 +43,6 @@ function spline(pts: P[], t: number): P {
   return mix(mix(a1, a2, 0, t2), mix(a2, a3, t1, t3), t1, t2)
 }
 
-/** Wooden ramp behind the barn: rises, then ends in mid-air. */
-export const RAMP = { from: 0.662, len: 11, h: 1.9 }
-
-function build(): Course {
-  const pts = POINTS.map((p) => p.map((c) => c * SCALE) as P)
-  const M = 6000
-  const raw = Array.from({ length: M + 1 }, (_, i) => spline(pts, (i / M) * pts.length))
-  const acc = [0]
-  for (let i = 1; i <= M; i++) acc.push(acc[i - 1] + Math.hypot(raw[i][0] - raw[i - 1][0], raw[i][2] - raw[i - 1][2]))
-  const len = acc[M]
-  const c: Course = { n: N, len, x: new Float32Array(N), y: new Float32Array(N), z: new Float32Array(N), tx: new Float32Array(N), tz: new Float32Array(N), k: new Float32Array(N), slope: new Float32Array(N) }
-  for (let i = 0, j = 0; i < N; i++) {
-    const s = (i / N) * len
-    while (acc[j + 1] < s) j++
-    const w = (s - acc[j]) / (acc[j + 1] - acc[j] || 1)
-    c.x[i] = raw[j][0] + (raw[j + 1][0] - raw[j][0]) * w
-    c.y[i] = raw[j][1] + (raw[j + 1][1] - raw[j][1]) * w
-    c.z[i] = raw[j][2] + (raw[j + 1][2] - raw[j][2]) * w
-  }
-  const at = (i: number) => (i + N) % N
-  const ds = len / N
-  for (let i = 0; i < N; i++) {
-    const dx = c.x[at(i + 1)] - c.x[at(i - 1)], dz = c.z[at(i + 1)] - c.z[at(i - 1)], l = Math.hypot(dx, dz)
-    c.tx[i] = dx / l
-    c.tz[i] = dz / l
-    c.slope[i] = (c.y[at(i + 1)] - c.y[at(i - 1)]) / (2 * ds)
-  }
-  const bend = Float32Array.from({ length: N }, (_, i) => {
-    const a = at(i - 4), b = at(i + 4)
-    return Math.atan2(c.tx[a] * c.tz[b] - c.tz[a] * c.tx[b], c.tx[a] * c.tx[b] + c.tz[a] * c.tz[b]) / (8 * ds)
-  })
-  for (let i = 0; i < N; i++) {
-    let sum = 0
-    for (let j = -8; j <= 8; j++) sum += bend[at(i + j)]
-    c.k[i] = sum / 17
-  }
-  return c
-}
-export const COURSE = build()
-
-export const wrapS = (s: number) => ((s % COURSE.len) + COURSE.len) % COURSE.len
-/** Signed distance from a to b along the road, the short way round. */
-export const gapS = (a: number, b: number) => {
-  const d = wrapS(b - a)
-  return d > COURSE.len / 2 ? d - COURSE.len : d
-}
-
 export interface Spot {
   x: number
   y: number
@@ -98,50 +52,131 @@ export interface Spot {
   k: number
   slope: number
 }
-export function rampAt(s: number): number {
-  const u = (wrapS(s) - RAMP.from * COURSE.len) / RAMP.len
-  return u > 0 && u < 1 ? RAMP.h * u * u * (3 - 2 * u) * (0.35 + 0.65 * u) : 0
-}
-export function spotAt(s: number, lat = 0): Spot {
-  const c = COURSE, f = (wrapS(s) / c.len) * c.n, i = Math.floor(f) % c.n, j = (i + 1) % c.n, w = f - Math.floor(f)
-  const m = (a: Float32Array) => a[i] + (a[j] - a[i]) * w
-  const tx0 = m(c.tx), tz0 = m(c.tz), l = Math.hypot(tx0, tz0), tx = tx0 / l, tz = tz0 / l
-  return { x: m(c.x) - tz * lat, y: m(c.y) + rampAt(s), z: m(c.z) + tx * lat, tx, tz, k: m(c.k), slope: m(c.slope) }
-}
-export const yawAt = (s: number) => {
-  const p = spotAt(s)
-  return Math.atan2(p.tx, p.tz)
+export interface Place {
+  s: number
+  lat: number
 }
 
-/** Road coordinates of a point. `hint` is a nearby s; without it the whole course is searched. */
-export function locate(x: number, z: number, hint?: number): { s: number; lat: number } {
-  const c = COURSE
-  let best = 0, bd = Infinity
-  const scan = (from: number, to: number, step: number) => {
-    for (let q = from; q <= to; q += step) {
-      const i = ((q % c.n) + c.n) % c.n, d = (c.x[i] - x) ** 2 + (c.z[i] - z) ** 2
-      if (d < bd) (bd = d), (best = i)
+export class Track {
+  readonly n = N
+  readonly len: number
+  readonly x = new Float32Array(N)
+  readonly y = new Float32Array(N)
+  readonly z = new Float32Array(N)
+  readonly tx = new Float32Array(N)
+  readonly tz = new Float32Array(N)
+  /** Curvature, 1/m. Positive bends right. */
+  readonly k = new Float32Array(N)
+  /** Height change per metre. */
+  readonly slope = new Float32Array(N)
+  readonly boxes: Place[]
+  readonly flowers: Place[]
+  /** How many are crossing the road. */
+  readonly crossers: number
+
+  constructor(readonly def: MapDef) {
+    const pts = def.points.map((p) => p.map((c) => c * (def.scale ?? 1)) as P)
+    const M = 6000
+    const raw = Array.from({ length: M + 1 }, (_, i) => spline(pts, (i / M) * pts.length))
+    const acc = [0]
+    for (let i = 1; i <= M; i++) acc.push(acc[i - 1] + Math.hypot(raw[i][0] - raw[i - 1][0], raw[i][2] - raw[i - 1][2]))
+    const len = (this.len = acc[M])
+    for (let i = 0, j = 0; i < N; i++) {
+      const s = (i / N) * len
+      while (acc[j + 1] < s) j++
+      const w = (s - acc[j]) / (acc[j + 1] - acc[j] || 1)
+      this.x[i] = raw[j][0] + (raw[j + 1][0] - raw[j][0]) * w
+      this.y[i] = raw[j][1] + (raw[j + 1][1] - raw[j][1]) * w
+      this.z[i] = raw[j][2] + (raw[j + 1][2] - raw[j][2]) * w
+    }
+    const at = (i: number) => (i + N) % N
+    const ds = len / N
+    for (let i = 0; i < N; i++) {
+      const dx = this.x[at(i + 1)] - this.x[at(i - 1)], dz = this.z[at(i + 1)] - this.z[at(i - 1)], l = Math.hypot(dx, dz)
+      this.tx[i] = dx / l
+      this.tz[i] = dz / l
+      this.slope[i] = (this.y[at(i + 1)] - this.y[at(i - 1)]) / (2 * ds)
+    }
+    const { tx, tz } = this
+    const bend = Float32Array.from({ length: N }, (_, i) => {
+      const a = at(i - 4), b = at(i + 4)
+      return Math.atan2(tx[a] * tz[b] - tz[a] * tx[b], tx[a] * tx[b] + tz[a] * tz[b]) / (8 * ds)
+    })
+    for (let i = 0; i < N; i++) {
+      let sum = 0
+      for (let j = -8; j <= 8; j++) sum += bend[at(i + j)]
+      this.k[i] = sum / 17
+    }
+    this.boxes = def.boxes.flatMap((f) => [-5.6, -2.8, 0, 2.8, 5.6].map((lat) => ({ s: f * len, lat })))
+    this.flowers = def.flowers.flatMap((f, g) => Array.from({ length: 6 }, (_, i) => ({ s: this.wrapS(f * len + i * 4.2), lat: Math.sin(i * 0.55 + g * 2.1) * 4.6 })))
+    this.crossers = def.crossing?.count ?? 0
+  }
+
+  wrapS(s: number) {
+    return ((s % this.len) + this.len) % this.len
+  }
+  /** Signed distance from a to b along the road, the short way round. */
+  gapS(a: number, b: number) {
+    const d = this.wrapS(b - a)
+    return d > this.len / 2 ? d - this.len : d
+  }
+  /** Distance driven since the start line, for ranking. */
+  progress(k: { lap: number; s: number }) {
+    return (k.lap - 1) * this.len + k.s
+  }
+  near(k: Place, p: Place, r: number) {
+    return Math.abs(k.lat - p.lat) < r && Math.abs(this.gapS(p.s, k.s)) < r
+  }
+  /** Height a ramp adds to the road. */
+  rampAt(s: number): number {
+    for (const r of this.def.ramps) {
+      const u = (this.wrapS(s) - r.at * this.len) / r.len
+      if (u > 0 && u < 1) return r.h * u * u * (3 - 2 * u) * (0.35 + 0.65 * u)
+    }
+    return 0
+  }
+  spotAt(s: number, lat = 0): Spot {
+    const f = (this.wrapS(s) / this.len) * N, i = Math.floor(f) % N, j = (i + 1) % N, w = f - Math.floor(f), v = 1 - w
+    const tx0 = this.tx[i] * v + this.tx[j] * w, tz0 = this.tz[i] * v + this.tz[j] * w, l = Math.hypot(tx0, tz0), tx = tx0 / l, tz = tz0 / l
+    return {
+      x: this.x[i] * v + this.x[j] * w - tz * lat,
+      y: this.y[i] * v + this.y[j] * w + this.rampAt(s),
+      z: this.z[i] * v + this.z[j] * w + tx * lat,
+      tx,
+      tz,
+      k: this.k[i] * v + this.k[j] * w,
+      slope: this.slope[i] * v + this.slope[j] * w,
     }
   }
-  if (hint === undefined) scan(0, c.n - 1, 4), scan(best - 4, best + 4, 1)
-  else {
-    const h = Math.round((wrapS(hint) / c.len) * c.n)
-    scan(h - 14, h + 14, 1)
+  /** Spot by share of the lap. */
+  at(f: number, lat = 0) {
+    return this.spotAt(f * this.len, lat)
   }
-  const dx = x - c.x[best], dz = z - c.z[best]
-  const along = dx * c.tx[best] + dz * c.tz[best]
-  return { s: wrapS((best / c.n) * c.len + along), lat: -dx * c.tz[best] + dz * c.tx[best] }
-}
-
-// ---------- things on the road, the same on every device ----------
-const row = (f: number, lats: number[]) => lats.map((lat) => ({ s: f * COURSE.len, lat }))
-export const BOXES = [0.075, 0.29, 0.5, 0.745, 0.88].flatMap((f) => row(f, [-5.6, -2.8, 0, 2.8, 5.6]))
-export const FLOWERS = [0.02, 0.13, 0.2, 0.36, 0.45, 0.57, 0.8, 0.93].flatMap((f, g) =>
-  Array.from({ length: 6 }, (_, i) => ({ s: f * COURSE.len + i * 4.2, lat: Math.sin(i * 0.55 + g * 2.1) * 4.6 })),
-)
-export const COWS = 4
-/** Cows amble across the pasture stretch, driven by race time alone. */
-export function cowAt(i: number, ms: number) {
-  const f = 0.415 + i * 0.014, ph = ms / 1000 * (0.16 + i * 0.013) + i * 1.9, lat = Math.sin(ph) * (HALF + 0.5)
-  return { s: f * COURSE.len, lat, facing: Math.cos(ph) >= 0 ? 1 : -1 }
+  /** Road coordinates of a point. `hint` is a nearby s; without it the whole course is searched. */
+  locate(x: number, z: number, hint?: number): Place {
+    let best = 0, bd = Infinity
+    const scan = (from: number, to: number, step: number) => {
+      for (let q = from; q <= to; q += step) {
+        const i = ((q % N) + N) % N, dx = this.x[i] - x, dz = this.z[i] - z, d = dx * dx + dz * dz
+        if (d < bd) (bd = d), (best = i)
+      }
+    }
+    if (hint === undefined) scan(0, N - 1, 4), scan(best - 4, best + 4, 1)
+    else {
+      const h = Math.round((this.wrapS(hint) / this.len) * N)
+      scan(h - 14, h + 14, 1)
+    }
+    const dx = x - this.x[best], dz = z - this.z[best]
+    const along = dx * this.tx[best] + dz * this.tz[best]
+    return { s: this.wrapS((best / N) * this.len + along), lat: -dx * this.tz[best] + dz * this.tx[best] }
+  }
+  /** Whoever crosses the road ambles along by race time alone, the same on every device. */
+  crosser(i: number, ms: number) {
+    const c = this.def.crossing!
+    const f = c.from + i * c.every, ph = (ms / 1000) * (0.16 + i * 0.013) + i * 1.9, lat = Math.sin(ph) * (HALF + 0.5)
+    return { s: f * this.len, lat, facing: Math.cos(ph) >= 0 ? 1 : -1 }
+  }
+  allCrossers(ms: number) {
+    return Array.from({ length: this.crossers }, (_, i) => this.crosser(i, ms))
+  }
 }

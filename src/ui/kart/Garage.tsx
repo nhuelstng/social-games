@@ -1,11 +1,17 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { DRIVERS, ITEMS, driver, VEHICLES, vehicle, type Stats } from '../../game/kart/catalog'
 import { LAPS, MAX_RACERS } from '../../game/kart/kart'
 import { type BotLevel, type KartIntent, type KartView, ownerOf, seatId } from '../../game/kart/types'
 import { Share } from '../Lobby'
 import { sound } from './audio'
 import { buildKart } from './models'
-import { pictures, ridePictures, Stage } from './scene'
+import { type MapId, MAPS, trackOf } from '../../game/kart/maps'
+import { LOOKS } from './maps'
+import { loadFont } from './kit'
+import { outline } from './outline'
+import { Pic, picsBusy } from './Pic'
+import { Stage } from './scene'
+import { worldOf } from './world'
 import { type Binding, type Bindings, padIndex, pads } from './hands'
 import { Seats, seatsOf } from './Seats'
 
@@ -25,16 +31,11 @@ export function Garage({ view, send, bindings, onBind }: { view: KartView; send:
   const seats = seatsOf(view), seat = seats.includes(wanted) ? wanted : 0, id = seatId(view.me, seat)
   const mine = view.picks[id]
   usePadPicks(view, send, seats, bindings, setSeat)
-  const pics = useMemo(pictures, [])
-  const [rides, setRides] = useState<Record<string, string>>({})
+  // A room saved before there was a choice has no map yet.
+  const map = trackOf(view.settings.map).def.id as MapId
+  useWorldAhead(map)
   const host = view.players.find((p) => p.id === view.hostId)
   const online = view.players.filter((p) => p.connected).length
-  useEffect(() => {
-    if (!mine) return
-    // After the tap has been shown, not before.
-    const t = setTimeout(() => setRides(ridePictures(mine.driver)), 30)
-    return () => clearTimeout(t)
-  }, [mine?.driver])
   if (!mine) return null
   const d = driver(mine.driver), v = vehicle(mine.vehicle)
   const bots = view.settings.bots === 'off' ? 0 : MAX_RACERS - online
@@ -81,7 +82,7 @@ export function Garage({ view, send, bindings, onBind }: { view: KartView; send:
                   send({ type: 'pick', seat, pick: { driver: x.id } })
                 }}
               >
-                <img src={pics.faces[x.id]} alt="" />
+                <Pic of={`face:${x.id}`} />
                 <span>{by ? by.name : x.name}</span>
               </button>
             )
@@ -101,7 +102,7 @@ export function Garage({ view, send, bindings, onBind }: { view: KartView; send:
                 send({ type: 'pick', seat, pick: { vehicle: x.id } })
               }}
             >
-              {rides[x.id] ? <img src={rides[x.id]} alt="" /> : <i />}
+              <Pic of={`ride:${mine.driver}:${x.id}`} />
               <span>{x.name}</span>
             </button>
           ))}
@@ -121,7 +122,7 @@ export function Garage({ view, send, bindings, onBind }: { view: KartView; send:
         <ul className="kt-players">
           {view.players.map((p) => (
             <li key={p.id} className={p.connected ? '' : 'offline'}>
-              <img src={pics.faces[view.picks[p.id]?.driver]} alt="" />
+              {view.picks[p.id] && <Pic of={`face:${view.picks[p.id].driver}`} />}
               <span className="kt-name">
                 {p.name}
                 {p.id === view.me ? ' (you)' : ownerOf(p.id) !== p.id && <small> with {view.players.find((q) => q.id === ownerOf(p.id))?.name}</small>}
@@ -141,6 +142,22 @@ export function Garage({ view, send, bindings, onBind }: { view: KartView; send:
           </p>
         )}
 
+        <div className="kt-maps" role="radiogroup" aria-label="Course">
+          <span className="kt-label">Where to?</span>
+          {MAPS.map((m) => {
+            const o = outline(trackOf(m.id))
+            return (
+              <button key={m.id} role="radio" aria-checked={map === m.id} disabled={!isHost} onClick={() => send({ type: 'settings', settings: { map: m.id } })}>
+                <svg viewBox="0 0 200 200" style={{ background: `linear-gradient(${LOOKS[m.id].sky.map(([, c]) => c).join()})` }} aria-hidden>
+                  <path d={o.path} />
+                  <path className="finish" d={o.finish} />
+                </svg>
+                <b>{m.name}</b>
+                <small>{m.note}</small>
+              </button>
+            )
+          })}
+        </div>
         <Choice label="Laps" value={view.settings.laps} options={LAPS.map((n) => [n, String(n)])} on={(laps) => send({ type: 'settings', settings: { laps } })} editable={isHost} />
         <Choice label="Locals on the road" value={view.settings.bots} options={BOTS} on={(b) => send({ type: 'settings', settings: { bots: b } })} editable={isHost} />
 
@@ -149,7 +166,7 @@ export function Garage({ view, send, bindings, onBind }: { view: KartView; send:
           <ul>
             {ITEMS.map((x) => (
               <li key={x.id}>
-                <img src={pics.items[x.id]} alt="" />
+                <Pic of={`item:${x.id}`} />
                 <p>
                   <b>{x.name}</b> {x.note}
                 </p>
@@ -171,6 +188,22 @@ export function Garage({ view, send, bindings, onBind }: { view: KartView; send:
       </div>
     </div>
   )
+}
+
+/** Builds the scenery bit by bit while people choose, so the race starts without a pause. */
+function useWorldAhead(map: MapId) {
+  useEffect(() => {
+    const gfx = new URLSearchParams(location.search).get('gfx')
+    if (gfx === 'off') return
+    let t: ReturnType<typeof setTimeout>, on = true
+    const go = () => {
+      if (picsBusy()) t = setTimeout(go, 200)
+      else if (on && worldOf(trackOf(map), LOOKS[map], gfx === 'low' ? 0 : 1).step()) t = setTimeout(go, 60)
+    }
+    // Signs are painted in the web font.
+    void loadFont().then(() => on && (t = setTimeout(go, 500)))
+    return () => ((on = false), clearTimeout(t))
+  }, [map])
 }
 
 /** With a gamepad in hand: left and right change the driver, up and down the vehicle. */
@@ -265,7 +298,7 @@ function Turntable({ driver, vehicle }: Pick<KartView['picks'][string], 'driver'
     }
   }, [])
   useEffect(() => {
-    stage.current?.show(buildKart(driver, vehicle, 1).root)
+    void stage.current?.showSoon(buildKart(driver, vehicle, 1).root)
   }, [driver, vehicle])
   return <div ref={box} className="kt-turntable" />
 }

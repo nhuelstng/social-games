@@ -8,7 +8,7 @@ import { sound } from './audio'
 import { Garage } from './Garage'
 import { loadFont } from './kit'
 import { RaceView } from './RaceView'
-import { pictures } from './scene'
+import { Pic } from './Pic'
 import { type Binding, loadBindings, pads, saveBindings, settle } from './hands'
 import { seatsOf } from './Seats'
 import { clock } from './words'
@@ -121,7 +121,6 @@ export default function KartRoom({ code, session, snap, onLeave }: Props) {
 }
 
 function Results({ view, race, send, onLeave }: { view: KartView; race: Race; send: (i: KartIntent) => void; onLeave: () => void }) {
-  const pics = useMemo(pictures, [])
   const isHost = view.me === view.hostId
   const host = view.players.find((p) => p.id === view.hostId)
   const results = race.results!
@@ -140,7 +139,7 @@ function Results({ view, race, send, onLeave }: { view: KartView; race: Race; se
             return (
               <li key={r.racer} className={`${ours(x.id) ? 'me' : ''} p${i + 1}`}>
                 <b className="kt-rank">{i + 1}</b>
-                <img src={pics.faces[x.driver]} alt="" />
+                <Pic of={`face:${x.driver}`} />
                 <span className="kt-name">
                   {x.name}
                   {r.wreath && <em>full wreath +1</em>}

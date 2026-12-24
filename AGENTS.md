@@ -44,9 +44,13 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
     einen vollständigen Schnappschuss (<1 kB, `codec.ts`) an alle. Verlorene
     Pakete, Reload und spätes Beitreten brauchen deshalb keinen Sonderfall. Wer
     2,5 s schweigt, wird vom Host gefahren (`epoch` regelt, wer am Steuer sitzt).
-    `track.ts` = Strecke, `catalog.ts` = Fahrer, Fahrzeuge, Items: neue einfach
+    `catalog.ts` = Fahrer, Fahrzeuge, Items: neue einfach
     anhängen (Reihenfolge der Items geht über die Leitung) und in
     `ui/kart/models.ts` ein Modell bauen. Tests: `kart.test.ts`.
+    Strecken sind Daten (`maps/*.ts`, `MapDef`); `Track` (`track.ts`) macht daraus Straße,
+    Kisten, Blumen, Schanzen. Es gibt keine globale Strecke: Physik, Bots und Host bekommen
+    den `Track` übergeben. Der Host wählt in der Garage (`settings.map`, fürs Rennen `race.map`).
+    Neue Strecke: siehe „Neue Kart-Strecke“.
     Splitscreen: bis zu 4 Fahrer pro Gerät. Zusätzliche Sitze sind normale Spieler mit
     der Id `<Gerät>#1…3` (`seatId`/`ownerOf`), nur das Gerät spricht mit dem Host und nur
     für seine eigenen Karts. `RaceRuntime.drivers` = alle am Steuer dieses Geräts; wer
@@ -70,9 +74,13 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
   Wirtsstube-Look (Entwurf B1 + Wirtshausschild „Eisenring mit Sau“, siehe
   `proposals/schafkopf/`), ab 900px Desktop-Layout mit Tafel und Spielzettel.
   Kart (`ui/kart/`): three.js, erst beim Öffnen eines Kart-Raums geladen. Welt,
-  Modelle und alle Klänge entstehen im Code (keine Assets); Modelle werden zu
-  einem Mesh mit Vertexfarben gebacken (`kit.ts`), Auflösung und Schatten passen
-  sich an langsame Handys an. `input.ts`: Touch, Tastatur (ganz oder je Hälfte), Gamepads.
+  Modelle und alle Klänge entstehen im Code (keine Assets). `world.ts` = Karten-Engine
+  (Land, Straße, Zäune, Start, Berge für jede Strecke), `props.ts` = Häuser, Bäume, Leute …,
+  `maps/*.ts` = Aussehen je Strecke. Modelle werden zu einem Mesh mit Vertexfarben gebacken
+  (`kit.ts`), Kopien liegen in Kacheln von 80 m, damit nur gezeichnet wird, was man sieht;
+  ferne Karts und alle Kartschatten sind grobe Silhouetten. `adapt.ts` regelt die Auflösung.
+  Die Welt wird schon in der Garage gebaut, Bilder für Knöpfe (`Pic.tsx`) eins nach dem
+  anderen: nichts davon darf die Seite spürbar anhalten. `input.ts`: Touch, Tastatur (ganz oder je Hälfte), Gamepads.
   Motorgeräusch ist aus, bis man es im Menü einschaltet.
   `?gfx=low|off` für schwache Geräte bzw. Tests ohne GPU; `window.__kart` =
   laufendes Rennen (`runtime.autopilot = true` fährt selbst).
@@ -91,6 +99,20 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
   einem anderen, ebenso mit `WEBRTC=1`), `e2e/fastlane.py` (nur der schnelle Kanal) und
   `e2e/webrtc.py` (echtes WebRTC zwischen zwei isolierten Browsern; in VMs
   Chromium mit `--disable-features=WebRtcHideLocalIpsWithMdns`).
+
+## Neue Kart-Strecke
+
+1. `src/game/kart/maps/<id>.ts`: `MapDef` mit Mittellinie (`points`, Ziel am ersten Punkt),
+   Schanzen, Kisten- und Blumenreihen, optional jemand, der die Straße quert. In
+   `maps/index.ts` an `MAPS` anhängen.
+2. `src/ui/kart/maps/<id>.ts`: `MapLook` mit Farben, Licht, Hügeln, Seen und `decor(site)`; in
+   `LOOKS` eintragen (fehlt es, meckert `tsc`). `site` kennt `place` (ein Modell an der
+   Straße), `scatter` + `beside`/`row` (viele Kopien), `crowd`, `sign`, `tunnel`, `band`,
+   `put`, `tick`. Alles in Streckenkoordinaten: `f` = Anteil der Runde, `lat` = Meter
+   rechts der Mitte. Großes zuerst, Bewuchs zuletzt. `frost` legt Schnee auf alles.
+3. `npm test`: beide `maps.test.ts` prüfen jede Strecke in `MAPS` von selbst (Kurven weit genug,
+   Bots kommen rum, jede Schanze trägt, nichts steht auf der Straße, leicht genug fürs
+   Handy) und sagen, an welcher Stelle der Runde etwas nicht passt.
 
 ## KI-Mitspieler (Schafkopf)
 

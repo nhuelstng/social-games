@@ -6,6 +6,7 @@ import type { Env } from '../imposter'
 import { cleanName } from '../imposter'
 import type { PlayerId } from '../types'
 import { DRIVERS, VEHICLES } from './catalog'
+import { isMapId, MAPS } from './maps'
 import { type KartAction, type KartIntent, type KartSettings, type KartState, type KartView, MAX_SEATS, ownerOf, type Pick, type Racer, seatId } from './types'
 
 export const MAX_RACERS = 8
@@ -28,7 +29,7 @@ export function createKartRoom(code: string, hostId: PlayerId, hostName: string)
     seq: 1,
     players: [{ id: hostId, name: cleanName(hostName), connected: true }],
     picks: { [hostId]: { driver: DRIVERS[0].id, vehicle: VEHICLES[0].id } },
-    settings: { laps: 3, bots: 'normal' },
+    settings: { map: MAPS[0].id, laps: 3, bots: 'normal' },
     scores: { [hostId]: 0 },
     racesRun: 0,
     race: null,
@@ -89,6 +90,7 @@ function intent(s: KartState, by: PlayerId, i: KartIntent, env: Env): KartState 
       if (!host || running(s)) return s
       const settings: KartSettings = { ...s.settings }
       if (LAPS.includes(i.settings.laps as number)) settings.laps = i.settings.laps!
+      if (isMapId(i.settings.map)) settings.map = i.settings.map
       if (['off', 'easy', 'normal', 'wild'].includes(i.settings.bots as string)) settings.bots = i.settings.bots!
       return { ...s, settings }
     }
@@ -187,6 +189,7 @@ function start(s: KartState, env: Env): KartState {
     racesRun: s.racesRun + 1,
     race: {
       n: s.racesRun + 1,
+      map: isMapId(s.settings.map) ? s.settings.map : MAPS[0].id,
       seed: Math.floor(env.rng() * 2 ** 31) || 1,
       startAt: env.now + COUNTDOWN_MS,
       laps: s.settings.laps,

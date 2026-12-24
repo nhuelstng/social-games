@@ -1,7 +1,7 @@
 // Arcade kart handling. One fixed step at a time, no randomness: every device
 // runs this for its own kart, the host runs it for the bots.
 import type { Stats } from './catalog'
-import { HALF, locate, spotAt, VERGE, gapS, COURSE } from './track'
+import { HALF, type Track, VERGE } from './track'
 
 export const DT = 1 / 60
 export const G = 26
@@ -46,6 +46,7 @@ export interface Input {
   brake: boolean
 }
 export interface Road {
+  track: Track
   stats: Stats
   flowers: number
   /** Bots get a nudge here to stay near the players. */
@@ -64,11 +65,9 @@ export const MAX_FLOWERS = 10
 export const tierOf = (charge: number) => (charge >= TIERS[2] ? 3 : charge >= TIERS[1] ? 2 : charge >= TIERS[0] ? 1 : 0)
 export const wrapA = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x))
-/** Distance driven since the start line, for ranking. */
-export const progress = (k: { lap: number; s: number }) => (k.lap - 1) * COURSE.len + k.s
 
-export function gridKart(slot: number): Kart {
-  const s = COURSE.len - 5 - slot * 4.2, lat = slot % 2 ? 3 : -3, p = spotAt(s, lat)
+export function gridKart(track: Track, slot: number): Kart {
+  const s = track.len - 5 - slot * 4.2, lat = slot % 2 ? 3 : -3, p = track.spotAt(s, lat)
   return { x: p.x, y: p.y, z: p.z, vy: 0, dir: Math.atan2(p.tx, p.tz), slip: 0, v: 0, kx: 0, kz: 0, drift: 0, charge: 0, boost: 0, power: 1.3, spin: 0, star: 0, air: false, trick: false, steer: 0, s, lat, lap: 0 }
 }
 
@@ -86,7 +85,7 @@ export function spinOut(k: Kart, seconds = 1.25) {
 
 export function step(k: Kart, i: Input, r: Road, dt = DT): Moment[] {
   const out: Moment[] = []
-  const { stats } = r
+  const { stats, track } = r
   const spinning = k.spin > 0
   k.spin = Math.max(0, k.spin - dt)
   k.star = Math.max(0, k.star - dt)
@@ -137,7 +136,7 @@ export function step(k: Kart, i: Input, r: Road, dt = DT): Moment[] {
     top *= k.power
     k.boost -= dt
   } else if (grass && k.star <= 0) top *= 0.55
-  const here = spotAt(k.s)
+  const here = track.spotAt(k.s)
   if (!k.air) top *= 1 - here.slope * (0.55 + 0.5 * stats.weight)
   if (spinning) k.v *= Math.exp(-dt * 2.6)
   else if (i.brake) k.v += ((k.v > 0.5 ? -26 : -9) * dt)
@@ -152,12 +151,12 @@ export function step(k: Kart, i: Input, r: Road, dt = DT): Moment[] {
   const fade = Math.exp(-dt * 5)
   k.kx *= fade
   k.kz *= fade
-  let at = locate(k.x, k.z, k.s)
+  let at = track.locate(k.x, k.z, k.s)
 
   // ---- fence: slide along it, lose speed by how squarely you hit it
   const edge = HALF + VERGE - KART_R * 0.6
   if (Math.abs(at.lat) > edge) {
-    const side = Math.sign(at.lat), p = spotAt(at.s, side * edge)
+    const side = Math.sign(at.lat), p = track.spotAt(at.s, side * edge)
     k.x = p.x
     k.z = p.z
     const along = Math.atan2(p.tx, p.tz), off = wrapA(k.dir - along), into = -Math.sin(off) * side * Math.sign(k.v || 1)
@@ -177,14 +176,14 @@ export function step(k: Kart, i: Input, r: Road, dt = DT): Moment[] {
     k.kz *= 0.3
     at = { s: at.s, lat: side * edge }
   }
-  const ds = gapS(k.s, at.s)
+  const ds = track.gapS(k.s, at.s)
   if (ds > 0 && at.s < k.s) k.lap++
   if (ds < 0 && at.s > k.s) k.lap--
   k.s = at.s
   k.lat = at.lat
 
   // ---- height
-  const ground = spotAt(k.s).y
+  const ground = track.spotAt(k.s).y
   if (k.air) {
     k.vy -= G * dt
     k.y += k.vy * dt

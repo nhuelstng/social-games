@@ -1,6 +1,6 @@
 import type { Input, Kart } from './physics'
 import { tierOf, wrapA } from './physics'
-import { spotAt } from './track'
+import type { Track } from './track'
 import type { BotLevel } from './types'
 
 export interface Mind {
@@ -26,13 +26,13 @@ export function pace(level: BotLevel, ahead: number): number {
 }
 
 /** `dodge` are road spots to stay away from (lard, cows). */
-export function think(k: Kart, m: Mind, ms: number, level: BotLevel, rnd: () => number, dodge: { s: number; lat: number }[] = []): Input {
+export function think(track: Track, k: Kart, m: Mind, ms: number, level: BotLevel, rnd: () => number, dodge: { s: number; lat: number }[] = []): Input {
   if (ms > m.laneAt) {
     m.lane = (rnd() - 0.5) * 9
     m.laneAt = ms + 1500 + rnd() * 4000
   }
   const reach = 6 + k.v * 0.5
-  const ahead = spotAt(k.s + reach), far = spotAt(k.s + reach + 14)
+  const ahead = track.spotAt(k.s + reach), far = track.spotAt(k.s + reach + 14)
   // Take corners on the inside.
   const bend = (ahead.k + far.k) / 2
   let lat = m.lane * (1 - Math.min(0.8, Math.abs(bend) * 18)) + Math.max(-5, Math.min(5, bend * 110))
@@ -41,7 +41,7 @@ export function think(k: Kart, m: Mind, ms: number, level: BotLevel, rnd: () => 
     if (gap > 0 && gap < reach + 12 && Math.abs(d.lat - lat) < 2.4) lat = d.lat + (lat >= d.lat ? 2.8 : -2.8)
   }
   lat = Math.max(-6.4, Math.min(6.4, lat))
-  const t = spotAt(k.s + reach, lat)
+  const t = track.spotAt(k.s + reach, lat)
   const off = wrapA(k.dir - Math.atan2(t.x - k.x, t.z - k.z))
   const steer = Math.max(-1, Math.min(1, off * 2.6))
   const max = SKILL[level].drift

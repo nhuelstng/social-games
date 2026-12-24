@@ -5,9 +5,10 @@ import type { Realtime } from '../../net/session'
 import { type Mind, newMind, think } from './bot'
 import { ITEMS, vehicle, type ItemId } from './catalog'
 import { decodeKart, decodePing, decodeSnapshot, encodeKart, encodePing, encodeSnapshot, PKT, type KartNet, type ShotNet, type SlotNet, type Snapshot } from './codec'
-import { boost, bump, DT, gridKart, type Input, type Kart, type Moment, progress, spinOut, step, tierOf, wrapA } from './physics'
-import { fromNet, HostRace, near, type RaceEvent, type RaceRequest, toNet } from './sim'
-import { COURSE, cowAt, COWS, FLOWERS, gapS, locate, spotAt, wrapS } from './track'
+import { boost, bump, DT, gridKart, type Input, type Kart, type Moment, spinOut, step, tierOf, wrapA } from './physics'
+import { fromNet, HostRace, type RaceEvent, type RaceRequest, toNet } from './sim'
+import { trackOf } from './maps'
+import type { Track } from './track'
 import { type BotLevel, type KartIntent, ownerOf, type Race, seatOf } from './types'
 
 const SEND_MS = 50
@@ -69,14 +70,16 @@ export class Driver {
   constructor(
     /** Racer index. */
     readonly racer: number,
+    track: Track,
     rng: () => number,
   ) {
-    this.kart = gridKart(racer)
+    this.kart = gridKart(track, racer)
     this.mind = newMind(rng)
   }
 }
 
 export class RaceRuntime {
+  readonly track: Track
   /** Everyone driving on this device, in seat order; empty when only watching. */
   readonly drivers: Driver[]
   readonly host: HostRace | null = null
@@ -122,18 +125,19 @@ export class RaceRuntime {
     public race: Race,
     private d: RaceDeps,
   ) {
+    this.track = trackOf(race.map)
     this.rng = d.rng ?? Math.random
     this.drivers = race.racers
       .map((r, i) => ({ r, i }))
       .filter(({ r }) => !r.bot && ownerOf(r.id) === d.me)
       .sort((a, b) => seatOf(a.r.id) - seatOf(b.r.id))
-      .map(({ i }) => new Driver(i, this.rng))
+      .map(({ i }) => new Driver(i, this.track, this.rng))
     if (d.isHost) {
       const raw = d.load?.()
-      const saved = raw ? decodeSnapshot(raw, race.n, COURSE.len) : null
-      this.host = new HostRace(race.racers, d.level, race.seed, (e) => this.fromHost(e, true), saved?.slots.length === race.racers.length ? saved : null)
+      const saved = raw ? decodeSnapshot(raw, race.n, this.track.len) : null
+      this.host = new HostRace(this.track, race.racers, d.level, race.seed, (e) => this.fromHost(e, true), saved?.slots.length === race.racers.length ? saved : null)
     }
-    this.shown = race.racers.map((_, i) => show(gridKart(i)))
+    this.shown = race.racers.map((_, i) => show(gridKart(this.track, i)))
     this.unsubs.push(d.rt.onFast((b, from) => this.onFast(b, from)))
     this.unsubs.push(
       d.rt.onEvent((e, from) => {
@@ -180,12 +184,12 @@ export class RaceRuntime {
       return
     }
     if (this.host) {
-      const k = decodeKart(b, this.race.n, COURSE.len)
+      const k = decodeKart(b, this.race.n, this.track.len)
       if (!k) return
       const { racer, ...net } = k
       if (this.owns(from, racer)) this.host.receive(racer, net)
     } else {
-      const s = decodeSnapshot(b, this.race.n, COURSE.len)
+      const s = decodeSnapshot(b, this.race.n, this.track.len)
       if (s && s.slots.length === this.race.racers.length) this.apply(s)
     }
   }
@@ -216,7 +220,7 @@ export class RaceRuntime {
         // First contact (also after a quick reload), or the host drove for me while I was away:
         // take the wheel where the kart is.
         d.epoch = m.epoch
-        Object.assign(d.kart, fromNet(m))
+        Object.assign(d.kart, fromNet(this.track, m))
         d.before = null
       }
       if (m.star > d.kart.star + 0.5 || (m.star === 0 && this.ms - d.usedAt > 1000)) d.kart.star = m.star
@@ -247,10 +251,10 @@ export class RaceRuntime {
   private drive(d: Driver, n: number, input: Input, t: number) {
     const { race } = this, { kart } = d, { stats } = vehicle(race.racers[d.racer].vehicle)
     const auto = this.autopilot || d.finishedMs !== null
-    const i = auto ? think(kart, d.mind, t, 'wild', this.rng, Array.from({ length: COWS }, (_, c) => cowAt(c, t))) : input
+    const i = auto ? think(this.track, kart, d.mind, t, 'wild', this.rng, this.track.allCrossers(t)) : input
     const lap = kart.lap
     d.before = { ...kart }
-    for (const m of step(kart, i, { stats, flowers: this.slots[d.racer]?.flowers ?? 0 })) this.tell({ kind: 'moment', m }, m, d, n, t)
+    for (const m of step(kart, i, { track: this.track, stats, flowers: this.slots[d.racer]?.flowers ?? 0 })) this.tell({ kind: 'moment', m }, m, d, n, t)
     if (kart.lap > lap && kart.lap > 1 && kart.lap <= race.laps) this.onHappening({ kind: 'lap', lap: kart.lap }, n)
     if (kart.lap > race.laps && d.finishedMs === null) {
       d.finishedMs = race.finished[d.racer] ?? t
@@ -274,17 +278,17 @@ export class RaceRuntime {
       if (bump(k, weight, { ...o, weight: vehicle(this.race.racers[i].vehicle).stats.weight }) > 0.12) this.tell({ kind: 'bump' }, 'bump', d, n, t)
     })
     if (t > d.cowSafe && k.star <= 0)
-      for (let c = 0; c < COWS; c++) {
-        const cow = cowAt(c, t)
-        if (!near(k, cow, 1.8) || k.y > spotAt(k.s).y + 1.5) continue
+      for (let c = 0; c < this.track.crossers; c++) {
+        const cow = this.track.crosser(c, t)
+        if (!this.track.near(k, cow, 1.8) || k.y > this.track.spotAt(k.s).y + 1.5) continue
         d.cowSafe = t + 1500
         k.v *= 0.25
         spinOut(k, 0.7)
         this.onHappening({ kind: 'cow' }, n)
       }
     // Take flowers at once on screen; the host confirms the count.
-    FLOWERS.forEach((f, i) => {
-      if (this.flowersOut[i] || (this.picked.get(i) ?? -1e9) > t - 1500 || !near(k, f, 1.6)) return
+    this.track.flowers.forEach((f, i) => {
+      if (this.flowersOut[i] || (this.picked.get(i) ?? -1e9) > t - 1500 || !this.track.near(k, f, 1.6)) return
       this.picked.set(i, t)
       this.onHappening({ kind: 'flower' }, n)
     })
@@ -294,8 +298,8 @@ export class RaceRuntime {
   private between({ kart: k, before: a }: Driver): Kart {
     if (!a) return k
     const w = this.acc / DT, mix = (p: number, q: number) => p + (q - p) * w
-    const s = wrapS(a.s + gapS(a.s, k.s) * w)
-    return { ...k, x: mix(a.x, k.x), y: mix(a.y, k.y), z: mix(a.z, k.z), dir: a.dir + wrapA(k.dir - a.dir) * w, slip: mix(a.slip, k.slip), steer: mix(a.steer, k.steer), s, lap: s > k.s + COURSE.len / 2 ? a.lap : k.lap }
+    const s = this.track.wrapS(a.s + this.track.gapS(a.s, k.s) * w)
+    return { ...k, x: mix(a.x, k.x), y: mix(a.y, k.y), z: mix(a.z, k.z), dir: a.dir + wrapA(k.dir - a.dir) * w, slip: mix(a.slip, k.slip), steer: mix(a.steer, k.steer), s, lap: s > k.s + this.track.len / 2 ? a.lap : k.lap }
   }
 
   /** Everyone else is drawn where they should be by now, not where they last reported. */
@@ -315,7 +319,7 @@ export class RaceRuntime {
         x += Math.sin(dir) * n.v * h
         z += Math.cos(dir) * n.v * h
       }
-      const at = locate(x, z, n.s), y = n.air ? n.y : spotAt(at.s).y
+      const at = this.track.locate(x, z, n.s), y = n.air ? n.y : this.track.spotAt(at.s).y
       const far = Math.hypot(o.x - x, o.z - z) > 9, e = far ? 1 : 1 - Math.exp(-dt * 13)
       const move = far ? 0 : n.v * dt
       const px = o.x + Math.sin(o.dir) * move, pz = o.z + Math.cos(o.dir) * move, d = o.dir + wrapA(dir - o.dir) * e
@@ -336,7 +340,7 @@ export class RaceRuntime {
         foam: n.foam > 0,
         flowers: n.flowers,
         s: at.s,
-        lap: n.lap + (gapS(n.s, at.s) > 0 && at.s < n.s ? 1 : 0),
+        lap: n.lap + (this.track.gapS(n.s, at.s) > 0 && at.s < n.s ? 1 : 0),
       }
     })
   }
@@ -350,8 +354,8 @@ export class RaceRuntime {
     }
     if (now - this.lastSend >= SEND_MS) {
       this.lastSend = now
-      if (this.host) this.d.rt.fast(encodeSnapshot(this.race.n, this.host.snapshot(), COURSE.len))
-      else for (const d of this.drivers) if (d.epoch >= 0) this.d.rt.fast(encodeKart(this.race.n, d.racer, toNet(d.kart, this.ms, d.epoch), COURSE.len))
+      if (this.host) this.d.rt.fast(encodeSnapshot(this.race.n, this.host.snapshot(), this.track.len))
+      else for (const d of this.drivers) if (d.epoch >= 0) this.d.rt.fast(encodeKart(this.race.n, d.racer, toNet(d.kart, this.ms, d.epoch), this.track.len))
     }
     // Repeat until the room has noted it, in case the connection just dropped.
     for (const d of this.drivers)
@@ -361,7 +365,7 @@ export class RaceRuntime {
       }
     if (this.host && now - this.lastSave > 1000) {
       this.lastSave = now
-      this.d.save?.(encodeSnapshot(this.race.n, this.host.snapshot(), COURSE.len))
+      this.d.save?.(encodeSnapshot(this.race.n, this.host.snapshot(), this.track.len))
     }
   }
 
@@ -380,7 +384,7 @@ export class RaceRuntime {
     // Bots still out get the time they would have needed.
     order.forEach((i) => {
       if (!race.racers[i].bot || this.race.finished[i] !== undefined) return
-      this.d.send({ type: 'finish', racer: i, ms: this.ms + ((race.laps * COURSE.len - progress(host.slots[i].kart)) / 25) * 1000 })
+      this.d.send({ type: 'finish', racer: i, ms: this.ms + ((race.laps * this.track.len - this.track.progress(host.slots[i].kart)) / 25) * 1000 })
     })
     this.d.send({ type: 'end', order, wreaths: host.slots.flatMap((q, i) => (q.flowers >= 10 ? [i] : [])) })
   }
@@ -408,7 +412,7 @@ export class RaceRuntime {
   /** Racer indexes from first to last, right now. */
   order(): number[] {
     const f = this.race.finished
-    const key = (i: number) => (f[i] !== undefined ? 1e9 - f[i] : progress(this.shown[i]))
+    const key = (i: number) => (f[i] !== undefined ? 1e9 - f[i] : this.track.progress(this.shown[i]))
     return this.shown.map((_, i) => i).sort((a, b) => key(b) - key(a))
   }
 }

@@ -1,15 +1,23 @@
 import { describe, expect, it } from 'vitest'
 import { MemoryHub } from '../../net/memory'
 import { ClientSession, HostSession, type Session } from '../../net/session'
-import { newMind, think } from './bot'
+import { newMind, think as thinkOn } from './bot'
 import { drawItem, DRIVERS, ITEMS, VEHICLES, vehicle } from './catalog'
 import { decodeKart, decodeSnapshot, encodeKart, encodeSnapshot, type Snapshot } from './codec'
 import { COUNTDOWN_MS, createKartRoom, reduce, STRAGGLER_MS } from './kart'
-import { DT, gridKart, type Input, progress, spinOut, step, TIERS, wrapA } from './physics'
+import { DT, gridKart as gridOn, type Input, type Kart, type Road, spinOut, step as stepOn, TIERS, wrapA } from './physics'
 import { RaceRuntime } from './race'
 import { HostRace, type RaceEvent, toNet } from './sim'
-import { BOXES, COURSE, FLOWERS, gapS, HALF, locate, spotAt, VERGE, wrapS } from './track'
+import { trackOf } from './maps'
+import { HALF } from './track'
 import type { KartIntent, KartState, KartView } from './types'
+
+// Everything here runs on the first map; what holds for every map is in maps.test.ts.
+const T = trackOf('alm')
+const spotAt = T.spotAt.bind(T), wrapS = T.wrapS.bind(T), progress = T.progress.bind(T)
+const gridKart = (slot: number) => gridOn(T, slot)
+const step = (k: Kart, i: Input, r: Omit<Road, 'track'>, dt?: number) => stepOn(k, i, { track: T, ...r }, dt)
+const think = (...a: Parameters<typeof thinkOn> extends [unknown, ...infer R] ? R : never) => thinkOn(T, ...a)
 
 const env = { now: 1000, rng: () => 0.42 }
 const act = (s: KartState, by: string, intent: KartIntent, now = 1000) => reduce(s, { type: 'intent', by, intent }, { ...env, now })
@@ -20,23 +28,20 @@ const room = (n = 1) => {
 }
 
 describe('course', () => {
-  it('has corners wide enough for the road and its verge', () => {
-    expect(Math.max(...COURSE.k.map(Math.abs))).toBeLessThan(1 / (HALF + VERGE + 1))
-    expect(COURSE.len).toBeGreaterThan(900)
+  it('is chosen by the host and stays put once the race is on', () => {
+    let s = act(room(2), 'c1', { type: 'settings', settings: { map: 'rauhnacht' } })
+    expect(s.settings.map).toBe('alm')
+    s = act(s, 'h', { type: 'settings', settings: { map: 'rauhnacht' } })
+    s = act(s, 'h', { type: 'settings', settings: { map: 'moon' as never } })
+    s = act(s, 'h', { type: 'start' })
+    expect(s.race!.map).toBe('rauhnacht')
+    expect(act(s, 'h', { type: 'settings', settings: { map: 'alm' } }).race!.map).toBe('rauhnacht')
   })
-  it('locates points in road coordinates, with and without a hint', () => {
-    for (let s = 3; s < COURSE.len; s += 37) {
-      const p = spotAt(s, 4)
-      for (const hint of [undefined, s + 5]) {
-        const at = locate(p.x, p.z, hint)
-        expect(Math.abs(gapS(s, at.s))).toBeLessThan(0.6)
-        expect(at.lat).toBeCloseTo(4, 0)
-      }
-    }
-  })
-  it('keeps pickups on the road', () => {
-    for (const p of [...BOXES, ...FLOWERS]) expect(Math.abs(p.lat)).toBeLessThan(HALF - 1)
-    expect(BOXES.length).toBeLessThan(64)
+  it('falls back to the first one in rooms saved without a course', () => {
+    const { map: _, ...settings } = room(2).settings
+    const s = act({ ...room(2), settings: settings as KartState['settings'] }, 'h', { type: 'start' })
+    expect(s.race!.map).toBe('alm')
+    expect(trackOf(undefined)).toBe(trackOf('alm'))
   })
 })
 
@@ -50,27 +55,6 @@ describe('driving', () => {
   it('steers right for positive input', () => {
     const { k } = run(gridKart(0), 1.2, () => ({ steer: 1, drift: false, gas: true, brake: false }))
     expect(k.lat).toBeGreaterThan(gridKart(0).lat + 0.5)
-  })
-  it('jumps once per lap, off the ramp', () => {
-    for (const v of VEHICLES) {
-      const k = gridKart(0), mind = newMind(() => 0.5), jumps: number[] = []
-      for (let n = 0; n < 60 * 60 && k.lap < 2; n++)
-        for (const m of step(k, think(k, mind, (n * 1000) / 60, 'normal', () => 0.5, []), { stats: v.stats, flowers: 0 })) if (m === 'air') jumps.push(k.s / COURSE.len)
-      expect(jumps, v.id).toHaveLength(1)
-      expect(jumps[0]).toBeCloseTo(0.672, 1)
-    }
-  })
-  it('never leaves the fenced course, whatever you press', () => {
-    let seed = 5
-    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
-    let i: Input = { steer: 0, drift: false, gas: true, brake: false }
-    const k = gridKart(0)
-    for (let n = 0; n < 60 * 90; n++) {
-      if (n % 20 === 0) i = { steer: rnd() * 2 - 1, drift: rnd() > 0.5, gas: rnd() > 0.2, brake: rnd() > 0.9 }
-      step(k, i, road)
-      expect(Math.abs(k.lat)).toBeLessThanOrEqual(HALF + VERGE)
-      expect(Number.isFinite(k.x + k.y + k.z + k.v)).toBe(true)
-    }
   })
   it('rewards a long drift with bells and a boost', () => {
     const k = gridKart(0)
@@ -90,14 +74,6 @@ describe('driving', () => {
     const star = { ...gridKart(0), star: 5 }
     spinOut(star)
     expect(star.spin).toBe(0)
-  })
-  it.each(VEHICLES.map((v) => v.id))('%s laps the course in 32 to 46 s and flies off the ramp', (id) => {
-    const k = gridKart(0), m = newMind(() => 0.5), seen = new Set<string>()
-    let t = 0
-    for (; k.lap < 2 && t < 90; t += DT) step(k, think(k, m, t * 1000, 'normal', () => 0.5), { stats: vehicle(id).stats, flowers: 0 }).forEach((x) => seen.add(x))
-    expect(t).toBeGreaterThan(32)
-    expect(t).toBeLessThan(46)
-    expect(seen).toContain('air')
   })
   it('keeps vehicles within a few percent of each other', () => {
     const times = VEHICLES.map((v) => {
@@ -154,32 +130,32 @@ describe('driving', () => {
 describe('packets', () => {
   it('round-trips a kart, also before the start', () => {
     const k = { ...toNet({ ...gridKart(3), v: 27.31, slip: -0.4, drift: -1 as const, boost: 1, steer: -0.5, lap: 2 }, -4200, 250) }
-    const d = decodeKart(encodeKart(7, 5, k, COURSE.len), 7, COURSE.len)!
+    const d = decodeKart(encodeKart(7, 5, k, T.len), 7, T.len)!
     expect(d.racer).toBe(5)
     for (const f of ['t', 'drift', 'boosting', 'spinning', 'air', 'lap', 'epoch', 'tier'] as const) expect(d[f]).toBe(k[f])
     for (const f of ['x', 'y', 'z', 'dir', 'v', 'slip', 's', 'steer'] as const) expect(d[f]).toBeCloseTo(k[f], 1)
-    expect(decodeKart(encodeKart(7, 5, k, COURSE.len), 8, COURSE.len)).toBeNull()
+    expect(decodeKart(encodeKart(7, 5, k, T.len), 8, T.len)).toBeNull()
   })
   it('round-trips a full snapshot in under a kilobyte and rejects junk', () => {
-    const h = new HostRace(Array.from({ length: 8 }, (_, i) => ({ id: `bot:${i}`, name: 'x', bot: true, driver: DRIVERS[i].id, vehicle: VEHICLES[i].id })), 'wild', 9, () => {})
+    const h = new HostRace(T, Array.from({ length: 8 }, (_, i) => ({ id: `bot:${i}`, name: 'x', bot: true, driver: DRIVERS[i].id, vehicle: VEHICLES[i].id })), 'wild', 9, () => {})
     for (let n = 0; n < 60 * 30; n++) h.step((n * 1000) / 60, {})
     const s = h.snapshot()
-    const b = encodeSnapshot(1, s, COURSE.len)
+    const b = encodeSnapshot(1, s, T.len)
     expect(b.length).toBeLessThan(1000)
-    const d = decodeSnapshot(b, 1, COURSE.len) as Snapshot
+    const d = decodeSnapshot(b, 1, T.len) as Snapshot
     expect(d.slots.map((x) => [x.item, x.uses, x.flowers, x.rolling, x.hostDriven])).toEqual(s.slots.map((x) => [x.item, x.uses, x.flowers, x.rolling, x.hostDriven]))
     expect(d.shots.map((x) => [x.id, x.type])).toEqual(s.shots.map((x) => [x.id, x.type]))
     expect(d.boxes).toEqual(s.boxes)
     expect(d.flowers).toEqual(s.flowers)
-    expect(decodeSnapshot(b.slice(0, 40), 1, COURSE.len)).toBeNull()
-    expect(decodeSnapshot(new Uint8Array(0), 1, COURSE.len)).toBeNull()
+    expect(decodeSnapshot(b.slice(0, 40), 1, T.len)).toBeNull()
+    expect(decodeSnapshot(new Uint8Array(0), 1, T.len)).toBeNull()
   })
 })
 
 describe('items', () => {
   const race = (n = 4) => {
     const events: RaceEvent[] = []
-    const h = new HostRace(Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: 'x', bot: false, driver: DRIVERS[i].id, vehicle: 'tub' as const })), 'normal', 3, (e) => events.push(e))
+    const h = new HostRace(T, Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: 'x', bot: false, driver: DRIVERS[i].id, vehicle: 'tub' as const })), 'normal', 3, (e) => events.push(e))
     const put = (i: number, s: number, lat = 0, v = 0) => {
       const p = spotAt(s, lat)
       Object.assign(h.slots[i].kart, { x: p.x, y: p.y, z: p.z, dir: Math.atan2(p.tx, p.tz), s: wrapS(s), lat, lap: 1, v })

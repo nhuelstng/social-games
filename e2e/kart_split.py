@@ -50,6 +50,8 @@ with sync_playwright() as p:
     host.get_by_role("button", name="Create a room").click()
     host.wait_for_selector(".kt-pick img")
     code = host.evaluate("__sg.snapshot().view.code")
+    host.locator(".kt-maps button", has_text="Rauhnacht").click()
+    host.wait_for_function("__sg.snapshot().view.settings.map === 'rauhnacht'")
 
     # Second driver takes the arrow keys, the third just presses a button on a gamepad.
     host.evaluate(PAD)
