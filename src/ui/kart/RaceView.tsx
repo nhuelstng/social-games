@@ -14,7 +14,6 @@ import { clock, HIT_BY, place } from './words'
 
 const store: Storage = LOCAL_MODE ? sessionStorage : localStorage
 const saveKey = (code: string) => `sg:kart:${code}`
-const HELP = 'sg:kart:help'
 /** Racing continues on the host even when the tab is in the background; timers there only fire once a second, a worker's don't. */
 function backgroundTicker(ms: number, fn: () => void) {
   try {
@@ -43,8 +42,10 @@ interface Hud {
   /** -1 when not drifting, else how often the bell has rung. */
   drift: number
   wrongWay: boolean
+  /** Standing around with the road clear: probably hasn't found the accelerator. */
+  idle: boolean
 }
-const EMPTY: Hud = { place: 1, order: [], lap: 1, ms: 0, count: null, item: null, uses: 0, flowers: 0, foam: false, lost: false, finished: false, drift: -1, wrongWay: false }
+const EMPTY: Hud = { place: 1, order: [], lap: 1, ms: 0, count: null, item: null, uses: 0, flowers: 0, foam: false, lost: false, finished: false, drift: -1, wrongWay: false, idle: false }
 
 export interface KartHandle {
   runtime: RaceRuntime
@@ -52,7 +53,7 @@ export interface KartHandle {
   controls: Controls
 }
 
-export function RaceView({ session, view, race, onMenu, help }: { session: Session; view: KartView; race: Race; onMenu: () => void; help: boolean }) {
+export function RaceView({ session, view, race, onMenu }: { session: Session; view: KartView; race: Race; onMenu: () => void }) {
   const box = useRef<HTMLDivElement>(null)
   const tags = useRef<HTMLDivElement>(null)
   const map = useRef<HTMLCanvasElement>(null)
@@ -69,9 +70,6 @@ export function RaceView({ session, view, race, onMenu, help }: { session: Sessi
   raceRef.current = race
 
   useEffect(() => runtime.current?.setRace(race), [race])
-  useEffect(() => {
-    if (runtime.current) runtime.current.assist = help ? 0.5 : 0
-  }, [help])
   useEffect(() => {
     if (!shout) return
     const t = setTimeout(() => setShout(null), shout.big ? 1700 : 2300)
@@ -115,7 +113,6 @@ export function RaceView({ session, view, race, onMenu, help }: { session: Sessi
       setDevice(ctl.device)
       ctl.onDevice = setDevice
       ctl.onGesture = sound.unlock
-      rt.assist = localStorageHelp() ? 0.5 : 0
 
       // A canvas whose context was given up can't be used again, so every run brings its own.
       const canvas = document.createElement('canvas')
@@ -243,7 +240,7 @@ export function RaceView({ session, view, race, onMenu, help }: { session: Sessi
         return d
       })
 
-      let raf = 0, before = performance.now(), hudAt = 0, seen: unknown = null, heardAt = before, lastCount: number | null = null, rolling = false, tickAt = 0
+      let raf = 0, before = performance.now(), hudAt = 0, seen: unknown = null, heardAt = before, lastCount: number | null = null, movedAt = 0, rolling = false, tickAt = 0
       const step = (now: number, draw: boolean) => {
         const dt = Math.min(0.1, Math.max(0, (now - before) / 1000))
         before = now
@@ -252,6 +249,7 @@ export function RaceView({ session, view, race, onMenu, help }: { session: Sessi
         rt.update(dt, ctl.poll(dt))
         if (rt.slots !== seen) (seen = rt.slots), (heardAt = now)
         if (!draw) return
+        if (rt.ms < 0 || ctl.input.gas || (rt.kart?.v ?? 0) > 2) movedAt = rt.ms
         const order = rt.order()
         if (scene) {
           scene.follow(rt.mine >= 0 ? rt.mine : order[0])
@@ -297,7 +295,7 @@ export function RaceView({ session, view, race, onMenu, help }: { session: Sessi
           knob.current.hidden = !s
           if (s) {
             knob.current.style.transform = `translate(${s.x}px,${s.y}px)`
-            ;(knob.current.firstElementChild as HTMLElement).style.transform = `translate(${s.dx}px,${s.dy * 0.7}px)`
+            ;(knob.current.firstElementChild as HTMLElement).style.transform = `translate(${s.dx}px,${s.dy}px)`
           }
         }
         if (now - hudAt < 90) return
@@ -316,6 +314,7 @@ export function RaceView({ session, view, race, onMenu, help }: { session: Sessi
           lost: !session.isHost && now - heardAt > 2500,
           finished: rt.finishedMs !== null,
           drift: me?.drift ? me.tier : -1,
+          idle: rt.mine >= 0 && rt.finishedMs === null && !over && rt.ms - movedAt > 2500,
           wrongWay: !!me && me.v > 3 && Math.cos(me.dir - Math.atan2(spotAt(me.s).tx, spotAt(me.s).tz)) < -0.4,
         })
       }
@@ -446,6 +445,7 @@ export function RaceView({ session, view, race, onMenu, help }: { session: Sessi
           {shout.text}
         </div>
       )}
+      {hud.idle && !hud.count && <div className="kt-shout">{GO[device]}</div>}
       {hud.wrongWay && !hud.finished && <div className="kt-shout big">Umdrehn!</div>}
       {hud.lost && !over && <div className="kt-note">No signal from {host}. The race goes on as soon as they’re back.</div>}
       {hud.finished && !over && <div className="kt-note">You came in {place(hud.place)}. Waiting for the others to get home.</div>}
@@ -454,28 +454,15 @@ export function RaceView({ session, view, race, onMenu, help }: { session: Sessi
   )
 }
 
-export const localStorageHelp = () => {
-  try {
-    return localStorage.getItem(HELP) !== '0'
-  } catch {
-    return true
-  }
-}
-export const saveHelp = (on: boolean) => {
-  try {
-    localStorage.setItem(HELP, on ? '1' : '0')
-  } catch {
-    /* private window */
-  }
-}
+const GO: Record<Device, string> = { touch: 'Push your left thumb forward to drive', keys: 'Hold ↑ to drive', pad: 'Hold the right trigger to drive' }
 
 export function Briefing({ device }: { device: Device }) {
   const rows =
     device === 'touch'
-      ? [['Left thumb', 'steer'], ['Right thumb', 'hold to drift, let go to boost'], ['Item button', 'throw; swipe it down to throw backwards'], ['Pull left thumb down', 'brake']]
+      ? [['Left thumb', 'push forward to drive, sideways to steer'], ['Right thumb', 'hold to drift, let go to boost'], ['Item button', 'throw; swipe it down to throw backwards'], ['Pull left thumb back', 'brake, then reverse']]
       : device === 'pad'
-        ? [['Stick', 'steer'], ['A or right trigger', 'hold to drift, let go to boost'], ['X or left trigger', 'throw item'], ['Stick down', 'brake, or throw backwards']]
-        : [['← →', 'steer'], ['Shift', 'hold to drift, let go to boost'], ['Space', 'throw item'], ['↓', 'brake, or throw backwards']]
+        ? [['Right trigger or A', 'accelerate'], ['Stick', 'steer'], ['Shoulder buttons', 'hold to drift, let go to boost'], ['X, Y or B', 'throw item; with stick down, backwards'], ['Left trigger', 'brake, then reverse']]
+        : [['↑', 'accelerate'], ['← →', 'steer'], ['Shift', 'hold to drift, let go to boost'], ['Space', 'throw item'], ['↓', 'brake, or throw backwards']]
   return (
     <dl className="kt-brief">
       {rows.map(([k, v]) => (

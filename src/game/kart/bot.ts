@@ -47,5 +47,5 @@ export function think(k: Kart, m: Mind, ms: number, level: BotLevel, rnd: () => 
   const max = SKILL[level].drift
   if (!m.drifting) m.drifting = max > 0 && Math.abs(ahead.k) > 0.026 && Math.sign(steer) === Math.sign(ahead.k) && Math.abs(steer) > 0.3
   else if (Math.abs(far.k) < 0.014 || tierOf(k.charge) >= max || (k.drift !== 0 && steer * k.drift < -0.5)) m.drifting = false
-  return { steer, drift: m.drifting, brake: false }
+  return { steer, drift: m.drifting, gas: true, brake: false }
 }

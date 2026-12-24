@@ -5,7 +5,7 @@ import { newMind, think } from './bot'
 import { drawItem, DRIVERS, ITEMS, VEHICLES, vehicle } from './catalog'
 import { decodeKart, decodeSnapshot, encodeKart, encodeSnapshot, type Snapshot } from './codec'
 import { COUNTDOWN_MS, createKartRoom, reduce, STRAGGLER_MS } from './kart'
-import { assist, DT, gridKart, type Input, progress, spinOut, step, TIERS } from './physics'
+import { DT, gridKart, type Input, progress, spinOut, step, TIERS } from './physics'
 import { RaceRuntime } from './race'
 import { HostRace, type RaceEvent, toNet } from './sim'
 import { BOXES, COURSE, FLOWERS, gapS, HALF, locate, spotAt, VERGE, wrapS } from './track'
@@ -48,7 +48,7 @@ describe('driving', () => {
     return { k, seen }
   }
   it('steers right for positive input', () => {
-    const { k } = run(gridKart(0), 1.2, () => ({ steer: 1, drift: false, brake: false }))
+    const { k } = run(gridKart(0), 1.2, () => ({ steer: 1, drift: false, gas: true, brake: false }))
     expect(k.lat).toBeGreaterThan(gridKart(0).lat + 0.5)
   })
   it('jumps once per lap, off the ramp', () => {
@@ -63,10 +63,10 @@ describe('driving', () => {
   it('never leaves the fenced course, whatever you press', () => {
     let seed = 5
     const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
-    let i: Input = { steer: 0, drift: false, brake: false }
+    let i: Input = { steer: 0, drift: false, gas: true, brake: false }
     const k = gridKart(0)
     for (let n = 0; n < 60 * 90; n++) {
-      if (n % 20 === 0) i = { steer: rnd() * 2 - 1, drift: rnd() > 0.5, brake: rnd() > 0.9 }
+      if (n % 20 === 0) i = { steer: rnd() * 2 - 1, drift: rnd() > 0.5, gas: rnd() > 0.2, brake: rnd() > 0.9 }
       step(k, i, road)
       expect(Math.abs(k.lat)).toBeLessThanOrEqual(HALF + VERGE)
       expect(Number.isFinite(k.x + k.y + k.z + k.v)).toBe(true)
@@ -75,17 +75,17 @@ describe('driving', () => {
   it('rewards a long drift with bells and a boost', () => {
     const k = gridKart(0)
     k.v = 26
-    const { seen } = run(k, TIERS[0] + 0.28, (t) => ({ steer: t < 0.1 ? 0.5 : -0.95, drift: true, brake: false }))
+    const { seen } = run(k, TIERS[0] + 0.28, (t) => ({ steer: t < 0.1 ? 0.5 : -0.95, drift: true, gas: true, brake: false }))
     expect(seen).toContain('hop')
     expect(seen).toContain('bell1')
-    expect(step(k, { steer: 0, drift: false, brake: false }, road)).toContain('boost')
+    expect(step(k, { steer: 0, drift: false, gas: true, brake: false }, road)).toContain('boost')
     expect(k.boost).toBeGreaterThan(0.5)
   })
   it('slows on grass, spins on a hit, and shrugs hits off with an Edelweiß', () => {
     const k = gridKart(0)
     k.v = 26
     spinOut(k)
-    run(k, 1, () => ({ steer: 0, drift: false, brake: false }))
+    run(k, 1, () => ({ steer: 0, drift: false, gas: true, brake: false }))
     expect(k.v).toBeLessThan(10)
     const star = { ...gridKart(0), star: 5 }
     spinOut(star)
@@ -108,12 +108,27 @@ describe('driving', () => {
     })
     expect(Math.max(...times) / Math.min(...times)).toBeLessThan(1.05)
   })
-  it('helps thumbs: hands off the wheel still gets you round at a crawl of fences', () => {
-    const k = gridKart(0)
-    let fences = 0
-    for (let t = 0; t < 60 && k.lap < 2; t += DT) fences += step(k, assist(k, { steer: 0, drift: false, brake: false }, 1), road).filter((m) => m === 'fence').length
-    expect(k.lap).toBe(2)
-    expect(fences).toBeLessThan(8)
+  it('only drives while you accelerate, and rolls to a stop without', () => {
+    const still = run(gridKart(0), 3, () => ({ steer: 0, drift: false, gas: false, brake: false })).k
+    expect(still.v).toBe(0)
+    const { k } = run(gridKart(0), 3, () => ({ steer: 0, drift: false, gas: true, brake: false }))
+    expect(k.v).toBeGreaterThan(20)
+    run(k, 1, () => ({ steer: 0, drift: false, gas: false, brake: false }))
+    expect(k.v).toBeGreaterThan(8) // rolls on for a while
+    run(k, 5, () => ({ steer: 0, drift: false, gas: false, brake: false }))
+    expect(k.v).toBe(0)
+  })
+  it('never steers for you: hands off the wheel means straight on, into the fence', () => {
+    const k = gridKart(0), from = k.dir
+    let touched = 0, secs = 0
+    for (; secs < 40 && !touched; secs += DT) {
+      if (step(k, { steer: 0, drift: false, gas: true, brake: false }, road).length) touched = secs
+      if (Math.abs(k.lat) < HALF + 1) expect(k.dir).toBeCloseTo(from, 9)
+    }
+    // Leaning on the fence is no way to get round.
+    const t0 = progress(k)
+    for (let t = 0; t < 20; t += DT) step(k, { steer: 0, drift: false, gas: true, brake: false }, road)
+    expect((progress(k) - t0) / 20).toBeLessThan(13)
   })
 })
 
@@ -303,7 +318,7 @@ describe('whole races over the network', () => {
     hub.flush()
     return { hub, w, host, cs, mkHost, mkClient, mkRace, saved: () => saved }
   }
-  const idle: Input = { steer: 0, drift: false, brake: false }
+  const idle: Input = { steer: 0, drift: false, gas: true, brake: false }
 
   it('finishes with 10 % loss; everyone agrees on the result and sees the others where they are', () => {
     const { hub, w, host, cs, mkRace } = world(3, 0.1)
