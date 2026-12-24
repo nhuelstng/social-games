@@ -255,6 +255,7 @@ export function mountClockwork(
   let a = 0
   let shown = -1
   let anim = 0
+  let intro = 0
   const norm = (d: number) => (((d % 360) + 540) % 360) - 180
   const current = () => ((Math.round(-a / STEP) % SLOTS) + SLOTS) % SLOTS
   function setA(v: number) {
@@ -275,6 +276,7 @@ export function mountClockwork(
   const easeOutBack = (t: number) => 1 + 2.2 * Math.pow(t - 1, 3) + 1.2 * Math.pow(t - 1, 2)
   function turnTo(target: number, ms = 520) {
     cancelAnimationFrame(anim)
+    clearTimeout(intro) // whoever turns the dial before it has swung in means it
     if (reduced) return setA(target)
     const from = a
     const t0 = performance.now()
@@ -295,6 +297,7 @@ export function mountClockwork(
   let drag: { x: number; y: number; last: number; t: number; v: number; moved: boolean; target: HTMLElement | null } | null = null
   const down = (e: PointerEvent) => {
     cancelAnimationFrame(anim)
+    clearTimeout(intro)
     const target = (e.target as Element).closest<HTMLElement>('.cw-slot')
     drag = { x: e.clientX, y: e.clientY, last: angleAt(e), t: performance.now(), v: 0, moved: false, target }
     clock.setPointerCapture(e.pointerId)
@@ -341,7 +344,7 @@ export function mountClockwork(
 
   // the dial swings into place once on arrival
   setA(reduced ? 0 : 75)
-  const intro = reduced ? 0 : window.setTimeout(() => turnTo(0, 1100), 250)
+  if (!reduced) intro = window.setTimeout(() => turnTo(0, 1100), 250)
 
   return {
     bring,
