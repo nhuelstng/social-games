@@ -365,21 +365,24 @@ describe('whole races over the network', () => {
     for (const hz of [50, 60, 90, 120, 144]) {
       const { w, host, mkRace } = world(0)
       const { r, stop } = mkRace(host, 'h', 0)
-      const off: number[] = [], bumps: number[] = []
+      const jolts: number[] = [], bumps: number[] = []
       r.onHappening = (h) => h.kind === 'bump' && bumps.push(r.ms)
-      let p = r.shown[r.mine]
+      let p = r.shown[r.mine], v: [number, number] | null = null
       const end = host.getSnapshot().view!.race!.startAt + 20_000
       while (w.now < end) {
         const ms = 1000 / hz
         w.now += ms
         r.update(ms / 1000, idle)
         const s = r.shown[r.mine]
-        if (r.ms > 1500) off.push(Math.abs(Math.hypot(s.x - p.x, s.z - p.z) - (s.v * ms) / 1000))
+        // How much this step differs from the one before. Being shoved aside is fine, twitching is not.
+        const step: [number, number] = [s.x - p.x, s.z - p.z]
+        if (v && r.ms > 1500) jolts.push(Math.hypot(step[0] - v[0], step[1] - v[1]))
+        v = step
         p = s
       }
       stop()
-      off.sort((a, b) => a - b)
-      expect(off[Math.floor(off.length * 0.9)]).toBeLessThan(0.06)
+      jolts.sort((a, b) => a - b)
+      expect(jolts[Math.floor(jolts.length * 0.9)]).toBeLessThan(0.04)
       bumps.forEach((t, i) => i && expect(t - bumps[i - 1]).toBeGreaterThan(400))
     }
   })

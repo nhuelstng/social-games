@@ -44,9 +44,11 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
     einen vollständigen Schnappschuss (<1 kB, `codec.ts`) an alle. Verlorene
     Pakete, Reload und spätes Beitreten brauchen deshalb keinen Sonderfall. Wer
     2,5 s schweigt, wird vom Host gefahren (`epoch` regelt, wer am Steuer sitzt).
-    `catalog.ts` = Fahrer, Fahrzeuge, Items: neue einfach
-    anhängen (Reihenfolge der Items geht über die Leitung) und in
-    `ui/kart/models.ts` ein Modell bauen. Tests: `kart.test.ts`.
+    `catalog.ts` = 16 Fahrer, 16 Fahrzeuge, Items: neue einfach
+    anhängen (Reihenfolge der Items geht über die Leitung). Fahrer brauchen eine Figur in
+    `ui/kart/figures.ts` und eine Stimme in `audio.ts`, Fahrzeuge ein Modell in
+    `ui/kart/rides.ts` (nichts Hohes mittig hinten: da sitzt die Kamera), Items eins in
+    `models.ts`. Fahrzeuge unterscheiden sich über drei Runden um höchstens 5 % (Test). Tests: `kart.test.ts`.
     Strecken sind Daten (`maps/*.ts`, `MapDef`); `Track` (`track.ts`) macht daraus Straße,
     Kisten, Blumen, Schanzen. Es gibt keine globale Strecke: Physik, Bots und Host bekommen
     den `Track` übergeben. Der Host wählt in der Garage (`settings.map`, fürs Rennen `race.map`).

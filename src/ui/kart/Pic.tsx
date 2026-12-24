@@ -1,6 +1,6 @@
 // Still pictures of drivers, karts and items for buttons and lists. Each is drawn once
 // per visit, one at a time between frames, in the order they are asked for.
-import { useSyncExternalStore } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
 import type { DriverId, ItemId, VehicleId } from '../../game/kart/catalog'
 import { buildHead, buildItem, buildKart } from './models'
 import { Stage } from './scene'
@@ -9,6 +9,8 @@ export type PicKey = `face:${DriverId}` | `item:${ItemId}` | `ride:${DriverId}:$
 
 const urls = new Map<PicKey, string>()
 const queue: PicKey[] = []
+/** How many places show it right now. What nobody looks at any more is not drawn. */
+const shown = new Map<PicKey, number>()
 const listeners = new Set<() => void>()
 let stage: { s: Stage; c: HTMLCanvasElement } | null = null
 let drawing = false
@@ -19,6 +21,7 @@ const wait = (ms: number) => {
   timer = setTimeout(() => void next(), ms)
 }
 async function next() {
+  while (queue.length && !shown.get(queue[0])) queue.shift()
   const key = queue[0]
   if (!key) {
     stage?.s.dispose()
@@ -56,6 +59,7 @@ const subscribe = (f: () => void) => (listeners.add(f), () => void listeners.del
 export const picsBusy = () => queue.length > 0
 
 export function Pic({ of: key }: { of: PicKey }) {
+  // Asking puts it in the queue, also again after it was dropped from there.
   const url = useSyncExternalStore(subscribe, () => {
     if (!urls.has(key) && !queue.includes(key)) {
       queue.push(key)
@@ -63,5 +67,9 @@ export function Pic({ of: key }: { of: PicKey }) {
     }
     return urls.get(key)
   })
+  useEffect(() => {
+    shown.set(key, (shown.get(key) ?? 0) + 1)
+    return () => void shown.set(key, shown.get(key)! - 1)
+  }, [key])
   return url ? <img src={url} alt="" draggable={false} /> : <i className="kt-nopic" />
 }
