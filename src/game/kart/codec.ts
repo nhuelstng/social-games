@@ -90,17 +90,19 @@ function getKart(d: DataView, o: number, len: number): KartNet {
   }
 }
 
-export function encodeKart(race: number, k: KartNet, len: number): Uint8Array {
-  const b = new Uint8Array(2 + KART_BYTES), d = new DataView(b.buffer)
+/** `racer` tells the karts of one device apart. */
+export function encodeKart(race: number, racer: number, k: KartNet, len: number): Uint8Array {
+  const b = new Uint8Array(3 + KART_BYTES), d = new DataView(b.buffer)
   b[0] = PKT.kart
   b[1] = race & 255
   putKart(d, 2, k, len)
+  b[2 + KART_BYTES] = racer
   return b
 }
 /** null for anything that isn't a well-formed packet of this race. */
-export function decodeKart(b: Uint8Array, race: number, len: number): KartNet | null {
-  if (b.length !== 2 + KART_BYTES || b[0] !== PKT.kart || b[1] !== (race & 255)) return null
-  return getKart(new DataView(b.buffer, b.byteOffset, b.byteLength), 2, len)
+export function decodeKart(b: Uint8Array, race: number, len: number): (KartNet & { racer: number }) | null {
+  if (b.length !== 3 + KART_BYTES || b[0] !== PKT.kart || b[1] !== (race & 255)) return null
+  return { ...getKart(new DataView(b.buffer, b.byteOffset, b.byteLength), 2, len), racer: b[2 + KART_BYTES] }
 }
 
 const SLOT = KART_BYTES + 5

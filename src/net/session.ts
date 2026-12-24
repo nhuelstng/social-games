@@ -67,6 +67,8 @@ export class HostSession<S extends AnyState = RoomState, V extends AnyView = Pla
   readonly isHost = true
   private state: S
   private peers = new Map<string, PlayerId>()
+  /** What strangers sent, kept until they have said who they are. */
+  private early = new Map<string, Wire[]>()
   private changed = new Emitter<[]>()
   private snapshot: Snapshot<V>
   private unsubs: Unsub[] = []
@@ -96,6 +98,9 @@ export class HostSession<S extends AnyState = RoomState, V extends AnyView = Pla
     this.unsubs.push(
       t.onMessage((m, from) => this.onMessage(m, from)),
       t.onPeerLeave((peer) => this.onPeerLeave(peer)),
+      // A device that was busy for a few seconds may have been given up on here without ever
+      // noticing. It still thinks it's connected, so it has to be asked.
+      t.onPeerJoin((peer) => this.peers.has(peer) || this.t.send({ k: 'who' }, peer)),
     )
     if (o.tickMs !== 0) this.timer = setInterval(() => this.tick(), o.tickMs ?? 500)
     // After a host reload everyone else is marked offline until they say hello again.
@@ -168,6 +173,7 @@ export class HostSession<S extends AnyState = RoomState, V extends AnyView = Pla
   private onMessage(m: Wire, from: string) {
     if (m.k === 'hello') {
       if (m.pid === this.o.me) return // someone else claiming to be the host
+      if (m.pid.includes('#')) return // extra seats of a device (split screen), not devices themselves
       this.peers.set(from, m.pid)
       this.dispatch({ type: 'intent', by: m.pid, intent: { type: 'join', name: m.name } })
       if (!this.state.players.some((p) => p.id === m.pid)) {
@@ -176,6 +182,14 @@ export class HostSession<S extends AnyState = RoomState, V extends AnyView = Pla
         return
       }
       this.sendView(from, m.pid) // always answer, even if nothing changed
+      const early = this.early.get(from)
+      this.early.delete(from)
+      early?.forEach((x) => this.onMessage(x, from))
+    } else if ((m.k === 'intent' || m.k === 'event') && !this.peers.has(from)) {
+      if (m.k === 'intent' && m.intent.type === 'leave') return
+      const early = this.early.get(from) ?? []
+      if (!early.length) this.t.send({ k: 'who' }, from)
+      if (early.length < 20) this.early.set(from, [...early, m])
     } else if (m.k === 'intent') {
       const pid = this.peers.get(from)
       if (!pid || m.intent.type === 'join') return
@@ -188,6 +202,7 @@ export class HostSession<S extends AnyState = RoomState, V extends AnyView = Pla
   }
 
   private onPeerLeave(peer: string) {
+    this.early.delete(peer)
     const pid = this.peers.get(peer)
     if (!pid) return
     this.peers.delete(peer)
@@ -210,6 +225,7 @@ export class ClientSession<V extends AnyView = PlayerView, I extends AnyIntent =
   private changed = new Emitter<[]>()
   private snapshot: Snapshot<V> = { view: null, status: 'connecting', clockOffset: 0 }
   private host: string | null = null
+  private leaving = false
   private epoch: string | null = null
   private unsubs: Unsub[] = []
   private timer: ReturnType<typeof setInterval> | undefined
@@ -257,6 +273,7 @@ export class ClientSession<V extends AnyView = PlayerView, I extends AnyIntent =
   }
 
   leave() {
+    this.leaving = true
     this.send({ type: 'leave' } as I)
     // give the leave message a moment to go out before closing connections
     setTimeout(() => this.disconnect(), 150)
@@ -269,6 +286,7 @@ export class ClientSession<V extends AnyView = PlayerView, I extends AnyIntent =
   }
 
   private hello(peer?: string) {
+    if (this.leaving) return
     this.t.send({ k: 'hello', pid: this.o.me, name: this.o.name }, peer)
   }
 
@@ -281,6 +299,8 @@ export class ClientSession<V extends AnyView = PlayerView, I extends AnyIntent =
       this.epoch = m.epoch
       this.host = from
       this.set({ view: m.view as V, status: 'connected', clockOffset: m.hostNow - (this.o.now ?? Date.now)() })
+    } else if (m.k === 'who') {
+      if (!this.host || from === this.host) this.hello(from)
     } else if (m.k === 'deny') {
       this.set({ status: 'full' })
     } else if (m.k === 'event' && from === this.host) {

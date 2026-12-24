@@ -7,6 +7,7 @@ import { SHOT_TYPES } from '../../game/kart/sim'
 import { COWS, cowAt, HALF, locate, spotAt } from '../../game/kart/track'
 import { clamp, disposeTree, G, GLOW, M, S, sph, TAU, bake } from './kit'
 import { buildCow, buildFlower, buildItem, buildKart, type KartModel, petals } from './models'
+import { panes } from './hands'
 import { buildWorld, type World } from './world'
 
 export type Quality = 'high' | 'low'
@@ -62,8 +63,25 @@ interface View extends KartModel {
 }
 const TIER_COLOR = ['#efe4c6', '#dfe7ee', '#ffc72e', '#ff4d3d']
 
-export class RaceScene {
+/** One picture on the screen: a camera behind one racer. */
+class Eye {
   readonly cam = new THREE.PerspectiveCamera(60, 1, 0.2, 1400)
+  pos = new THREE.Vector3()
+  look = new THREE.Vector3()
+  ready = false
+  fov = 60
+  shake = 0
+  /** In CSS pixels from the top left. */
+  x = 0
+  y = 0
+  w = 1
+  h = 1
+  constructor(public target: number) {}
+}
+
+export class RaceScene {
+  /** One per driver on this device, at least one. */
+  readonly eyes: Eye[]
   private r: THREE.WebGLRenderer
   private scene = new THREE.Scene()
   private sun = new THREE.DirectionalLight('#fff0cf', 3.1)
@@ -75,30 +93,24 @@ export class RaceScene {
   private puffs: Puffs
   private sparks: Puffs
   private rings: { m: THREE.Mesh; life: number }[] = []
-  private camPos = new THREE.Vector3()
-  private look = new THREE.Vector3()
-  private camReady = false
-  private fov = 60
   private t = 0
-  private shake = 0
   private ratio: number
   private slow = { n: 0, sum: 0 }
-  /** Racer the camera follows. */
-  target = 0
-
   constructor(
     canvas: HTMLCanvasElement,
     private race: RaceRuntime,
     private quality: Quality,
     private onQuality?: (q: Quality) => void,
   ) {
-    const low = quality === 'low'
+    const low = quality === 'low', views = Math.max(1, race.drivers.length)
+    this.eyes = Array.from({ length: views }, (_, i) => new Eye(race.drivers[i]?.racer ?? 0))
     this.r = new THREE.WebGLRenderer({ canvas, antialias: !low, powerPreference: 'high-performance' })
     this.r.toneMapping = THREE.NeutralToneMapping
     this.r.toneMappingExposure = 0.92
-    this.r.shadowMap.enabled = !low
+    // Shadows are drawn once more for every picture; three and four do without.
+    this.r.shadowMap.enabled = !low && views < 3
     this.r.shadowMap.type = THREE.PCFShadowMap
-    this.ratio = Math.min(devicePixelRatio, low ? 1.25 : 2)
+    this.ratio = Math.min(devicePixelRatio, low ? 1.25 : views > 1 ? 1.5 : 2)
     const { scene, sun } = this
     const sky = document.createElement('canvas')
     sky.width = 2
@@ -115,7 +127,7 @@ export class RaceScene {
     scene.background = st
     scene.fog = new THREE.Fog('#cfe6f3', 170, 820)
     scene.add(new THREE.HemisphereLight('#dcefff', '#7da04a', 1.9), sun, sun.target)
-    sun.castShadow = !low
+    sun.castShadow = this.r.shadowMap.enabled
     sun.shadow.mapSize.set(1536, 1536)
     Object.assign(sun.shadow.camera, { left: -44, right: 44, top: 44, bottom: -44, near: 1, far: 190 })
     sun.shadow.bias = -0.0006
@@ -136,7 +148,6 @@ export class RaceScene {
     bake(lard)
     this.shotModels = SHOT_TYPES.map((s) => (s === 'schmalz' ? lard : s === 'flower' ? buildFlower() : buildItem(s)))
     this.buildKarts()
-    this.target = Math.max(0, race.mine)
     this.resize()
   }
 
@@ -177,22 +188,28 @@ export class RaceScene {
   }
 
   /** Follow this racer; jumps there. */
-  follow(i: number) {
-    if (i === this.target || i < 0) return
-    this.target = i
-    this.camReady = false
+  follow(i: number, eye = 0) {
+    const e = this.eyes[eye]
+    if (i === e.target || i < 0) return
+    e.target = i
+    e.ready = false
   }
 
   resize = () => {
     const w = innerWidth, h = innerHeight
     this.r.setPixelRatio(this.ratio)
     this.r.setSize(w, h, false)
-    this.cam.aspect = w / h
-    this.cam.updateProjectionMatrix()
+    panes(this.eyes.length, w >= h).forEach((p, i) => {
+      const e = this.eyes[i]
+      Object.assign(e, { x: p.x * w, y: p.y * h, w: p.w * w, h: p.h * h })
+      e.cam.aspect = e.w / e.h
+      e.cam.updateProjectionMatrix()
+    })
   }
 
-  kick(strength: number) {
-    this.shake = Math.max(this.shake, strength)
+  kick(strength: number, eye = 0) {
+    const e = this.eyes[eye]
+    if (e) e.shake = Math.max(e.shake, strength)
   }
   /** Sound wave of the cow bell. */
   ring(racer: number) {
@@ -238,8 +255,20 @@ export class RaceScene {
       r.m.geometry.dispose()
       return false
     })
-    this.camera(dt)
-    this.r.render(this.scene, this.cam)
+    this.r.setScissorTest(this.eyes.length > 1)
+    for (const e of this.eyes) {
+      this.camera(e, dt)
+      const s = race.shown[e.target]
+      // The shadow map only covers the surroundings of one kart.
+      this.sun.position.set(s.x + 38, s.y + 62, s.z + 26)
+      this.sun.target.position.set(s.x, s.y, s.z)
+      // Whoever sits right in front of the lens would hide the road.
+      this.karts.forEach((k, i) => (k.root.visible = i === e.target || e.cam.position.distanceToSquared(k.root.position) > 14))
+      const y = innerHeight - e.y - e.h
+      this.r.setViewport(e.x, y, e.w, e.h)
+      this.r.setScissor(e.x, y, e.w, e.h)
+      this.r.render(this.scene, e.cam)
+    }
     this.adapt(dt)
   }
 
@@ -247,8 +276,6 @@ export class RaceScene {
     const { t } = this
     const here = spotAt(s.s), lean = s.drift ? -s.drift * 0.13 : -s.steer * 0.06
     k.root.position.set(s.x, s.y, s.z)
-    // Whoever sits right in front of the lens would hide the road.
-    k.root.visible = i === this.target || this.cam.position.distanceToSquared(k.root.position) > 14
     if (s.spinning) k.spin += dt * 13
     else k.spin += (Math.round(k.spin / TAU) * TAU - k.spin) * Math.min(1, dt * 12)
     const pitch = s.air ? -0.16 : -Math.atan(here.slope) * Math.cos(s.dir - Math.atan2(here.tx, here.tz))
@@ -272,7 +299,7 @@ export class RaceScene {
     k.glow.scale.setScalar(1 + Math.sin(t * 12) * 0.05)
     k.wreath.count = clamp(s.flowers, 0, 10)
     // dust, sparks, exhaust
-    const near = this.cam.position.distanceToSquared(k.root.position) < 3600
+    const near = this.eyes.some((e) => e.cam.position.distanceToSquared(k.root.position) < 3600)
     if (!near || dt === 0) return
     const wheel = (x: number) => k.root.localToWorld(new THREE.Vector3(x, 0.15, -1))
     if (s.drift && !s.air) {
@@ -314,10 +341,10 @@ export class RaceScene {
       }
   }
 
-  private camera(dt: number) {
-    const s = this.race.shown[this.target]
+  private camera(e: Eye, dt: number) {
+    const s = this.race.shown[e.target]
     if (!s) return
-    const tall = this.cam.aspect < 1, intro = clamp(-(this.race.ms + 3200) / 3000, 0, 1)
+    const tall = e.cam.aspect < 1, intro = clamp(-(this.race.ms + 3200) / 3000, 0, 1)
     const drift = s.dir + (s.yaw - s.dir) * 0.28, back = tall ? 8.2 : 6.8, up = tall ? 4.1 : 3.3
     const want = new THREE.Vector3(s.x - Math.sin(drift) * back, s.y + up, s.z - Math.cos(drift) * back)
     const to = new THREE.Vector3(s.x + Math.sin(s.dir) * 5.5, s.y + 1.5, s.z + Math.cos(s.dir) * 5.5)
@@ -335,32 +362,30 @@ export class RaceScene {
       want.set(p.x, s.y + up + intro * 1.5, p.z)
       to.set(s.x, s.y + 1.2, s.z)
     }
-    const jump = !this.camReady || this.camPos.distanceTo(want) > 40
-    this.camReady = true
-    this.camPos.lerp(want, jump ? 1 : 1 - Math.exp(-dt * 9))
-    this.look.lerp(to, jump ? 1 : 1 - Math.exp(-dt * 13))
+    const jump = !e.ready || e.pos.distanceTo(want) > 40
+    e.ready = true
+    e.pos.lerp(want, jump ? 1 : 1 - Math.exp(-dt * 9))
+    e.look.lerp(to, jump ? 1 : 1 - Math.exp(-dt * 13))
     // Stay on our side of fences and out of the hillside.
-    this.camPos.y = Math.max(this.camPos.y, s.y + 1.6)
-    this.shake = Math.max(0, this.shake - dt * 2.2)
-    this.cam.position.copy(this.camPos)
-    this.cam.position.y += Math.sin(this.t * 47) * this.shake * 0.35
-    this.cam.position.x += Math.sin(this.t * 39) * this.shake * 0.25
-    this.cam.lookAt(this.look)
+    e.pos.y = Math.max(e.pos.y, s.y + 1.6)
+    e.shake = Math.max(0, e.shake - dt * 2.2)
+    e.cam.position.copy(e.pos)
+    e.cam.position.y += Math.sin(this.t * 47) * e.shake * 0.35
+    e.cam.position.x += Math.sin(this.t * 39) * e.shake * 0.25
+    e.cam.lookAt(e.look)
     const fov = (tall ? 76 : 60) + (s.boosting ? 9 : 0)
-    this.fov += (fov - this.fov) * Math.min(1, dt * 5)
-    this.cam.fov = this.fov
-    this.cam.updateProjectionMatrix()
-    this.sun.position.set(s.x + 38, s.y + 62, s.z + 26)
-    this.sun.target.position.set(s.x, s.y, s.z)
+    e.fov += (fov - e.fov) * Math.min(1, dt * 5)
+    e.cam.fov = e.fov
+    e.cam.updateProjectionMatrix()
   }
 
-  /** Screen position above a kart, or null when it's out of sight. */
-  project(i: number): { x: number; y: number; d: number } | null {
-    const s = this.race.shown[i]
-    const v = new THREE.Vector3(s.x, s.y + 3, s.z), d = v.distanceTo(this.cam.position)
-    v.project(this.cam)
+  /** Position above a kart within one picture, or null when it's out of sight. */
+  project(i: number, eye = 0): { x: number; y: number; d: number } | null {
+    const s = this.race.shown[i], e = this.eyes[eye]
+    const v = new THREE.Vector3(s.x, s.y + 3, s.z), d = v.distanceTo(e.cam.position)
+    v.project(e.cam)
     if (v.z > 1 || d > 55 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) return null
-    return { x: ((v.x + 1) / 2) * innerWidth, y: ((1 - v.y) / 2) * innerHeight, d }
+    return { x: ((v.x + 1) / 2) * e.w, y: ((1 - v.y) / 2) * e.h, d }
   }
 
   /** Drop resolution, then shadows, when a phone can't keep up. */

@@ -1,5 +1,5 @@
-// One device's view of a running race. Drives my own kart without waiting for
-// anybody, predicts where the others are right now, and on the host's device
+// One device's view of a running race. Drives its own karts (one, or several on
+// a split screen) without waiting for anybody, predicts where the others are right now, and on the host's device
 // also runs the HostRace and sends its snapshots around.
 import type { Realtime } from '../../net/session'
 import { type Mind, newMind, think } from './bot'
@@ -8,11 +8,12 @@ import { decodeKart, decodePing, decodeSnapshot, encodeKart, encodePing, encodeS
 import { boost, bump, DT, gridKart, type Input, type Kart, type Moment, progress, spinOut, step, tierOf, wrapA } from './physics'
 import { fromNet, HostRace, near, type RaceEvent, type RaceRequest, toNet } from './sim'
 import { COURSE, cowAt, COWS, FLOWERS, gapS, locate, spotAt, wrapS } from './track'
-import type { KartIntent, Race, BotLevel } from './types'
+import { type BotLevel, type KartIntent, ownerOf, type Race, seatOf } from './types'
 
 const SEND_MS = 50
 const PING_MS = 1500
 const MAX_GUESS_S = 0.35
+const REST: Input = { steer: 0, drift: false, gas: false, brake: false }
 /** Shortest pause between two of the same knock. */
 const PAUSE_MS: Record<string, number> = { bump: 450, fence: 450, land: 250, hop: 250 }
 
@@ -39,6 +40,7 @@ export interface Shown {
 export interface RaceDeps {
   rt: Realtime
   isHost: boolean
+  /** This device's player id. Everyone else on its screen has an id derived from it. */
   me: string
   level: BotLevel
   send: (i: KartIntent) => void
@@ -52,11 +54,32 @@ export interface RaceDeps {
 }
 export type Happening = { kind: 'moment'; m: Moment } | { kind: 'event'; e: RaceEvent } | { kind: 'flower' } | { kind: 'cow' } | { kind: 'bump' } | { kind: 'lap'; lap: number } | { kind: 'finish'; ms: number }
 
+/** Someone at the wheel on this device. */
+export class Driver {
+  kart: Kart
+  finishedMs: number | null = null
+  epoch = -1
+  /** The kart one tick ago. Screens don't refresh in step with the physics, so it is drawn in between. */
+  before: Kart | null = null
+  toldAt = new Map<string, number>()
+  mind: Mind
+  usedAt = -1e9
+  lastFinishSent = -1e9
+  cowSafe = 0
+  constructor(
+    /** Racer index. */
+    readonly racer: number,
+    rng: () => number,
+  ) {
+    this.kart = gridKart(racer)
+    this.mind = newMind(rng)
+  }
+}
+
 export class RaceRuntime {
-  /** My racer index, or -1 when only watching. */
-  readonly mine: number
+  /** Everyone driving on this device, in seat order; empty when only watching. */
+  readonly drivers: Driver[]
   readonly host: HostRace | null = null
-  readonly kart: Kart | null = null
   shown: Shown[]
   shots: ShotNet[] = []
   boxesOut: boolean[] = []
@@ -64,16 +87,12 @@ export class RaceRuntime {
   slots: SlotNet[] = []
   /** Host clock minus race start. */
   ms = -1e9
-  finishedMs: number | null = null
-  /** Let the bot drive my kart (e2e, and the lap of honour). */
+  /** Let the bot drive my karts (e2e, and the lap of honour). */
   autopilot = false
-  onHappening: (h: Happening) => void = () => {}
+  /** `d` is the place in `drivers` it happened to, or -1 for news about anyone. */
+  onHappening: (h: Happening, d: number) => void = () => {}
 
-  private epoch = -1
   private acc = 0
-  /** My kart one tick ago. Screens don't refresh in step with the physics, so it is drawn in between. */
-  private before: Kart | null = null
-  private toldAt = new Map<string, number>()
   private lastSend = 0
   private lastPing = 0
   private pings = new Map<number, number>()
@@ -83,28 +102,37 @@ export class RaceRuntime {
   private last: (SlotNet & { turn: number })[] = []
   private picked = new Map<number, number>()
   private rng: () => number
-  private mind: Mind
-  private usedAt = -1e9
-  private lastFinishSent = -1e9
   private endSent = false
   private allHomeAt = Infinity
   private lastSave = 0
-  private cowSafe = 0
   private unsubs: (() => void)[] = []
+
+  /** The first driver's racer index, or -1. */
+  get mine() {
+    return this.drivers[0]?.racer ?? -1
+  }
+  get kart() {
+    return this.drivers[0]?.kart ?? null
+  }
+  get finishedMs() {
+    return this.drivers[0]?.finishedMs ?? null
+  }
 
   constructor(
     public race: Race,
     private d: RaceDeps,
   ) {
     this.rng = d.rng ?? Math.random
-    this.mind = newMind(this.rng)
-    this.mine = race.racers.findIndex((r) => r.id === d.me)
+    this.drivers = race.racers
+      .map((r, i) => ({ r, i }))
+      .filter(({ r }) => !r.bot && ownerOf(r.id) === d.me)
+      .sort((a, b) => seatOf(a.r.id) - seatOf(b.r.id))
+      .map(({ i }) => new Driver(i, this.rng))
     if (d.isHost) {
       const raw = d.load?.()
       const saved = raw ? decodeSnapshot(raw, race.n, COURSE.len) : null
       this.host = new HostRace(race.racers, d.level, race.seed, (e) => this.fromHost(e, true), saved?.slots.length === race.racers.length ? saved : null)
     }
-    if (this.mine >= 0) this.kart = gridKart(this.mine)
     this.shown = race.racers.map((_, i) => show(gridKart(i)))
     this.unsubs.push(d.rt.onFast((b, from) => this.onFast(b, from)))
     this.unsubs.push(
@@ -112,8 +140,7 @@ export class RaceRuntime {
         const m = e as (RaceEvent & { n?: number }) | RaceRequest
         if (!m || typeof m !== 'object' || m.n !== race.n) return
         if (this.host) {
-          const i = this.race.racers.findIndex((r) => r.id === from)
-          if (m.t === 'use' && i >= 0) this.host.use(i, !!(m as RaceRequest).back)
+          if (m.t === 'use' && this.owns(from, m.r)) this.host.use(m.r, !!(m as RaceRequest).back)
         } else this.fromHost(m as RaceEvent, false)
       }),
     )
@@ -126,6 +153,12 @@ export class RaceRuntime {
   setRace(race: Race) {
     this.race = race
     this.host?.setRacers(race.racers)
+  }
+
+  /** Devices may only speak for the karts of their own players. */
+  private owns(device: string, racer: number) {
+    const r = this.race.racers[racer]
+    return !!r && !r.bot && ownerOf(r.id) === device
   }
 
   private clockNow() {
@@ -147,9 +180,10 @@ export class RaceRuntime {
       return
     }
     if (this.host) {
-      const i = this.race.racers.findIndex((r) => r.id === from)
       const k = decodeKart(b, this.race.n, COURSE.len)
-      if (k && i >= 0) this.host.receive(i, k)
+      if (!k) return
+      const { racer, ...net } = k
+      if (this.owns(from, racer)) this.host.receive(racer, net)
     } else {
       const s = decodeSnapshot(b, this.race.n, COURSE.len)
       if (s && s.slots.length === this.race.racers.length) this.apply(s)
@@ -158,10 +192,9 @@ export class RaceRuntime {
 
   private fromHost(e: RaceEvent, broadcast: boolean) {
     if (broadcast) this.d.rt.event({ ...e, n: this.race.n })
-    if (e.t === 'hit' && e.r === this.mine && this.kart && !this.host?.slots[this.mine].hostDriven) {
-      if (this.kart.star <= 0) spinOut(this.kart)
-    }
-    this.onHappening({ kind: 'event', e })
+    const hit = e.t === 'hit' && this.drivers.find((d) => d.racer === e.r)
+    if (hit && !this.host?.slots[e.r].hostDriven && hit.kart.star <= 0) spinOut(hit.kart)
+    this.onHappening({ kind: 'event', e }, -1)
   }
 
   private apply(s: Snapshot) {
@@ -176,47 +209,34 @@ export class RaceRuntime {
       this.last[i] = { ...n, turn: dt > 0.01 && dt < 0.5 ? wrapA(n.dir - old.dir) / dt : 0 }
     })
     this.slots = s.slots
-    const m = s.slots[this.mine]
-    if (m && this.kart) {
-      if (m.epoch !== this.epoch) {
+    for (const d of this.drivers) {
+      const m = s.slots[d.racer]
+      if (!m) continue
+      if (m.epoch !== d.epoch) {
         // First contact (also after a quick reload), or the host drove for me while I was away:
         // take the wheel where the kart is.
-        this.epoch = m.epoch
-        Object.assign(this.kart, fromNet(m))
-        this.before = null
+        d.epoch = m.epoch
+        Object.assign(d.kart, fromNet(m))
+        d.before = null
       }
-      if (m.star > this.kart.star + 0.5 || (m.star === 0 && this.ms - this.usedAt > 1000)) this.kart.star = m.star
+      if (m.star > d.kart.star + 0.5 || (m.star === 0 && this.ms - d.usedAt > 1000)) d.kart.star = m.star
     }
   }
 
   // ---------- frame ----------
 
-  update(dt: number, input: Input) {
+  /** One input per driver, in the order of `drivers`. */
+  update(dt: number, ...inputs: Input[]) {
     this.ms = this.clockNow()
-    const { race } = this
     this.acc = Math.min(this.acc + dt, 0.25)
-    const mine = this.kart, me = this.slots[this.mine]
-    const stats = mine ? vehicle(race.racers[this.mine].vehicle).stats : null
     while (this.acc >= DT) {
       this.acc -= DT
       const t = this.ms - this.acc * 1000
-      if (mine && stats && t >= 0 && this.epoch >= 0) {
-        const auto = this.autopilot || this.finishedMs !== null
-        const i = auto ? think(mine, this.mind, t, 'wild', this.rng, Array.from({ length: COWS }, (_, c) => cowAt(c, t))) : input
-        const lap = mine.lap
-        this.before = { ...mine }
-        for (const m of step(mine, i, { stats, flowers: me?.flowers ?? 0 })) this.tell({ kind: 'moment', m }, m, t)
-        if (mine.lap > lap && mine.lap > 1 && mine.lap <= race.laps) this.onHappening({ kind: 'lap', lap: mine.lap })
-        if (mine.lap > race.laps && this.finishedMs === null) {
-          this.finishedMs = race.finished[this.mine] ?? t
-          this.onHappening({ kind: 'finish', ms: this.finishedMs })
-        }
-        this.contacts(mine, stats.weight, t)
-      }
-      if (this.host) this.host.step(t, race.finished)
+      this.drivers.forEach((d, i) => t >= 0 && d.epoch >= 0 && this.drive(d, i, inputs[i] ?? REST, t))
+      if (this.host) this.host.step(t, this.race.finished)
     }
     if (this.host) {
-      if (mine && this.epoch === this.host.slots[this.mine].epoch) this.host.receive(this.mine, toNet(mine, this.ms, this.epoch))
+      for (const d of this.drivers) if (d.epoch === this.host.slots[d.racer].epoch) this.host.receive(d.racer, toNet(d.kart, this.ms, d.epoch))
       this.apply(this.host.snapshot())
       this.referee()
     }
@@ -224,39 +244,54 @@ export class RaceRuntime {
     this.talk()
   }
 
-  /** One knock is one sound, also when the karts touch again a moment later. */
-  private tell(h: Happening, name: string, t: number) {
-    const pause = PAUSE_MS[name] ?? 0
-    if (t - (this.toldAt.get(name) ?? -1e9) < pause) return
-    this.toldAt.set(name, t)
-    this.onHappening(h)
+  private drive(d: Driver, n: number, input: Input, t: number) {
+    const { race } = this, { kart } = d, { stats } = vehicle(race.racers[d.racer].vehicle)
+    const auto = this.autopilot || d.finishedMs !== null
+    const i = auto ? think(kart, d.mind, t, 'wild', this.rng, Array.from({ length: COWS }, (_, c) => cowAt(c, t))) : input
+    const lap = kart.lap
+    d.before = { ...kart }
+    for (const m of step(kart, i, { stats, flowers: this.slots[d.racer]?.flowers ?? 0 })) this.tell({ kind: 'moment', m }, m, d, n, t)
+    if (kart.lap > lap && kart.lap > 1 && kart.lap <= race.laps) this.onHappening({ kind: 'lap', lap: kart.lap }, n)
+    if (kart.lap > race.laps && d.finishedMs === null) {
+      d.finishedMs = race.finished[d.racer] ?? t
+      this.onHappening({ kind: 'finish', ms: d.finishedMs }, n)
+    }
+    this.contacts(d, n, stats.weight, t)
   }
 
-  private contacts(k: Kart, weight: number, t: number) {
+  /** One knock is one sound, also when the karts touch again a moment later. */
+  private tell(h: Happening, name: string, d: Driver, n: number, t: number) {
+    const pause = PAUSE_MS[name] ?? 0
+    if (t - (d.toldAt.get(name) ?? -1e9) < pause) return
+    d.toldAt.set(name, t)
+    this.onHappening(h, n)
+  }
+
+  private contacts(d: Driver, n: number, weight: number, t: number) {
+    const k = d.kart
     this.shown.forEach((o, i) => {
-      if (i === this.mine) return
-      if (bump(k, weight, { ...o, weight: vehicle(this.race.racers[i].vehicle).stats.weight }) > 0.12) this.tell({ kind: 'bump' }, 'bump', t)
+      if (i === d.racer) return
+      if (bump(k, weight, { ...o, weight: vehicle(this.race.racers[i].vehicle).stats.weight }) > 0.12) this.tell({ kind: 'bump' }, 'bump', d, n, t)
     })
-    if (t > this.cowSafe && k.star <= 0)
+    if (t > d.cowSafe && k.star <= 0)
       for (let c = 0; c < COWS; c++) {
         const cow = cowAt(c, t)
         if (!near(k, cow, 1.8) || k.y > spotAt(k.s).y + 1.5) continue
-        this.cowSafe = t + 1500
+        d.cowSafe = t + 1500
         k.v *= 0.25
         spinOut(k, 0.7)
-        this.onHappening({ kind: 'cow' })
+        this.onHappening({ kind: 'cow' }, n)
       }
     // Take flowers at once on screen; the host confirms the count.
     FLOWERS.forEach((f, i) => {
       if (this.flowersOut[i] || (this.picked.get(i) ?? -1e9) > t - 1500 || !near(k, f, 1.6)) return
       this.picked.set(i, t)
-      this.onHappening({ kind: 'flower' })
+      this.onHappening({ kind: 'flower' }, n)
     })
   }
   flowerGone = (i: number) => this.flowersOut[i] || (this.picked.get(i) ?? -1e9) > this.ms - 1500
 
-  private between(k: Kart): Kart {
-    const a = this.before
+  private between({ kart: k, before: a }: Driver): Kart {
     if (!a) return k
     const w = this.acc / DT, mix = (p: number, q: number) => p + (q - p) * w
     const s = wrapS(a.s + gapS(a.s, k.s) * w)
@@ -267,8 +302,9 @@ export class RaceRuntime {
   private predict(dt: number) {
     this.last.forEach((n, i) => {
       const o = this.shown[i]
-      if (i === this.mine && this.kart && this.epoch >= 0) {
-        this.shown[i] = { ...show(this.between(this.kart)), foam: n.foam > 0, star: this.kart.star > 0, flowers: n.flowers }
+      const own = this.drivers.find((d) => d.racer === i)
+      if (own && own.epoch >= 0) {
+        this.shown[i] = { ...show(this.between(own)), foam: n.foam > 0, star: own.kart.star > 0, flowers: n.flowers }
         return
       }
       const age = Math.max(0, Math.min(MAX_GUESS_S, (this.ms - n.t) / 1000)) * (this.ms > 0 ? 1 : 0)
@@ -315,13 +351,14 @@ export class RaceRuntime {
     if (now - this.lastSend >= SEND_MS) {
       this.lastSend = now
       if (this.host) this.d.rt.fast(encodeSnapshot(this.race.n, this.host.snapshot(), COURSE.len))
-      else if (this.kart && this.epoch >= 0) this.d.rt.fast(encodeKart(this.race.n, toNet(this.kart, this.ms, this.epoch), COURSE.len))
+      else for (const d of this.drivers) if (d.epoch >= 0) this.d.rt.fast(encodeKart(this.race.n, d.racer, toNet(d.kart, this.ms, d.epoch), COURSE.len))
     }
     // Repeat until the room has noted it, in case the connection just dropped.
-    if (this.finishedMs !== null && this.race.finished[this.mine] === undefined && now - this.lastFinishSent > 1000) {
-      this.lastFinishSent = now
-      this.d.send({ type: 'finish', ms: this.finishedMs })
-    }
+    for (const d of this.drivers)
+      if (d.finishedMs !== null && this.race.finished[d.racer] === undefined && now - d.lastFinishSent > 1000) {
+        d.lastFinishSent = now
+        this.d.send({ type: 'finish', ms: d.finishedMs, racer: d.racer })
+      }
     if (this.host && now - this.lastSave > 1000) {
       this.lastSave = now
       this.d.save?.(encodeSnapshot(this.race.n, this.host.snapshot(), COURSE.len))
@@ -350,22 +387,22 @@ export class RaceRuntime {
 
   // ---------- for the screen ----------
 
-  item(): { id: ItemId; uses: number } | 'rolling' | null {
-    const m = this.slots[this.mine]
-    if (!m || this.ms - this.usedAt < 350) return null
+  item(n = 0): { id: ItemId; uses: number } | 'rolling' | null {
+    const d = this.drivers[n], m = d && this.slots[d.racer]
+    if (!m || this.ms - d.usedAt < 350) return null
     return m.rolling ? 'rolling' : m.item >= 0 ? { id: ITEMS[m.item].id, uses: m.uses } : null
   }
 
-  useItem(back: boolean) {
-    const it = this.item()
-    if (!it || it === 'rolling' || !this.kart || this.kart.spin > 0 || this.finishedMs !== null || this.ms < 0) return
+  useItem(back: boolean, n = 0) {
+    const it = this.item(n), d = this.drivers[n]
+    if (!it || it === 'rolling' || d.kart.spin > 0 || d.finishedMs !== null || this.ms < 0) return
     // My own speed must react to my own tap, not to an echo from the host.
-    if (it.id === 'foehn') boost(this.kart, 2.4, 1.42)
-    if (it.id === 'schnupf') boost(this.kart, 1.0, 1.42)
-    if (it.id === 'edelweiss') this.kart.star = 6
-    this.usedAt = this.ms
-    if (this.host) this.host.use(this.mine, back)
-    else this.d.rt.event({ t: 'use', n: this.race.n, back } satisfies RaceRequest)
+    if (it.id === 'foehn') boost(d.kart, 2.4, 1.42)
+    if (it.id === 'schnupf') boost(d.kart, 1.0, 1.42)
+    if (it.id === 'edelweiss') d.kart.star = 6
+    d.usedAt = this.ms
+    if (this.host) this.host.use(d.racer, back)
+    else this.d.rt.event({ t: 'use', n: this.race.n, r: d.racer, back } satisfies RaceRequest)
   }
 
   /** Racer indexes from first to last, right now. */

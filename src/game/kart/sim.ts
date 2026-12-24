@@ -13,7 +13,7 @@ export type RaceEvent =
   | { t: 'hit'; r: number; kind: HitKind; by: number }
   | { t: 'use'; r: number; item: ItemId }
 /** Client → host. */
-export type RaceRequest = { t: 'use'; n: number; back: boolean }
+export type RaceRequest = { t: 'use'; n: number; r: number; back: boolean }
 
 /** Wire numbers of things on the road. Append only. */
 export const SHOT_TYPES = ['knoedel', 'wurst', 'brezn', 'schmalz', 'blasmusi', 'flower'] as const

@@ -7,6 +7,8 @@ export type Wire =
   | { k: 'intent'; intent: AnyIntent }
   | { k: 'view'; epoch: string; view: AnyView; hostNow: number }
   | { k: 'deny'; reason: 'full' }
+  /** Host to a peer it can't place: say hello (again). */
+  | { k: 'who' }
   | { k: 'closed' }
   /** Game events outside the reducer, e.g. "this kart was hit". Reliable and ordered. */
   | { k: 'event'; e: unknown }

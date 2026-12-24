@@ -1,15 +1,16 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { type CSSProperties, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { LOCAL_MODE } from '../../app/store'
 import { driver, ITEMS, type ItemId, itemIndex } from '../../game/kart/catalog'
 import { type Happening, RaceRuntime } from '../../game/kart/race'
 import { SHOT_TYPES } from '../../game/kart/sim'
 import { COURSE, spotAt } from '../../game/kart/track'
-import type { KartIntent, KartView, Race } from '../../game/kart/types'
+import { type KartIntent, type KartView, ownerOf, type Race, seatOf } from '../../game/kart/types'
 import type { Session } from '../../net/session'
 import { sound } from './audio'
-import { Controls, type Device } from './input'
+import { Controls, type Device, type KeyHalf } from './input'
 import { loadFont, rng } from './kit'
 import { pictures, RaceScene } from './scene'
+import { type Bindings, panes, type Rect } from './hands'
 import { clock, HIT_BY, place } from './words'
 
 const store: Storage = LOCAL_MODE ? sessionStorage : localStorage
@@ -44,38 +45,60 @@ interface Hud {
   wrongWay: boolean
   /** Standing around with the road clear: probably hasn't found the accelerator. */
   idle: boolean
+  padGone: boolean
 }
-const EMPTY: Hud = { place: 1, order: [], lap: 1, ms: 0, count: null, item: null, uses: 0, flowers: 0, foam: false, lost: false, finished: false, drift: -1, wrongWay: false, idle: false }
+const EMPTY: Hud = { place: 1, order: [], lap: 1, ms: 0, count: null, item: null, uses: 0, flowers: 0, foam: false, lost: false, finished: false, drift: -1, wrongWay: false, idle: false, padGone: false }
 
 export interface KartHandle {
   runtime: RaceRuntime
   scene: RaceScene | null
+  /** The first driver's; `all` has everybody's. */
   controls: Controls
+  all: Controls[]
+}
+interface Shout {
+  id: number
+  text: string
+  big?: boolean
+}
+/** What the frame loop touches directly, past React. */
+interface Els {
+  box: HTMLElement | null
+  tags: HTMLDivElement | null
+  map: HTMLCanvasElement | null
+  knob: HTMLDivElement | null
 }
 
-export function RaceView({ session, view, race, onMenu }: { session: Session; view: KartView; race: Race; onMenu: () => void }) {
+function useWide() {
+  const [wide, setWide] = useState(() => innerWidth >= innerHeight)
+  useEffect(() => {
+    const on = () => setWide(innerWidth >= innerHeight)
+    addEventListener('resize', on)
+    return () => removeEventListener('resize', on)
+  }, [])
+  return wide
+}
+
+export function RaceView({ session, view, race, bindings, onMenu }: { session: Session; view: KartView; race: Race; bindings: Bindings; onMenu: () => void }) {
   const box = useRef<HTMLDivElement>(null)
-  const tags = useRef<HTMLDivElement>(null)
-  const map = useRef<HTMLCanvasElement>(null)
-  const knob = useRef<HTMLDivElement>(null)
+  const restMap = useRef<HTMLCanvasElement>(null)
+  // Who of us is racing; with nobody, one picture follows the leader.
+  const own = race.racers.filter((r) => !r.bot && ownerOf(r.id) === view.me).sort((a, b) => seatOf(a.id) - seatOf(b.id))
+  const count = Math.max(1, own.length)
+  const wide = useWide()
+  const rects = panes(count, wide)
+  const els = useRef<Els[]>([])
   const runtime = useRef<RaceRuntime | null>(null)
-  const [hud, setHud] = useState<Hud>(EMPTY)
+  const [huds, setHuds] = useState<Hud[]>([])
   const [ready, setReady] = useState(false)
   const [broken, setBroken] = useState(false)
-  const [device, setDevice] = useState<Device>(() => (matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys'))
-  const [shout, setShout] = useState<{ id: number; text: string; big?: boolean } | null>(null)
+  const [hands, setHands] = useState<{ device: Device; half: KeyHalf }[]>([])
+  const [shouts, setShouts] = useState<(Shout | null)[]>([])
   const [muted, setMuted] = useState(sound.muted)
-  const pics = useMemo(pictures, [])
   const raceRef = useRef(race)
   raceRef.current = race
 
   useEffect(() => runtime.current?.setRace(race), [race])
-  useEffect(() => {
-    if (!shout) return
-    const t = setTimeout(() => setShout(null), shout.big ? 1700 : 2300)
-    return () => clearTimeout(t)
-  }, [shout])
-
   useEffect(() => {
     let dead = false
     const stops: (() => void)[] = []
@@ -109,10 +132,19 @@ export function RaceView({ session, view, race, onMenu }: { session: Session; vi
         },
       })
       runtime.current = rt
-      const ctl = new Controls(box.current!)
-      setDevice(ctl.device)
-      ctl.onDevice = setDevice
-      ctl.onGesture = sound.unlock
+      const views = Math.max(1, rt.drivers.length)
+      const mine = rt.drivers.map((d) => bindings[seatOf(race.racers[d.racer].id)] ?? 'auto')
+      const ctls = Array.from({ length: views }, (_, n) => new Controls(els.current[n].box!, mine[n], mine.filter((_, m) => m !== n)))
+      const showHands = () => setHands(ctls.map((c) => ({ device: c.device, half: c.half })))
+      showHands()
+      ctls.forEach((c, n) => {
+        c.onDevice = showHands
+        c.onGesture = sound.unlock
+        c.onItem = (back) => {
+          rt.useItem(back, n)
+          c.rumble(20, 0.3)
+        }
+      })
 
       // A canvas whose context was given up can't be used again, so every run brings its own.
       const canvas = document.createElement('canvas')
@@ -126,46 +158,56 @@ export function RaceView({ session, view, race, onMenu }: { session: Session; vi
         console.error(e)
         setBroken(true)
       }
-      const handle: KartHandle = { runtime: rt, scene, controls: ctl }
+      const handle: KartHandle = { runtime: rt, scene, controls: ctls[0], all: ctls }
       ;(window as unknown as { __kart?: KartHandle }).__kart = handle
       setReady(true)
 
       let shoutId = 0
-      const say = (text: string, big = false) => setShout({ id: ++shoutId, text, big })
+      const timers = new Set<ReturnType<typeof setTimeout>>()
+      const say = (n: number, text: string, big = false) => {
+        const id = ++shoutId
+        const put = (x: Shout | null) => setShouts((old) => Array.from({ length: views }, (_, i) => (i !== n ? old[i] ?? null : x ?? (old[i]?.id === id ? null : old[i] ?? null))))
+        put({ id, text, big })
+        const t = setTimeout(() => (timers.delete(t), put(null)), big ? 1700 : 2300)
+        timers.add(t)
+      }
       const name = (i: number) => raceRef.current.racers[i]?.name ?? 'Someone'
-      /** How loud and from where: distance to the kart we follow. */
+      const watched = (n: number) => scene?.eyes[n].target ?? Math.max(0, rt.drivers[n]?.racer ?? 0)
+      /** How loud and from where: distance to the nearest kart we follow. */
       const heard = (i: number): [vol: number, pan: number] => {
-        const a = rt.shown[scene?.target ?? Math.max(0, rt.mine)], b = rt.shown[i]
-        if (!a || !b || a === b) return [1, 0]
-        const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz)
-        return [Math.max(0, 1 - d / 60) ** 1.6, d < 2 ? 0 : -(Math.cos(a.dir) * dx - Math.sin(a.dir) * dz) / d]
+        const b = rt.shown[i]
+        let vol = 0, pan = 0
+        for (let n = 0; n < views; n++) {
+          const a = rt.shown[watched(n)]
+          if (!a || !b || a === b) return [1, 0]
+          const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz), v = Math.max(0, 1 - d / 60) ** 1.6
+          // Left and right only mean something to a single driver.
+          if (v > vol) (vol = v), (pan = d < 2 || views > 1 ? 0 : -(Math.cos(a.dir) * dx - Math.sin(a.dir) * dz) / d)
+        }
+        return [vol, pan]
       }
-      ctl.onItem = (back) => {
-        rt.useItem(back)
-        ctl.rumble(20, 0.3)
-      }
-      rt.onHappening = (h: Happening) => {
-        const mine = rt.mine, me = rt.shown[mine]
+      rt.onHappening = (h: Happening, n: number) => {
+        const mine = rt.drivers[n]?.racer ?? -1, me = rt.shown[mine], ctl = ctls[n]
         switch (h.kind) {
           case 'moment':
             if (h.m === 'hop') sound.hop()
             else if (h.m === 'bell1' || h.m === 'bell2' || h.m === 'bell3') {
-              const n = Number(h.m[4]) as 1 | 2 | 3
-              sound.bell(n)
-              ctl.rumble(12 * n, 0.3)
+              const tier = Number(h.m[4]) as 1 | 2 | 3
+              sound.bell(tier)
+              ctl.rumble(12 * tier, 0.3)
             } else if (h.m === 'boost') sound.whoosh()
             else if (h.m === 'fence') {
               sound.fence()
               ctl.rumble(35)
-              scene?.kick(0.4)
+              scene?.kick(0.4, n)
             } else if (h.m === 'land') {
               sound.land()
               ctl.rumble(30)
-              scene?.kick(0.5)
+              scene?.kick(0.5, n)
             } else if (h.m === 'yodel') {
               const v = raceRef.current.racers[mine]?.driver
               if (v) v === 'sepp' ? sound.yodel() : (sound.yodel(0.7), setTimeout(() => sound.voice(v, 0.7), 900))
-              say('Hollareidulijö!')
+              say(n, 'Hollareidulijö!')
             }
             return
           case 'flower':
@@ -174,8 +216,8 @@ export function RaceView({ session, view, race, onMenu }: { session: Session; vi
           case 'cow':
             sound.voice('zenzi')
             ctl.rumble(120, 1)
-            scene?.kick(1)
-            return say('Cows have right of way')
+            scene?.kick(1, n)
+            return say(n, 'Cows have right of way')
           case 'bump':
             sound.bump()
             ctl.rumble(18)
@@ -183,18 +225,19 @@ export function RaceView({ session, view, race, onMenu }: { session: Session; vi
           case 'lap': {
             const last = h.lap === raceRef.current.laps
             sound.lap(last)
-            sound.hurry = last
-            return say(last ? 'Letzte Rundn!' : `Lap ${h.lap}`, true)
+            sound.hurry ||= last
+            return say(n, last ? 'Letzte Rundn!' : `Lap ${h.lap}`, true)
           }
           case 'finish':
-            sound.playing = false
             sound.finish(rt.order().indexOf(mine))
             return
           case 'event': {
             const { e } = h
             const [vol, pan] = heard(e.r)
+            const seat = rt.drivers.findIndex((d) => d.racer === e.r), by = e.t === 'hit' ? rt.drivers.findIndex((d) => d.racer === e.by) : -1
+            const all = (own: string, others: string) => ctls.forEach((_, n) => (n === seat ? own && say(n, own) : say(n, others)))
             if (e.t === 'use') {
-              const own = e.r === mine
+              const own = seat >= 0
               if (e.item === 'glocke') {
                 sound.clang(Math.max(vol, 0.15), pan)
                 scene?.ring(e.r)
@@ -206,10 +249,10 @@ export function RaceView({ session, view, race, onMenu }: { session: Session; vi
               } else if (e.item === 'edelweiss') sound.yodel(vol, pan)
               else if (e.item === 'mass') {
                 sound.prost(own ? 1 : 0.6, pan)
-                if (!own) say(`${name(e.r)} buys a round. Prost!`)
+                all('', `${name(e.r)} buys a round. Prost!`)
               } else if (e.item === 'blasmusi') {
                 sound.count(0)
-                say(own ? 'The band is on its way to the leader' : `${name(e.r)} sent the band after the leader`)
+                all('The band is on its way to the leader', `${name(e.r)} sent the band after the leader`)
               } else sound.throwIt(vol, pan)
               return
             }
@@ -221,102 +264,119 @@ export function RaceView({ session, view, race, onMenu }: { session: Session; vi
             if (v && vol > 0.05) setTimeout(() => sound.voice(v, vol * 0.8, pan), 380)
             if (vol > 0.1)
               scene?.burst(e.r, e.kind === 'knoedel' ? ['#f4e6b8', '#7a9a3a'] : e.kind === 'wurst' ? ['#f7f3e6', '#d9b23a'] : e.kind === 'brezn' ? ['#a8561f', '#ffffff'] : e.kind === 'schmalz' ? ['#fdf3c9', '#fffbe6'] : ['#ffd24a', '#ffffff'])
-            if (e.r === mine) {
-              ctl.rumble(160, 1)
-              scene?.kick(1)
-              if (e.kind !== 'cow') say(e.by === mine ? `Your own ${HIT_BY[e.kind]}!` : `${name(e.by)}’s ${HIT_BY[e.kind]} got you`)
-            } else if (e.by === mine && e.kind !== 'cow') say(`Your ${HIT_BY[e.kind]} got ${name(e.r)}`)
+            if (seat >= 0) {
+              ctls[seat].rumble(160, 1)
+              scene?.kick(1, seat)
+              if (e.kind !== 'cow') say(seat, by === seat ? `Your own ${HIT_BY[e.kind]}!` : `${name(e.by)}’s ${HIT_BY[e.kind]} got you`)
+            }
+            if (by >= 0 && by !== seat && e.kind !== 'cow') say(by, `Your ${HIT_BY[e.kind]} got ${name(e.r)}`)
           }
         }
       }
 
-      const labels = race.racers.map((r, i) => {
-        const d = document.createElement('span')
-        d.className = `kt-tag${r.bot ? ' bot' : ''}`
-        d.textContent = r.name
-        d.hidden = true
-        d.style.setProperty('--c', driver(r.driver).color)
-        if (i !== rt.mine) tags.current?.append(d)
-        return d
-      })
+      const labels = ctls.map((_, n) =>
+        race.racers.map((r, i) => {
+          const d = document.createElement('span')
+          d.className = `kt-tag${r.bot ? ' bot' : ''}`
+          d.textContent = r.name
+          d.hidden = true
+          d.style.setProperty('--c', driver(r.driver).color)
+          if (i !== rt.drivers[n]?.racer) els.current[n].tags?.append(d)
+          return d
+        }),
+      )
 
-      let raf = 0, before = performance.now(), hudAt = 0, seen: unknown = null, heardAt = before, lastCount: number | null = null, movedAt = 0, rolling = false, tickAt = 0
+      let raf = 0, before = performance.now(), hudAt = 0, seen: unknown = null, heardAt = before, lastCount: number | null = null
+      const movedAt = ctls.map(() => 0), rolling = ctls.map(() => false), tickAt = ctls.map(() => 0)
       const step = (now: number, draw: boolean) => {
         const dt = Math.min(0.1, Math.max(0, (now - before) / 1000))
         before = now
         const over = raceRef.current.results !== null
         if (over) rt.autopilot = true
-        rt.update(dt, ctl.poll(dt))
+        rt.update(dt, ...ctls.map((c) => c.poll(dt)))
         if (rt.slots !== seen) (seen = rt.slots), (heardAt = now)
         if (!draw) return
-        if (rt.ms < 0 || ctl.input.gas || (rt.kart?.v ?? 0) > 2) movedAt = rt.ms
         const order = rt.order()
         if (scene) {
-          scene.follow(rt.mine >= 0 ? rt.mine : order[0])
+          if (!rt.drivers.length) scene.follow(order[0])
           scene.frame(dt)
-          labels.forEach((l, i) => {
-            if (i === rt.mine) return
-            const p = scene!.project(i)
-            l.hidden = !p || rt.ms < -2500
-            if (p) l.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) translate(-50%,-100%) scale(${Math.max(0.6, 1 - p.d / 90).toFixed(2)})`
-          })
+          labels.forEach((list, n) =>
+            list.forEach((l, i) => {
+              if (i === rt.drivers[n]?.racer) return
+              const p = scene!.project(i, n)
+              l.hidden = !p || rt.ms < -2500
+              if (p) l.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) translate(-50%,-100%) scale(${Math.max(0.6, 1 - p.d / 90).toFixed(2)})`
+            }),
+          )
         }
-        const me = rt.shown[scene?.target ?? Math.max(0, rt.mine)]
         // countdown
         const count = rt.ms < 900 ? (rt.ms >= 0 ? 0 : rt.ms > -3000 ? Math.ceil(-rt.ms / 1000) : null) : null
         if (count !== lastCount) {
           if (count !== null) {
             sound.count(count)
-            ctl.rumble(count ? 20 : 60)
+            ctls.forEach((c) => c.rumble(count ? 20 : 60))
           }
           lastCount = count
         }
-        sound.playing = rt.ms > 300 && rt.finishedMs === null && !over
+        const seenKarts = ctls.map((_, n) => rt.shown[watched(n)]), first = seenKarts[0]
+        sound.playing = rt.ms > 300 && (!rt.drivers.length || rt.drivers.some((d) => d.finishedMs === null)) && !over
         let band = 0
-        for (const s of rt.shots) if (SHOT_TYPES[s.type] === 'blasmusi' && me) band = Math.max(band, 1 - Math.hypot(s.x - me.x, s.z - me.z) / 70)
+        for (const s of rt.shots) if (SHOT_TYPES[s.type] === 'blasmusi') for (const me of seenKarts) if (me) band = Math.max(band, 1 - Math.hypot(s.x - me.x, s.z - me.z) / 70)
         sound.drive({
-          v: me?.v ?? 0,
-          drift: !!me?.drift && !me.air,
-          boost: !!me?.boosting,
+          v: first?.v ?? 0,
+          drift: seenKarts.some((k) => k?.drift && !k.air),
+          boost: !!first?.boosting,
           deep: rt.mine >= 0 && ['bulldog', 'barrel', 'log'].includes(race.racers[rt.mine].vehicle),
           on: rt.ms > -4000 && !over,
           band: Math.max(0, band),
         })
-        const it = rt.item()
-        if (it === 'rolling') {
-          if (now > tickAt) (tickAt = now + 90), sound.tick()
-          rolling = true
-        } else if (rolling) {
-          rolling = false
-          if (it) sound.gotItem()
-        }
-        if (knob.current) {
-          const s = ctl.stick
-          knob.current.hidden = !s
-          if (s) {
-            knob.current.style.transform = `translate(${s.x}px,${s.y}px)`
-            ;(knob.current.firstElementChild as HTMLElement).style.transform = `translate(${s.dx}px,${s.dy}px)`
+        const items = ctls.map((ctl, n) => {
+          const it = rt.item(n), knob = els.current[n]?.knob, kart = rt.drivers[n]?.kart
+          if (rt.ms < 0 || ctl.input.gas || (kart?.v ?? 0) > 2) movedAt[n] = rt.ms
+          if (it === 'rolling') {
+            if (now > tickAt[n]) (tickAt[n] = now + 90), sound.tick()
+            rolling[n] = true
+          } else if (rolling[n]) {
+            rolling[n] = false
+            if (it) sound.gotItem()
           }
-        }
+          if (knob) {
+            const s = ctl.stick
+            knob.hidden = !s
+            if (s) {
+              knob.style.transform = `translate(${s.x}px,${s.y}px)`
+              ;(knob.firstElementChild as HTMLElement).style.transform = `translate(${s.dx}px,${s.dy}px)`
+            }
+          }
+          return it
+        })
         if (now - hudAt < 90) return
         hudAt = now
-        drawMap(map.current, rt)
-        setHud({
-          place: rt.mine >= 0 ? order.indexOf(rt.mine) + 1 : 0,
-          order,
-          lap: Math.max(1, Math.min(raceRef.current.laps, me?.lap ?? 1)),
-          ms: rt.finishedMs ?? rt.ms,
-          count,
-          item: it === 'rolling' ? 'rolling' : it?.id ?? null,
-          uses: it && it !== 'rolling' ? it.uses : 0,
-          flowers: me?.flowers ?? 0,
-          foam: rt.mine >= 0 && !!me?.foam,
-          lost: !session.isHost && now - heardAt > 2500,
-          finished: rt.finishedMs !== null,
-          drift: me?.drift ? me.tier : -1,
-          idle: rt.mine >= 0 && rt.finishedMs === null && !over && rt.ms - movedAt > 2500,
-          wrongWay: !!me && me.v > 3 && Math.cos(me.dir - Math.atan2(spotAt(me.s).tx, spotAt(me.s).tz)) < -0.4,
-        })
+        const ours = rt.drivers.map((d) => d.racer)
+        drawMap(restMap.current, rt, ours)
+        setHuds(
+          ctls.map((ctl, n) => {
+            const d = rt.drivers[n], me = seenKarts[n], it = items[n]
+            drawMap(els.current[n]?.map ?? null, rt, d ? [d.racer] : [])
+            return {
+              place: d ? order.indexOf(d.racer) + 1 : 0,
+              order,
+              lap: Math.max(1, Math.min(raceRef.current.laps, me?.lap ?? 1)),
+              ms: d?.finishedMs ?? rt.ms,
+              count,
+              item: it === 'rolling' ? 'rolling' : it?.id ?? null,
+              uses: it && it !== 'rolling' ? it.uses : 0,
+              flowers: me?.flowers ?? 0,
+              foam: !!d && !!me?.foam,
+              lost: !session.isHost && now - heardAt > 2500,
+              finished: !!d && d.finishedMs !== null,
+              drift: me?.drift ? me.tier : -1,
+              idle: !!d && d.finishedMs === null && !over && rt.ms - movedAt[n] > 2500,
+              padGone: ctl.padGone,
+              wrongWay: !!me && me.v > 3 && Math.cos(me.dir - Math.atan2(spotAt(me.s).tx, spotAt(me.s).tz)) < -0.4,
+            }
+          }),
+        )
       }
       const loop = (now: number) => {
         raf = requestAnimationFrame(loop)
@@ -338,11 +398,13 @@ export function RaceView({ session, view, race, onMenu }: { session: Session; vi
         document.removeEventListener('visibilitychange', onHide)
         removeEventListener('resize', onSize)
         sound.stopRace()
-        ctl.dispose()
+        ctls.forEach((c) => c.dispose())
+        timers.forEach(clearTimeout)
         rt.dispose()
         scene?.dispose()
         canvas.remove()
-        labels.forEach((l) => l.remove())
+        labels.flat().forEach((l) => l.remove())
+        setShouts([])
         runtime.current = null
         delete (window as unknown as { __kart?: KartHandle }).__kart
       }
@@ -355,15 +417,105 @@ export function RaceView({ session, view, race, onMenu }: { session: Session; vi
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session, race.n])
 
-  const watching = !race.racers.some((r) => r.id === view.me)
   const over = race.results !== null
   const host = view.players.find((p) => p.id === view.hostId)?.name ?? 'the host'
-  const leader = race.racers[hud.order[0]]
-  const rollIcon = hud.item === 'rolling' ? ITEMS[Math.floor(hud.ms / 90 + 1e6) % ITEMS.length].id : hud.item
+  const lead = huds[0] ?? EMPTY
+  const tools = (
+    <div className="kt-tools">
+      <button
+        className="kt-tool"
+        aria-label={muted ? 'Turn sound on' : 'Mute'}
+        onClick={() => {
+          sound.unlock()
+          sound.setMuted(!muted)
+          setMuted(!muted)
+        }}
+      >
+        <Speaker off={muted} />
+      </button>
+      <button className="kt-tool" aria-label="Menu" onClick={onMenu}>
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden>
+          <path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
+        </svg>
+      </button>
+    </div>
+  )
 
   return (
-    <div className={`kt-race dev-${device} ${over ? 'over' : ''}`} ref={box}>
-      <div ref={tags} className="kt-tags" aria-hidden />
+    <div className={`kt-race ${count > 1 ? 'split' : ''} ${over ? 'over' : ''}`} ref={box}>
+      {rects.slice(0, count).map((rect, n) => (
+        <Pane
+          key={n}
+          rect={rect}
+          els={(els.current[n] ??= { box: null, tags: null, map: null, knob: null })}
+          race={race}
+          racer={own[n] ? race.racers.indexOf(own[n]) : -1}
+          split={count > 1}
+          hud={huds[n] ?? EMPTY}
+          shout={shouts[n] ?? null}
+          device={hands[n]?.device ?? 'keys'}
+          half={hands[n]?.half ?? 'all'}
+          ready={ready}
+          tools={n === (count > 1 && wide ? 1 : 0) ? tools : null}
+        />
+      ))}
+      {count === 3 && wide && !over && (
+        <div className="kt-rest">
+          <Standings race={race} order={lead.order} me={view.me} />
+          <canvas ref={restMap} width={200} height={200} className="kt-map" aria-label="Map of the course" />
+        </div>
+      )}
+      {!ready && <p className="kt-loading">Bringing out the cows…</p>}
+      {broken && <p className="kt-loading">This browser can’t draw 3D graphics (WebGL). Try another one, or switch on hardware acceleration.</p>}
+      {lead.lost && !over && <div className="kt-note">No signal from {host}. The race goes on as soon as they’re back.</div>}
+    </div>
+  )
+}
+
+function Standings({ race, order, me }: { race: Race; order: number[]; me: string }) {
+  const pics = useMemo(pictures, [])
+  return (
+    <ol className="kt-order" aria-label="Standings">
+      {order.map((i) => (
+        <li key={i} className={ownerOf(race.racers[i]?.id ?? '') === me ? 'me' : ''}>
+          <img src={pics.faces[race.racers[i]?.driver]} alt="" />
+          {race.racers[i]?.name}
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+interface PaneProps {
+  rect: Rect
+  els: Els
+  race: Race
+  /** Whose picture this is, or -1 when only watching. */
+  racer: number
+  split: boolean
+  hud: Hud
+  shout: Shout | null
+  device: Device
+  half: KeyHalf
+  ready: boolean
+  tools: ReactNode
+}
+/** One driver's part of the screen: everything that is drawn over their picture. */
+function Pane({ rect, els, race, racer, split, hud, shout, device, half, ready, tools }: PaneProps) {
+  const pics = useMemo(pictures, [])
+  const watching = racer < 0, me = race.racers[racer], over = race.results !== null
+  const rollIcon = hud.item === 'rolling' ? ITEMS[Math.floor(hud.ms / 90 + 1e6) % ITEMS.length].id : hud.item
+  const full = hud.item && hud.item !== 'rolling' ? ITEMS[itemIndex(hud.item)] : null
+  const pc = (v: number) => `${v * 100}%`
+  // Only pictures at the edge of the screen have to make room for a notch.
+  const style = {
+    left: pc(rect.x), top: pc(rect.y), width: pc(rect.w), height: pc(rect.h),
+    ...(rect.y > 0 && { '--safe-t': '0px' }), ...(rect.y + rect.h < 0.99 && { '--safe-b': '0px' }),
+    ...(rect.x > 0 && { '--sl': '12px' }), ...(rect.x + rect.w < 0.99 && { '--sr': '12px' }),
+  } as CSSProperties
+  return (
+    <section className={`kt-pane dev-${device}`} style={style} ref={(e) => void (els.box = e)} aria-label={split && me ? me.name : undefined}>
+      <div ref={(e) => void (els.tags = e)} className="kt-tags" aria-hidden />
       {hud.foam && <Foam />}
 
       {!over && (
@@ -384,57 +536,37 @@ export function RaceView({ session, view, race, onMenu }: { session: Session; vi
             {!watching && <Wreath n={hud.flowers} />}
           </div>
           <div className="kt-hud kt-tr">
-            <canvas ref={map} width={200} height={200} className="kt-map" aria-label="Map of the course" />
-            <div className="kt-tools">
-              <button
-                className="kt-tool"
-                aria-label={muted ? 'Turn sound on' : 'Mute'}
-                onClick={() => {
-                  sound.unlock()
-                  sound.setMuted(!muted)
-                  setMuted(!muted)
-                }}
-              >
-                <Speaker off={muted} />
-              </button>
-              <button className="kt-tool" aria-label="Menu" onClick={onMenu}>
-                <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden>
-                  <path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
-                </svg>
-              </button>
-            </div>
+            <canvas ref={(e) => void (els.map = e)} width={200} height={200} className="kt-map" aria-label="Map of the course" />
+            {tools}
           </div>
-          <ol className="kt-order" aria-label="Standings">
-            {hud.order.map((i) => (
-              <li key={i} className={race.racers[i]?.id === view.me ? 'me' : ''}>
-                <img src={pics.faces[race.racers[i]?.driver]} alt="" />
-                {race.racers[i]?.name}
-              </li>
-            ))}
-          </ol>
+          {split && me ? (
+            <span className="kt-owner" style={{ background: driver(me.driver).color }}>
+              {me.name}
+            </span>
+          ) : (
+            <Standings race={race} order={hud.order} me={me ? ownerOf(me.id) : ''} />
+          )}
         </>
       )}
 
       {!over && !watching && (
         <div className="kt-pads">
-          <button data-act="item" className={`kt-item ${hud.item && hud.item !== 'rolling' ? 'full' : ''}`} aria-label={hud.item && hud.item !== 'rolling' ? `Use ${ITEMS[itemIndex(hud.item)].name}` : 'No item yet'}>
+          <button data-act="item" className={`kt-item ${full ? 'full' : ''}`} aria-label={full ? `Use ${full.name}` : 'No item yet'}>
             {rollIcon && <img src={pics.items[rollIcon]} alt="" draggable={false} />}
             {hud.uses > 1 && <span className="kt-uses">{hud.uses}</span>}
             {!rollIcon && <span className="kt-empty">Item</span>}
-            {hud.item && hud.item !== 'rolling' && <span className="kt-itemname">{ITEMS[itemIndex(hud.item)].name}</span>}
+            {full && <span className="kt-itemname">{full.name}</span>}
           </button>
           <button data-act="drift" className={`kt-drift ${hud.drift >= 0 ? `t${hud.drift}` : ''}`}>
             Drift
           </button>
         </div>
       )}
-      <div ref={knob} className="kt-stick" hidden>
+      <div ref={(e) => void (els.knob = e)} className="kt-stick" hidden>
         <i />
       </div>
 
-      {!ready && <p className="kt-loading">Bringing out the cows…</p>}
-      {broken && <p className="kt-loading">This browser can’t draw 3D graphics (WebGL). Try another one, or switch on hardware acceleration.</p>}
-      {ready && hud.count === null && hud.ms < 0 && !watching && <Briefing device={device} />}
+      {ready && hud.count === null && hud.ms < 0 && !watching && <Briefing device={device} half={half} />}
       {hud.count !== null && !over && (
         <div className="kt-count" key={hud.count} role="status">
           {['Auf geht’s!', 'Drei', 'Zwoa', 'Oans'][hud.count]}
@@ -445,24 +577,29 @@ export function RaceView({ session, view, race, onMenu }: { session: Session; vi
           {shout.text}
         </div>
       )}
-      {hud.idle && !hud.count && <div className="kt-shout">{GO[device]}</div>}
+      {hud.padGone && !over && !hud.finished ? (
+        <div className="kt-shout">Gamepad lost. Press a button on it.</div>
+      ) : (
+        hud.idle && !hud.count && <div className="kt-shout">{device === 'keys' && half === 'wasd' ? 'Hold W to drive' : GO[device]}</div>
+      )}
       {hud.wrongWay && !hud.finished && <div className="kt-shout big">Umdrehn!</div>}
-      {hud.lost && !over && <div className="kt-note">No signal from {host}. The race goes on as soon as they’re back.</div>}
       {hud.finished && !over && <div className="kt-note">You came in {place(hud.place)}. Waiting for the others to get home.</div>}
-      {watching && !over && <div className="kt-note">You’re watching {leader?.name}. You drive in the next race.</div>}
-    </div>
+      {watching && !over && <div className="kt-note">You’re watching {race.racers[hud.order[0]]?.name}. You drive in the next race.</div>}
+    </section>
   )
 }
 
 const GO: Record<Device, string> = { touch: 'Push your left thumb forward to drive', keys: 'Hold ↑ to drive', pad: 'Hold the right trigger to drive' }
 
-export function Briefing({ device }: { device: Device }) {
+export function Briefing({ device, half }: { device: Device; half: KeyHalf }) {
   const rows =
     device === 'touch'
       ? [['Left thumb', 'push forward to drive, sideways to steer'], ['Right thumb', 'hold to drift, let go to boost'], ['Item button', 'throw; swipe it down to throw backwards'], ['Pull left thumb back', 'brake, then reverse']]
       : device === 'pad'
         ? [['Right trigger or A', 'accelerate'], ['Stick', 'steer'], ['Shoulder buttons', 'hold to drift, let go to boost'], ['X, Y or B', 'throw item; with stick down, backwards'], ['Left trigger', 'brake, then reverse']]
-        : [['↑', 'accelerate'], ['← →', 'steer'], ['Shift', 'hold to drift, let go to boost'], ['Space', 'throw item'], ['↓', 'brake, or throw backwards']]
+        : half === 'wasd'
+          ? [['W', 'accelerate'], ['A D', 'steer'], ['Left Shift', 'hold to drift, let go to boost'], ['Space', 'throw item'], ['S', 'brake, or throw backwards']]
+          : [['↑', 'accelerate'], ['← →', 'steer'], [half === 'arrows' ? 'Right Shift' : 'Shift', 'hold to drift, let go to boost'], [half === 'arrows' ? 'Enter' : 'Space', 'throw item'], ['↓', 'brake, or throw backwards']]
   return (
     <dl className="kt-brief">
       {rows.map(([k, v]) => (
@@ -503,7 +640,7 @@ const BUBBLES = Array.from({ length: 34 }, () => ({ x: dice() * 104 - 2, y: 6 + 
 const Foam = () => (
   <div className="kt-foam" aria-hidden>
     {BUBBLES.map((b, i) => (
-      <i key={i} style={{ left: `${b.x}%`, top: `${b.y}%`, width: `${b.r * 1.25}vmin`, height: `${b.r * 1.25}vmin`, animationDelay: `${(i % 7) * 0.05}s` }} />
+      <i key={i} style={{ left: `${b.x}%`, top: `${b.y}%`, width: `${b.r * 1.25}cqmin`, height: `${b.r * 1.25}cqmin`, animationDelay: `${(i % 7) * 0.05}s` }} />
     ))}
   </div>
 )
@@ -523,7 +660,7 @@ const OUTLINE = (() => {
   const at = (x: number, z: number): [number, number] => [200 - ((x - x0) * k + ox), 200 - ((z - z0) * k + oz)]
   return { pts, at }
 })()
-function drawMap(c: HTMLCanvasElement | null, rt: RaceRuntime) {
+function drawMap(c: HTMLCanvasElement | null, rt: RaceRuntime, ours: number[]) {
   const x = c?.getContext('2d')
   if (!x) return
   x.clearRect(0, 0, 200, 200)
@@ -548,10 +685,10 @@ function drawMap(c: HTMLCanvasElement | null, rt: RaceRuntime) {
     x.arc(px, py, r, 0, 7)
     x.fillStyle = driver(rt.race.racers[i].driver).color
     x.fill()
-    x.lineWidth = i === rt.mine ? 5 : 2.5
-    x.strokeStyle = i === rt.mine ? '#f0b429' : '#fbfaf2'
+    x.lineWidth = ours.includes(i) ? 5 : 2.5
+    x.strokeStyle = ours.includes(i) ? '#f0b429' : '#fbfaf2'
     x.stroke()
   }
-  rt.shown.forEach((_, i) => i !== rt.mine && dot(i, 7.5))
-  if (rt.mine >= 0) dot(rt.mine, 11)
+  rt.shown.forEach((_, i) => !ours.includes(i) && dot(i, 7.5))
+  ours.forEach((i) => dot(i, 11))
 }

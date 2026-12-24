@@ -393,6 +393,9 @@ body:has(.kt-screen) {
   .o6 {
     order: 6;
   }
+  .o7 {
+    order: 7;
+  }
   .kt-ride {
     order: 7;
     margin: 0;
@@ -462,6 +465,39 @@ body:has(.kt-screen) {
   -webkit-touch-callout: none;
   --sl: max(12px, env(safe-area-inset-left, 0px));
   --sr: max(12px, env(safe-area-inset-right, 0px));
+}
+.kt-pane {
+  position: absolute;
+  overflow: hidden;
+  /* Everything inside sizes itself by this part of the screen, not by the whole of it. */
+  container: pane / size;
+}
+.split .kt-pane,
+.kt-rest {
+  outline: 3px solid var(--ink);
+}
+.kt-owner {
+  position: absolute;
+  left: var(--sl);
+  bottom: calc(10px + var(--safe-b));
+  padding: 0 9px 2px;
+  color: var(--lime);
+  font-weight: 700;
+  font-size: 19px;
+  pointer-events: none;
+}
+.kt-rest {
+  position: absolute;
+  inset: 50% 0 0 50%;
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  gap: 12px;
+  background: var(--leaf);
+}
+.kt-rest .kt-map {
+  width: min(24vw, 42vh);
+  height: auto;
 }
 .kt-canvas {
   position: absolute;
@@ -581,6 +617,24 @@ body:has(.kt-screen) {
 }
 .kt-order {
   display: none;
+  list-style: none;
+  padding: 0;
+}
+.kt-order li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px 0 4px;
+  height: 36px;
+  background: rgba(18, 48, 92, 0.55);
+  color: var(--lime);
+  font-weight: 700;
+}
+.kt-order li.me {
+  background: var(--ox);
+}
+.kt-order img {
+  width: 34px;
 }
 .kt-pads {
   position: absolute;
@@ -631,7 +685,7 @@ body:has(.kt-screen) {
   font-size: 16px;
   white-space: nowrap;
 }
-.kt-race:not(.dev-touch) .kt-itemname {
+.kt-pane:not(.dev-touch) .kt-itemname {
   top: auto;
   right: auto;
   bottom: -22px;
@@ -676,14 +730,14 @@ body:has(.kt-screen) {
   background: rgba(163, 32, 43, 0.8);
 }
 /* Keys and gamepads need no buttons, only a look at the item. */
-.kt-race:not(.dev-touch) .kt-drift {
+.kt-pane:not(.dev-touch) .kt-drift {
   display: none;
 }
-.kt-race:not(.dev-touch) .kt-pads {
+.kt-pane:not(.dev-touch) .kt-pads {
   width: 112px;
   height: 112px;
 }
-.kt-race:not(.dev-touch) .kt-item {
+.kt-pane:not(.dev-touch) .kt-item {
   width: 108px;
   height: 108px;
 }
@@ -720,7 +774,7 @@ body:has(.kt-screen) {
   position: absolute;
   inset: 24% 0 auto;
   text-align: center;
-  font: 800 clamp(84px, 26vmin, 200px) / 1 var(--display);
+  font: 800 clamp(84px, 26cqmin, 200px) / 1 var(--display);
   -webkit-text-stroke-width: 14px;
   animation: kt-pop 0.9s ease-out both;
   pointer-events: none;
@@ -738,7 +792,7 @@ body:has(.kt-screen) {
   pointer-events: none;
 }
 .kt-shout.big {
-  font: 800 clamp(54px, 15vmin, 110px) / 1 var(--display);
+  font: 800 clamp(54px, 15cqmin, 110px) / 1 var(--display);
   -webkit-text-stroke-width: 10px;
 }
 .kt-note {
@@ -784,7 +838,7 @@ body:has(.kt-screen) {
 .kt-foam i {
   position: absolute;
   border-radius: 50%;
-  margin: -10vmin 0 0 -10vmin;
+  margin: -10cqmin 0 0 -10cqmin;
   background: radial-gradient(circle at 36% 30%, #fff, #fbf4df 55%, #ecdcae 92%);
   opacity: 0.93;
   animation: kt-foam 0.4s ease-out backwards;
@@ -868,7 +922,7 @@ body:has(.kt-screen) {
   flex: 1;
 }
 
-@media (min-width: 900px) and (min-height: 560px) {
+@container pane (min-width: 900px) and (min-height: 560px) {
   .kt-order {
     display: grid;
     gap: 2px;
@@ -878,22 +932,6 @@ body:has(.kt-screen) {
     list-style: none;
     padding: 0;
     pointer-events: none;
-  }
-  .kt-order li {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 0 12px 0 4px;
-    height: 36px;
-    background: rgba(18, 48, 92, 0.55);
-    color: var(--lime);
-    font-weight: 700;
-  }
-  .kt-order li.me {
-    background: var(--ox);
-  }
-  .kt-order img {
-    width: 34px;
   }
   .kt-map {
     width: 190px;
@@ -912,7 +950,7 @@ body:has(.kt-screen) {
     width: 92px;
     height: 92px;
   }
-  .kt-race:not(.dev-touch) .kt-pads {
+  .kt-pane:not(.dev-touch) .kt-pads {
     top: calc(14px + var(--safe-t));
     bottom: auto;
     right: 50%;
@@ -935,6 +973,23 @@ body:has(.kt-screen) {
     min-height: 44px;
     font-size: 19px;
   }
+  .kt-sheet {
+    padding: 14px 18px;
+    gap: 8px;
+  }
+  .kt-board {
+    columns: 2;
+    column-gap: 28px;
+  }
+  .kt-board li {
+    break-inside: avoid;
+    min-height: 36px;
+  }
+  .kt-sheet.wide {
+    width: min(760px, 100%);
+  }
+}
+@container pane (max-height: 500px) {
   .kt-tl {
     display: grid;
     grid-template-columns: auto auto auto;
@@ -971,21 +1026,6 @@ body:has(.kt-screen) {
   .kt-pads {
     height: 190px;
     width: 200px;
-  }
-  .kt-sheet {
-    padding: 14px 18px;
-    gap: 8px;
-  }
-  .kt-board {
-    columns: 2;
-    column-gap: 28px;
-  }
-  .kt-board li {
-    break-inside: avoid;
-    min-height: 36px;
-  }
-  .kt-sheet.wide {
-    width: min(760px, 100%);
   }
 }
 
@@ -1026,4 +1066,100 @@ body:has(.kt-screen) {
   .kt-wreath.full {
     animation: none;
   }
+}
+
+/* ---------- several drivers on one screen ---------- */
+
+.kt-rest .kt-order {
+  display: grid;
+  gap: 2px;
+}
+.kt-seats {
+  display: grid;
+  gap: 8px;
+}
+.kt-tabs {
+  display: flex;
+  border-bottom: 4px solid var(--cobalt);
+  gap: 4px;
+}
+.kt-tabs button {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 4px 8px;
+  border: 0;
+  background: rgba(18, 48, 92, 0.12);
+  color: var(--ink);
+  font-weight: 700;
+  font-size: 18px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kt-tabs button[aria-selected='true'] {
+  background: var(--cobalt);
+  color: var(--lime);
+}
+.kt-seat {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+.kt-seat small,
+.kt-name small {
+  color: var(--soft);
+  font-weight: 500;
+}
+.kt-field,
+.kt-hand {
+  flex: 1;
+  min-width: 0;
+  min-height: 52px;
+  padding: 4px 10px;
+  background: var(--lime);
+  border: 2px solid rgba(18, 48, 92, 0.35);
+  color: var(--ink);
+  font-size: 17px;
+  line-height: 1.2;
+  text-align: left;
+}
+.kt-seat small {
+  display: block;
+  font-size: 14px;
+}
+.kt-field input {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: 700 17px var(--text);
+}
+.kt-hand {
+  font-weight: 700;
+}
+.kt-add {
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 2px dashed rgba(18, 48, 92, 0.4);
+  background: none;
+  color: var(--ink);
+  font-weight: 700;
+  font-size: 17px;
+}
+.kt-option {
+  display: grid;
+  padding: 8px 12px;
+  border: 2px solid rgba(18, 48, 92, 0.35);
+  background: none;
+  color: var(--ink);
+  text-align: left;
+  font-size: 16px;
+}
+.kt-option b {
+  font-size: 19px;
+}
+.kt-option:disabled {
+  opacity: 0.5;
 }

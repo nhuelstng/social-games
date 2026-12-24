@@ -6,7 +6,7 @@ import type { Env } from '../imposter'
 import { cleanName } from '../imposter'
 import type { PlayerId } from '../types'
 import { DRIVERS, VEHICLES } from './catalog'
-import type { KartAction, KartIntent, KartSettings, KartState, KartView, Pick, Racer } from './types'
+import { type KartAction, type KartIntent, type KartSettings, type KartState, type KartView, MAX_SEATS, ownerOf, type Pick, type Racer, seatId } from './types'
 
 export const MAX_RACERS = 8
 export const COUNTDOWN_MS = 6500
@@ -46,9 +46,10 @@ const running = (s: KartState) => s.race !== null && s.race.results === null
 
 function apply(s: KartState, a: KartAction, env: Env): KartState {
   if (a.type === 'connection') {
-    const p = s.players.find((p) => p.id === a.playerId)
-    if (!p || p.connected === a.connected) return s
-    return { ...s, players: s.players.map((q) => (q === p ? { ...p, connected: a.connected } : q)) }
+    // Everyone on that device comes and goes with it.
+    const flips = (id: PlayerId) => id === a.playerId || ownerOf(id) === a.playerId
+    if (!s.players.some((p) => flips(p.id) && p.connected !== a.connected)) return s
+    return { ...s, players: s.players.map((p) => (flips(p.id) ? { ...p, connected: a.connected } : p)) }
   }
   if (a.type === 'tick') {
     const r = s.race
@@ -59,6 +60,8 @@ function apply(s: KartState, a: KartAction, env: Env): KartState {
 }
 
 function intent(s: KartState, by: PlayerId, i: KartIntent, env: Env): KartState {
+  // Extra seats are given out by their device, nobody can walk in with such an id.
+  if (by.includes('#')) return s
   if (i.type === 'join') return join(s, by, i.name)
   if (!s.players.some((p) => p.id === by)) return s
   const host = by === s.hostId
@@ -67,13 +70,20 @@ function intent(s: KartState, by: PlayerId, i: KartIntent, env: Env): KartState 
       return host ? s : remove(s, by)
     case 'kick':
       return host && i.target !== s.hostId ? remove(s, i.target) : s
+    case 'seat': {
+      if (!Number.isInteger(i.n) || i.n < 1 || i.n >= MAX_SEATS || running(s)) return s
+      return join(s, seatId(by, i.n), i.name)
+    }
+    case 'unseat':
+      return Number.isInteger(i.n) && i.n > 0 && !running(s) ? remove(s, seatId(by, i.n)) : s
     case 'pick': {
-      const cur = s.picks[by]
+      const id = seatId(by, i.seat ?? 0), cur = s.picks[id]
+      if (!cur) return s
       const d = i.pick?.driver ?? cur.driver
       const v = i.pick?.vehicle ?? cur.vehicle
       if (running(s) || !DRIVERS.some((x) => x.id === d) || !VEHICLES.some((x) => x.id === v)) return s
-      if (s.players.some((p) => p.id !== by && s.picks[p.id].driver === d)) return s // each driver only once
-      return d === cur.driver && v === cur.vehicle ? s : { ...s, picks: { ...s.picks, [by]: { driver: d, vehicle: v } } }
+      if (s.players.some((p) => p.id !== id && s.picks[p.id].driver === d)) return s // each driver only once
+      return d === cur.driver && v === cur.vehicle ? s : { ...s, picks: { ...s.picks, [id]: { driver: d, vehicle: v } } }
     }
     case 'settings': {
       if (!host || running(s)) return s
@@ -87,8 +97,8 @@ function intent(s: KartState, by: PlayerId, i: KartIntent, env: Env): KartState 
     case 'finish': {
       if (!running(s)) return s
       const r = s.race!
-      const idx = i.racer !== undefined && host ? i.racer : r.racers.findIndex((x) => x.id === by)
-      if (!r.racers[idx] || r.finished[idx] !== undefined) return s
+      const idx = i.racer ?? r.racers.findIndex((x) => x.id === by)
+      if (!r.racers[idx] || (!host && ownerOf(r.racers[idx].id) !== by) || r.finished[idx] !== undefined) return s
       if (!Number.isFinite(i.ms) || i.ms < r.laps * MIN_LAP_MS) return s
       const finished = { ...r.finished, [idx]: Math.round(i.ms) }
       const human = !r.racers[idx].bot
@@ -106,9 +116,10 @@ function join(s: KartState, id: PlayerId, rawName: string): KartState {
   const name = cleanName(rawName)
   const old = s.players.find((p) => p.id === id)
   if (old) {
-    if (old.connected && old.name === name) return s
+    const mates = (p: { id: PlayerId }) => p.id === id || ownerOf(p.id) === id
+    if (old.name === name && s.players.every((p) => !mates(p) || p.connected)) return s
     const race = s.race && { ...s.race, racers: s.race.racers.map((r) => (r.id === id ? { ...r, name } : r)) }
-    return { ...s, race, players: s.players.map((p) => (p.id === id ? { ...p, name, connected: true } : p)) }
+    return { ...s, race, players: s.players.map((p) => (mates(p) ? { ...p, name: p.id === id ? name : p.name, connected: true } : p)) }
   }
   if (s.players.length >= MAX_RACERS) return s
   // Latecomers take over a bot in the middle of the race, kart and all.
@@ -136,10 +147,12 @@ function join(s: KartState, id: PlayerId, rawName: string): KartState {
 
 function remove(s: KartState, id: PlayerId): KartState {
   if (!s.players.some((p) => p.id === id)) return s
-  const { [id]: _, ...picks } = s.picks
+  // Whoever shares the device goes with it.
+  const gone = (x: PlayerId) => x === id || ownerOf(x) === id
+  const picks = Object.fromEntries(Object.entries(s.picks).filter(([x]) => !gone(x)))
   // Their kart drives on as a bot, so nobody's race changes.
-  const race = s.race && running(s) ? { ...s.race, racers: s.race.racers.map((r) => (r.id === id ? { ...r, id: `bot:${id}`, bot: true } : r)) } : s.race
-  return { ...s, race, players: s.players.filter((p) => p.id !== id), picks }
+  const race = s.race && running(s) ? { ...s.race, racers: s.race.racers.map((r) => (gone(r.id) ? { ...r, id: `bot:${r.id}`, bot: true } : r)) } : s.race
+  return { ...s, race, players: s.players.filter((p) => !gone(p.id)), picks }
 }
 
 function shuffle<T>(xs: readonly T[], rng: () => number): T[] {

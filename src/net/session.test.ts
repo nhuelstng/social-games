@@ -137,6 +137,28 @@ describe('sessions', () => {
     expect(host.room.players.map((p) => p.id)).toEqual(['h', 'c0', 'c2']) // left in the lobby: removed
   })
 
+  it('takes a client back that never noticed it was given up on', () => {
+    const { hub, host, cs } = world(2)
+    const [h, c] = [...hub.peers.values()]
+    host.send({ type: 'start' })
+    hub.flush()
+    // The phone hangs, the host's side times out; the phone still believes it's connected.
+    h.left.emit(c.id)
+    hub.flush()
+    expect(host.room.players.find((p) => p.id === 'c0')!.connected).toBe(false)
+    expect(cs[0].getSnapshot().status).toBe('connected')
+    // The first thing it sends brings it back, and isn't lost.
+    cs[0].send({ type: 'ready' })
+    hub.flush()
+    expect(host.room.players.find((p) => p.id === 'c0')!.connected).toBe(true)
+    expect(host.room.round!.ready).toContain('c0')
+    // It also comes back when it only shows a sign of life.
+    h.left.emit(c.id)
+    h.joined.emit(c.id)
+    hub.flush()
+    expect(host.room.players.find((p) => p.id === 'c0')!.connected).toBe(true)
+  })
+
   it('runs timers on the host and pushes the phase change', () => {
     const { hub, host, cs, advance } = world(3)
     host.send({ type: 'start' })

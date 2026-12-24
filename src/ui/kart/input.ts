@@ -1,5 +1,6 @@
 // Thumbs, keys and gamepads, all boiled down to steer / gas / drift / brake / item.
 import type { Input } from '../../game/kart/physics'
+import { type Binding, padIndex, pads } from './hands'
 
 export type Device = 'touch' | 'keys' | 'pad'
 const REACH = 62 // px of thumb travel for full lock
@@ -7,26 +8,27 @@ const REACH = 62 // px of thumb travel for full lock
 const REACH_Y = 42
 const DEAD = 5
 
-const KEYS: Record<string, 'left' | 'right' | 'up' | 'down' | 'drift' | 'item'> = {
-  ArrowUp: 'up',
-  KeyW: 'up',
-  ArrowLeft: 'left',
-  KeyA: 'left',
-  ArrowRight: 'right',
-  KeyD: 'right',
-  ArrowDown: 'down',
-  KeyS: 'down',
-  ShiftLeft: 'drift',
-  ShiftRight: 'drift',
-  KeyJ: 'drift',
-  Space: 'item',
-  Enter: 'item',
-  KeyK: 'item',
+type Keys = Record<string, 'left' | 'right' | 'up' | 'down' | 'drift' | 'item'>
+/** The two halves of a keyboard, far enough apart for four hands. */
+const WASD: Keys = { KeyW: 'up', KeyA: 'left', KeyD: 'right', KeyS: 'down', ShiftLeft: 'drift', Space: 'item' }
+const ARROWS: Keys = { ArrowUp: 'up', ArrowLeft: 'left', ArrowRight: 'right', ArrowDown: 'down', ShiftRight: 'drift', Slash: 'drift', Enter: 'item', NumpadEnter: 'item', Period: 'item' }
+/** With the whole keyboard to yourself, the other hand gets a second pair. */
+const ALL: Keys = { ...WASD, ...ARROWS, KeyJ: 'drift', KeyK: 'item' }
+export type KeyHalf = 'all' | 'wasd' | 'arrows' | null
+
+function halfFor(b: Binding, others: Binding[]): KeyHalf {
+  if (b === 'wasd' || b === 'arrows') return b
+  if (b !== 'auto') return null
+  const a = others.includes('wasd'), c = others.includes('arrows')
+  return a && c ? null : a ? 'arrows' : c ? 'wasd' : 'all'
 }
 
 export class Controls {
   readonly input: Input = { steer: 0, drift: false, gas: false, brake: false }
-  device: Device = matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys'
+  device: Device
+  readonly half: KeyHalf
+  /** My gamepad was unplugged or fell asleep. */
+  padGone = false
   onItem: (back: boolean) => void = () => {}
   onDevice: (d: Device) => void = () => {}
   /** Any tap or key: the moment browsers allow sound. */
@@ -34,15 +36,25 @@ export class Controls {
   /** Where the thumb went down and where it is, for drawing the stick. */
   stick: { x: number; y: number; dx: number; dy: number } | null = null
 
+  private keys: Keys
   private down = new Set<string>()
   private stickId = -1
+  private at = { left: 0, top: 0 }
   private drifts = new Set<number>()
   private itemTouch: { id: number; y: number } | null = null
   private padItem = false
   private keySteer = 0
   private off: (() => void)[] = []
 
-  constructor(private el: HTMLElement) {
+  constructor(
+    private el: HTMLElement,
+    private binding: Binding = 'auto',
+    private others: Binding[] = [],
+  ) {
+    this.half = halfFor(binding, others)
+    this.keys = this.half === 'wasd' ? WASD : this.half === 'arrows' ? ARROWS : this.half ? ALL : {}
+    const touch = binding === 'touch' || (binding === 'auto' && matchMedia('(pointer: coarse)').matches)
+    this.device = touch ? 'touch' : this.half ? 'keys' : 'pad'
     const on = <K extends keyof HTMLElementEventMap>(t: EventTarget, k: K, f: (e: HTMLElementEventMap[K]) => void) => {
       const g = f as EventListener
       t.addEventListener(k, g, { passive: false })
@@ -72,22 +84,25 @@ export class Controls {
     const t = e.target as HTMLElement
     if (t.closest('button:not([data-act]), a, .kt-sheet')) return
     if (e.pointerType === 'mouse' && !t.closest('[data-act]')) return
+    // In a split screen a tap on somebody's picture must not steer for them.
+    if (this.binding !== 'auto' && this.binding !== 'touch') return
     if (e.pointerType !== 'mouse') this.use('touch')
     e.preventDefault()
-    const act = t.closest<HTMLElement>('[data-act]')?.dataset.act
+    const at = this.el.getBoundingClientRect(), act = t.closest<HTMLElement>('[data-act]')?.dataset.act
     if (act === 'item') this.itemTouch = { id: e.pointerId, y: e.clientY }
     // The whole right side drifts, so nobody has to look for the button.
-    else if (act === 'drift' || e.clientX > this.el.clientWidth * 0.55) this.drifts.add(e.pointerId)
+    else if (act === 'drift' || e.clientX - at.left > at.width * 0.55) this.drifts.add(e.pointerId)
     else if (this.stickId < 0) {
       this.stickId = e.pointerId
-      this.stick = { x: e.clientX, y: e.clientY, dx: 0, dy: 0 }
+      this.at = at
+      this.stick = { x: e.clientX - at.left, y: e.clientY - at.top, dx: 0, dy: 0 }
     }
   }
   private move = (e: PointerEvent) => {
     if (e.pointerId !== this.stickId || !this.stick) return
     const s = this.stick
-    s.dx = e.clientX - s.x
-    s.dy = e.clientY - s.y
+    s.dx = e.clientX - this.at.left - s.x
+    s.dy = e.clientY - this.at.top - s.y
     // The stick follows a thumb that wanders off, so turning back is instant.
     if (Math.abs(s.dx) > REACH) {
       s.x += s.dx - Math.sign(s.dx) * REACH
@@ -113,7 +128,7 @@ export class Controls {
   }
   private key = (e: KeyboardEvent) => {
     this.onGesture()
-    const k = KEYS[e.code]
+    const k = this.keys[e.code]
     if (!k || e.ctrlKey || e.metaKey || e.altKey) return
     const t = e.target as HTMLElement
     if (t.closest?.('input, .kt-sheet')) return
@@ -123,7 +138,7 @@ export class Controls {
     this.down.add(e.code)
   }
   private has(k: string) {
-    for (const c of this.down) if (KEYS[c] === k) return true
+    for (const c of this.down) if (this.keys[c] === k) return true
     return false
   }
 
@@ -141,7 +156,8 @@ export class Controls {
       gas ||= dy < (i.gas ? -4 : -10)
       brake ||= dy > REACH_Y * 0.7 && dy > Math.abs(dx) * 0.6
     }
-    const pad = navigator.getGamepads?.().find((p) => p?.connected && p.buttons.length > 3)
+    const pad = this.pad()
+    this.padGone = !pad && this.binding.startsWith('pad')
     if (pad) {
       const b = (n: number) => !!pad.buttons[n]?.pressed, x = pad.axes[0] ?? 0, y = pad.axes[1] ?? 0
       const s = b(14) ? -1 : b(15) ? 1 : Math.abs(x) > 0.14 ? Math.sign(x) * ((Math.abs(x) - 0.14) / 0.86) ** 1.2 : 0
@@ -161,12 +177,17 @@ export class Controls {
     return i
   }
 
+  private pad(): Gamepad | undefined {
+    const n = padIndex(this.binding)
+    if (n < 0 && this.binding !== 'auto') return
+    return pads().find((p) => (n < 0 ? !this.others.includes(`pad${p.index}`) : p.index === n))
+  }
+
   /** Shake what the player holds. */
   rumble(ms: number, strength = 0.6) {
     if (this.device === 'touch') navigator.vibrate?.(ms)
     else if (this.device === 'pad') {
-      const p = navigator.getGamepads?.().find((p) => p?.connected)
-      void p?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms * 2, strongMagnitude: strength, weakMagnitude: strength }).catch(() => {})
+      void this.pad()?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms * 2, strongMagnitude: strength, weakMagnitude: strength }).catch(() => {})
     }
   }
 }

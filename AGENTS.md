@@ -47,6 +47,11 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
     `track.ts` = Strecke, `catalog.ts` = Fahrer, Fahrzeuge, Items: neue einfach
     anhängen (Reihenfolge der Items geht über die Leitung) und in
     `ui/kart/models.ts` ein Modell bauen. Tests: `kart.test.ts`.
+    Splitscreen: bis zu 4 Fahrer pro Gerät. Zusätzliche Sitze sind normale Spieler mit
+    der Id `<Gerät>#1…3` (`seatId`/`ownerOf`), nur das Gerät spricht mit dem Host und nur
+    für seine eigenen Karts. `RaceRuntime.drivers` = alle am Steuer dieses Geräts; wer
+    womit lenkt (`ui/kart/hands.ts`) bleibt lokal. Eine Szene, eine Kamera pro Fahrer,
+    das HUD misst sich per Container-Query an seinem Bildteil.
 - `src/net/` – host-autoritative Sessions über ein `Transport`-Interface.
   Der Host (Ersteller des Raums) hält den vollen State, Clients senden nur
   Intents. Jede View trägt `(epoch, seq)`; ältere werden verworfen. Stabile
@@ -67,7 +72,8 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
   Kart (`ui/kart/`): three.js, erst beim Öffnen eines Kart-Raums geladen. Welt,
   Modelle und alle Klänge entstehen im Code (keine Assets); Modelle werden zu
   einem Mesh mit Vertexfarben gebacken (`kit.ts`), Auflösung und Schatten passen
-  sich an langsame Handys an. `input.ts`: Touch, Tastatur, Gamepad.
+  sich an langsame Handys an. `input.ts`: Touch, Tastatur (ganz oder je Hälfte), Gamepads.
+  Motorgeräusch ist aus, bis man es im Menü einschaltet.
   `?gfx=low|off` für schwache Geräte bzw. Tests ohne GPU; `window.__kart` =
   laufendes Rennen (`runtime.autopilot = true` fährt selbst).
 - `window.__sg` – Automations-Hook (`snapshot()`, `send(intent)`) für E2E und
@@ -81,7 +87,8 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
   `uv run --with playwright python e2e/play_local.py` (Imposter, ganze Runde, 4 Tabs),
   `e2e/schafkopf_local.py` (Schafkopf, ein Spiel über die UI; `W=1440 H=860` für Desktop),
   `e2e/kart_local.py` (Almabtrieb, ganzes Rennen; `WEBRTC=1` für zwei getrennte
-  Browser über echtes WebRTC), `e2e/fastlane.py` (nur der schnelle Kanal) und
+  Browser über echtes WebRTC), `e2e/kart_split.py` (3 Fahrer an einem Gerät gegen 2 an
+  einem anderen, ebenso mit `WEBRTC=1`), `e2e/fastlane.py` (nur der schnelle Kanal) und
   `e2e/webrtc.py` (echtes WebRTC zwischen zwei isolierten Browsern; in VMs
   Chromium mit `--disable-features=WebRtcHideLocalIpsWithMdns`).
 
