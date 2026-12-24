@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
-import type { KartIntent, KartView, Race } from '../../game/kart/types'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { type KartIntent, type KartView, ownerOf, type Race } from '../../game/kart/types'
 import type { Session, Snapshot } from '../../net/session'
 import { useWakeLock } from '../hooks'
 import { Connecting, Status } from '../Room'
@@ -9,6 +9,8 @@ import { Garage } from './Garage'
 import { loadFont } from './kit'
 import { RaceView } from './RaceView'
 import { pictures } from './scene'
+import { type Binding, loadBindings, pads, saveBindings, settle } from './hands'
+import { seatsOf } from './Seats'
 import { clock } from './words'
 import './kart.css'
 
@@ -28,6 +30,29 @@ export default function KartRoom({ code, session, snap, onLeave }: Props) {
   const race = view?.race ?? null
   const gone = status === 'closed' || status === 'full'
   const isHost = session.isHost
+  const [engine, setEngine] = useState(sound.engine)
+  const [saved, setSaved] = useState(() => loadBindings(code))
+  const bindings = useMemo(() => settle(view ? seatsOf(view) : [0], saved), [view?.players, saved])
+  const bind = (n: number, b: Binding | null) => {
+    const { [n]: _, ...rest } = saved
+    const next = b ? { ...rest, [n]: b } : rest
+    setSaved(next)
+    saveBindings(code, next)
+  }
+  // From the sofa: the start button on any gamepad gets the next race going.
+  const canStart = isHost && !!view && !menu && !gone && (!race || !!race.results) && (view.settings.bots !== 'off' || view.players.filter((p) => p.connected).length > 1)
+  const go = useRef(() => {})
+  go.current = () => send({ type: 'start' })
+  useEffect(() => {
+    if (!canStart) return
+    let was = true
+    const t = setInterval(() => {
+      const down = pads().some((p) => p.buttons[9]?.pressed)
+      if (down && !was && !document.querySelector('.kt-veil')) go.current()
+      was = down
+    }, 60)
+    return () => clearInterval(t)
+  }, [canStart])
 
   // Sound needs a tap first; any tap in the room will do.
   useEffect(() => {
@@ -47,7 +72,7 @@ export default function KartRoom({ code, session, snap, onLeave }: Props) {
   return (
     <main className={`kt-screen ${race && !gone ? 'racing' : ''}`}>
       {view && race && !gone ? (
-        <RaceView session={session} view={view} race={race} onMenu={() => setMenu(true)} />
+        <RaceView session={session} view={view} race={race} bindings={bindings} onMenu={() => setMenu(true)} />
       ) : (
         <>
           <header className="kt-bar">
@@ -59,7 +84,7 @@ export default function KartRoom({ code, session, snap, onLeave }: Props) {
               Leave
             </button>
           </header>
-          {view && !gone ? <Garage view={view} send={send} /> : <Connecting code={code} status={status} onLeave={onLeave} art={<Bell size={110} />} />}
+          {view && !gone ? <Garage view={view} send={send} bindings={bindings} onBind={bind} /> : <Connecting code={code} status={status} onLeave={onLeave} art={<Bell size={110} />} />}
         </>
       )}
       {view && race?.results && !gone && <Results view={view} race={race} send={send} onLeave={() => setMenu(true)} />}
@@ -81,6 +106,9 @@ export default function KartRoom({ code, session, snap, onLeave }: Props) {
                 Full screen
               </button>
             )}
+            <button className="kt-btn quiet" role="switch" aria-checked={engine} onClick={() => (sound.setEngine(!engine), setEngine(!engine))}>
+              Engine sound: {engine ? 'on' : 'off'}
+            </button>
             <button className="kt-btn quiet" onClick={onLeave}>
               {isHost ? 'Close the room' : 'Leave the room'}
             </button>
@@ -97,9 +125,11 @@ function Results({ view, race, send, onLeave }: { view: KartView; race: Race; se
   const isHost = view.me === view.hostId
   const host = view.players.find((p) => p.id === view.hostId)
   const results = race.results!
-  const mine = results.findIndex((r) => race.racers[r.racer].id === view.me)
+  const ours = (id: string) => ownerOf(id) === view.me
+  const mine = results.findIndex((r) => ours(race.racers[r.racer].id))
   const humans = view.players.filter((p) => race.racers.some((r) => r.id === p.id))
-  const title = mine === 0 ? 'Zünftig! You won' : mine > 0 && mine < 3 ? 'On the podium' : mine >= 0 ? 'Home, all in one piece' : 'The race is over'
+  const shared = race.racers.filter((r) => ours(r.id)).length > 1
+  const title = mine === 0 ? `Zünftig! ${shared ? race.racers[results[0].racer].name : 'You'} won` : mine > 0 && mine < 3 ? 'On the podium' : mine >= 0 && !shared ? 'Home, all in one piece' : mine >= 0 ? 'Everybody’s home' : 'The race is over'
   return (
     <div className="kt-results">
       <div className="kt-sheet wide" role="dialog" aria-label="Results">
@@ -108,7 +138,7 @@ function Results({ view, race, send, onLeave }: { view: KartView; race: Race; se
           {results.map((r, i) => {
             const x = race.racers[r.racer]
             return (
-              <li key={r.racer} className={`${x.id === view.me ? 'me' : ''} p${i + 1}`}>
+              <li key={r.racer} className={`${ours(x.id) ? 'me' : ''} p${i + 1}`}>
                 <b className="kt-rank">{i + 1}</b>
                 <img src={pics.faces[x.driver]} alt="" />
                 <span className="kt-name">

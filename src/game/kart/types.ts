@@ -37,6 +37,13 @@ export interface Race {
   endsAt: number | null
   results: Placing[] | null
 }
+/** Split screen: how many can play on one device. */
+export const MAX_SEATS = 4
+/** Extra players on a device get its id plus their seat, so everyone can tell who sits where. */
+export const seatId = (owner: PlayerId, seat: number): PlayerId => (seat ? `${owner}#${seat}` : owner)
+export const ownerOf = (id: string): PlayerId => id.split('#')[0]
+export const seatOf = (id: string): number => Number(id.split('#')[1] ?? 0)
+
 export interface KartState {
   game: 'kart'
   code: string
@@ -53,10 +60,14 @@ export type KartIntent =
   | { type: 'join'; name: string }
   | { type: 'leave' }
   | { type: 'kick'; target: PlayerId }
-  | { type: 'pick'; pick: Partial<Pick> }
+  /** Someone else on the same device takes a seat, 1 … MAX_SEATS - 1. Again with a new name to rename them. */
+  | { type: 'seat'; n: number; name: string }
+  | { type: 'unseat'; n: number }
+  /** `seat` is 0 (or missing) for the device's owner. */
+  | { type: 'pick'; pick: Partial<Pick>; seat?: number }
   | { type: 'settings'; settings: Partial<KartSettings> }
   | { type: 'start' }
-  /** `racer` is for the host only, who reports for the bots. */
+  /** `racer` says whose time it is: someone on the same device, or for the host also a bot. */
   | { type: 'finish'; ms: number; racer?: number }
   /** Host: stop the race. `order` is every racer from first to last, `wreaths` those with a full wreath. */
   | { type: 'end'; order: number[]; wreaths: number[] }

@@ -19,6 +19,21 @@ interface Tone {
 }
 
 const KEY = 'sg:kart:muted'
+const ENGINE = 'sg:kart:engine'
+const flag = (key: string) => {
+  try {
+    return localStorage.getItem(key) === '1'
+  } catch {
+    return false
+  }
+}
+const keep = (key: string, on: boolean) => {
+  try {
+    localStorage.setItem(key, on ? '1' : '0')
+  } catch {
+    /* private window */
+  }
+}
 const hz = (midi: number) => 440 * 2 ** ((midi - 69) / 12)
 
 // Two eight-bar strains in F, four quavers a bar; 0 holds the note before.
@@ -40,13 +55,9 @@ export class Sound {
   private bandAt = 0
   playing = false
   hurry = false
-  muted = (() => {
-    try {
-      return localStorage.getItem(KEY) === '1'
-    } catch {
-      return false
-    }
-  })()
+  muted = flag(KEY)
+  /** The putt-putt of my own engine. Off unless someone asks for it: it runs all race long. */
+  engine = flag(ENGINE)
 
   /** Browsers only allow sound after a tap: call this from tap and key handlers. */
   unlock = () => {
@@ -74,12 +85,12 @@ export class Sound {
   }
   setMuted(m: boolean) {
     this.muted = m
-    try {
-      localStorage.setItem(KEY, m ? '1' : '0')
-    } catch {
-      /* private window */
-    }
+    keep(KEY, m)
     if (this.ctx) this.out.gain.setTargetAtTime(m ? 0 : 0.8, this.ctx.currentTime, 0.03)
+  }
+  setEngine(on: boolean) {
+    this.engine = on
+    keep(ENGINE, on)
   }
   sleep(on: boolean) {
     if (this.ctx) void (on ? this.ctx.suspend() : this.ctx.resume()).catch(() => {})
@@ -301,7 +312,7 @@ export class Sound {
       m.osc.frequency.setTargetAtTime(f, t, 0.05)
       m.sub.frequency.setTargetAtTime(f / 2, t, 0.05)
       m.lfo.frequency.setTargetAtTime(5 + o.v * (o.deep ? 0.34 : 0.62), t, 0.05)
-      m.gain.gain.setTargetAtTime(o.on ? 0.17 : 0, t, 0.08)
+      m.gain.gain.setTargetAtTime(o.on && this.engine ? 0.17 : 0, t, 0.08)
       m.slide.gain.setTargetAtTime(o.on && o.drift ? 0.075 : 0, t, 0.04)
     }
     // A brass band on the road gets louder the closer it comes.

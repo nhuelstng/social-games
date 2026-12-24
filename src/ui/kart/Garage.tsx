@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { DRIVERS, ITEMS, driver, VEHICLES, vehicle, type Stats } from '../../game/kart/catalog'
 import { LAPS, MAX_RACERS } from '../../game/kart/kart'
-import type { BotLevel, KartIntent, KartView } from '../../game/kart/types'
+import { type BotLevel, type KartIntent, type KartView, ownerOf, seatId } from '../../game/kart/types'
 import { Share } from '../Lobby'
 import { sound } from './audio'
 import { buildKart } from './models'
 import { pictures, ridePictures, Stage } from './scene'
+import { type Binding, type Bindings, padIndex, pads } from './hands'
+import { Seats, seatsOf } from './Seats'
 
 const BOTS: [BotLevel, string][] = [['easy', 'Gmiatlich'], ['normal', 'Normal'], ['wild', 'Wuid'], ['off', 'Nobody']]
 const BARS: [label: string, key: keyof Stats, lo: number, hi: number][] = [
@@ -16,9 +18,13 @@ const BARS: [label: string, key: keyof Stats, lo: number, hi: number][] = [
   ['Drift', 'drift', 0.75, 1.3],
 ]
 
-export function Garage({ view, send }: { view: KartView; send: (i: KartIntent) => void }) {
+export function Garage({ view, send, bindings, onBind }: { view: KartView; send: (i: KartIntent) => void; bindings: Bindings; onBind: (n: number, b: Binding | null) => void }) {
   const isHost = view.me === view.hostId
-  const mine = view.picks[view.me]
+  // On a shared screen the garage shows one driver at a time.
+  const [wanted, setSeat] = useState(0)
+  const seats = seatsOf(view), seat = seats.includes(wanted) ? wanted : 0, id = seatId(view.me, seat)
+  const mine = view.picks[id]
+  usePadPicks(view, send, seats, bindings, setSeat)
   const pics = useMemo(pictures, [])
   const [rides, setRides] = useState<Record<string, string>>({})
   const host = view.players.find((p) => p.id === view.hostId)
@@ -57,10 +63,11 @@ export function Garage({ view, send }: { view: KartView; send: (i: KartIntent) =
       </section>
 
       <section className="kt-picks">
-        <h3 className="o3">Who drives?</h3>
+        <Seats view={view} send={send} seat={seat} onSeat={setSeat} bindings={bindings} onBind={onBind} />
+        <h3 className="o3">{seats.length > 1 ? `Who does ${view.players.find((p) => p.id === id)?.name} drive as?` : 'Who drives?'}</h3>
         <div className="kt-grid o4" role="radiogroup" aria-label="Driver">
           {DRIVERS.map((x) => {
-            const by = view.players.find((p) => view.picks[p.id]?.driver === x.id && p.id !== view.me)
+            const by = view.players.find((p) => view.picks[p.id]?.driver === x.id && p.id !== id)
             return (
               <button
                 key={x.id}
@@ -71,7 +78,7 @@ export function Garage({ view, send }: { view: KartView; send: (i: KartIntent) =
                 onClick={() => {
                   sound.unlock()
                   sound.voice(x.id, 0.8)
-                  send({ type: 'pick', pick: { driver: x.id } })
+                  send({ type: 'pick', seat, pick: { driver: x.id } })
                 }}
               >
                 <img src={pics.faces[x.id]} alt="" />
@@ -91,7 +98,7 @@ export function Garage({ view, send }: { view: KartView; send: (i: KartIntent) =
               onClick={() => {
                 sound.unlock()
                 sound.bump()
-                send({ type: 'pick', pick: { vehicle: x.id } })
+                send({ type: 'pick', seat, pick: { vehicle: x.id } })
               }}
             >
               {rides[x.id] ? <img src={rides[x.id]} alt="" /> : <i />}
@@ -117,10 +124,10 @@ export function Garage({ view, send }: { view: KartView; send: (i: KartIntent) =
               <img src={pics.faces[view.picks[p.id]?.driver]} alt="" />
               <span className="kt-name">
                 {p.name}
-                {p.id === view.me && ' (you)'}
+                {p.id === view.me ? ' (you)' : ownerOf(p.id) !== p.id && <small> with {view.players.find((q) => q.id === ownerOf(p.id))?.name}</small>}
               </span>
               <span className="kt-meta">{!p.connected ? 'offline' : view.racesRun ? `${view.scores[p.id] ?? 0} points` : p.id === view.hostId ? 'host' : ''}</span>
-              {isHost && p.id !== view.me && (
+              {isHost && ownerOf(p.id) !== view.me && (
                 <button className="kt-kick" aria-label={`Remove ${p.name}`} onClick={() => send({ type: 'kick', target: p.id })}>
                   ×
                 </button>
@@ -164,6 +171,45 @@ export function Garage({ view, send }: { view: KartView; send: (i: KartIntent) =
       </div>
     </div>
   )
+}
+
+/** With a gamepad in hand: left and right change the driver, up and down the vehicle. */
+function usePadPicks(view: KartView, send: (i: KartIntent) => void, seats: number[], bindings: Bindings, onSeat: (n: number) => void) {
+  const now = useRef({ view, send, seats, bindings, onSeat })
+  now.current = { view, send, seats, bindings, onSeat }
+  useEffect(() => {
+    const held = new Map<number, string>()
+    const t = setInterval(() => {
+      if (document.querySelector('.kt-veil')) return
+      const { view, send, seats, bindings, onSeat } = now.current
+      const claimed = seats.map((n) => padIndex(bindings[n]))
+      for (const p of pads()) {
+        const b = (i: number) => p.buttons[i]?.pressed, x = p.axes[0] ?? 0, y = p.axes[1] ?? 0
+        const dir = b(14) || x < -0.6 ? 'l' : b(15) || x > 0.6 ? 'r' : b(12) || y < -0.6 ? 'u' : b(13) || y > 0.6 ? 'd' : ''
+        if (dir === (held.get(p.index) ?? '')) continue
+        held.set(p.index, dir)
+        const at = claimed.indexOf(p.index), seat = at >= 0 ? seats[at] : bindings[0] === 'auto' ? 0 : -1
+        const pick = view.picks[seatId(view.me, seat)]
+        if (!dir || seat < 0 || !pick) continue
+        onSeat(seat)
+        const step = dir === 'r' || dir === 'd' ? 1 : -1
+        if (dir === 'u' || dir === 'd') {
+          const i = VEHICLES.findIndex((v) => v.id === pick.vehicle)
+          send({ type: 'pick', seat, pick: { vehicle: VEHICLES[(i + step + VEHICLES.length) % VEHICLES.length].id } })
+          sound.bump()
+        } else {
+          const taken = new Set(view.players.filter((q) => q.id !== seatId(view.me, seat)).map((q) => view.picks[q.id]?.driver))
+          const n = DRIVERS.length
+          let i = DRIVERS.findIndex((d) => d.id === pick.driver)
+          do i = (i + step + n) % n
+          while (taken.has(DRIVERS[i].id))
+          send({ type: 'pick', seat, pick: { driver: DRIVERS[i].id } })
+          sound.voice(DRIVERS[i].id, 0.8)
+        }
+      }
+    }, 50)
+    return () => clearInterval(t)
+  }, [])
 }
 
 function Choice<T extends string | number>({ label, value, options, on, editable }: { label: string; value: T; options: [T, string][]; on: (v: T) => void; editable: boolean }) {

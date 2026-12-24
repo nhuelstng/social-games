@@ -154,10 +154,11 @@ describe('driving', () => {
 describe('packets', () => {
   it('round-trips a kart, also before the start', () => {
     const k = { ...toNet({ ...gridKart(3), v: 27.31, slip: -0.4, drift: -1 as const, boost: 1, steer: -0.5, lap: 2 }, -4200, 250) }
-    const d = decodeKart(encodeKart(7, k, COURSE.len), 7, COURSE.len)!
+    const d = decodeKart(encodeKart(7, 5, k, COURSE.len), 7, COURSE.len)!
+    expect(d.racer).toBe(5)
     for (const f of ['t', 'drift', 'boosting', 'spinning', 'air', 'lap', 'epoch', 'tier'] as const) expect(d[f]).toBe(k[f])
     for (const f of ['x', 'y', 'z', 'dir', 'v', 'slip', 's', 'steer'] as const) expect(d[f]).toBeCloseTo(k[f], 1)
-    expect(decodeKart(encodeKart(7, k, COURSE.len), 8, COURSE.len)).toBeNull()
+    expect(decodeKart(encodeKart(7, 5, k, COURSE.len), 8, COURSE.len)).toBeNull()
   })
   it('round-trips a full snapshot in under a kilobyte and rejects junk', () => {
     const h = new HostRace(Array.from({ length: 8 }, (_, i) => ({ id: `bot:${i}`, name: 'x', bot: true, driver: DRIVERS[i].id, vehicle: VEHICLES[i].id })), 'wild', 9, () => {})
@@ -308,9 +309,52 @@ describe('room', () => {
   })
 })
 
+describe('several players on one device', () => {
+  const pair = () => act(act(room(2), 'c1', { type: 'seat', n: 1, name: 'Vroni' }), 'h', { type: 'seat', n: 2, name: 'Beni' })
+  it('gives them seats, karts and points of their own', () => {
+    let s = pair()
+    expect(s.players.map((p) => p.id)).toEqual(['h', 'c1', 'c1#1', 'h#2'])
+    expect(new Set(s.players.map((p) => s.picks[p.id].driver)).size).toBe(4)
+    s = act(s, 'c1', { type: 'pick', seat: 1, pick: { vehicle: 'bulldog' } })
+    expect(s.picks['c1#1'].vehicle).toBe('bulldog')
+    expect(act(s, 'c1', { type: 'pick', seat: 1, pick: { driver: s.picks.h.driver } })).toBe(s)
+    expect(act(s, 'c1', { type: 'pick', seat: 2, pick: { vehicle: 'log' } })).toBe(s) // that seat is empty
+    s = act(s, 'c1', { type: 'seat', n: 1, name: 'Zenz' })
+    expect(s.players.filter((p) => p.name === 'Zenz')).toHaveLength(1)
+    s = act(act(s, 'h', { type: 'settings', settings: { bots: 'off' } }), 'h', { type: 'start' })
+    expect(s.race!.racers).toHaveLength(4)
+    const idx = (id: string) => s.race!.racers.findIndex((r) => r.id === id)
+    expect(act(s, 'c1', { type: 'finish', racer: idx('h#2'), ms: 100_000 })).toBe(s) // not on their device
+    s = act(s, 'c1', { type: 'finish', racer: idx('c1#1'), ms: 100_000 })
+    s = act(s, 'h', { type: 'end', order: [], wreaths: [] })
+    expect(s.scores['c1#1']).toBe(10)
+  })
+  it('caps seats per device and in the room, and nobody walks in with a seat id', () => {
+    const s = room(8)
+    expect(act(s, 'c1', { type: 'seat', n: 1, name: 'X' })).toBe(s)
+    const t = pair()
+    for (const n of [0, 4, 1.5, -1]) expect(act(t, 'h', { type: 'seat', n, name: 'X' })).toBe(t)
+    expect(act(t, 'c1#1', { type: 'join', name: 'X' })).toBe(t)
+    expect(act(t, 'c1#1', { type: 'leave' })).toBe(t)
+  })
+  it('come and go with their device', () => {
+    let s = pair()
+    s = reduce(s, { type: 'connection', playerId: 'c1', connected: false }, { now: 1000, rng: () => 0.5 })
+    expect(s.players.filter((p) => !p.connected).map((p) => p.id)).toEqual(['c1', 'c1#1'])
+    s = act(s, 'c1', { type: 'join', name: 'C1' })
+    expect(s.players.every((p) => p.connected)).toBe(true)
+    expect(act(s, 'h', { type: 'kick', target: 'c1#1' }).players.map((p) => p.id)).toEqual(['h', 'c1', 'h#2'])
+    s = act(act(s, 'h', { type: 'unseat', n: 2 }), 'h', { type: 'start' })
+    s = act(s, 'c1', { type: 'leave' })
+    expect(s.players.map((p) => p.id)).toEqual(['h'])
+    expect(s.race!.racers.filter((r) => !r.bot).map((r) => r.id)).toEqual(['h'])
+    expect(Object.keys(s.picks)).toEqual(['h'])
+  })
+})
+
 describe('whole races over the network', () => {
   type S = Session<KartView, KartIntent>
-  function world(clients: number, loss = 0) {
+  function world(clients: number, loss = 0, before: (host: S, cs: S[]) => void = () => {}) {
     const hub = new MemoryHub()
     hub.loss = loss
     const w = { now: 1_000_000 }
@@ -333,6 +377,8 @@ describe('whole races over the network', () => {
     const cs = Array.from({ length: clients }, (_, i) => mkClient(i + 1))
     hub.flush()
     host.send({ type: 'settings', settings: { laps: 1 } })
+    before(host, cs)
+    hub.flush()
     host.send({ type: 'start' })
     hub.flush()
     return { hub, w, host, cs, mkHost, mkClient, mkRace, saved: () => saved }
@@ -382,6 +428,34 @@ describe('whole races over the network', () => {
     expect(off[off.length >> 1]).toBeLessThan(0.3)
     expect(off[Math.floor(off.length * 0.95)]).toBeLessThan(1.5)
     expect(off[off.length - 1]).toBeLessThan(9)
+  }, 30_000)
+
+  it('mixes split screens and single players', () => {
+    const { hub, w, host, cs, mkRace } = world(2, 0.1, (h, cs) => {
+      h.send({ type: 'seat', n: 1, name: 'Host 2' })
+      cs[0].send({ type: 'seat', n: 1, name: 'C1 2' })
+      cs[0].send({ type: 'seat', n: 2, name: 'C1 3' })
+    })
+    const rs = [mkRace(host, 'h', 0), ...cs.map((c, i) => mkRace(c, `c${i + 1}`, -700 * (i + 1)))].map((x) => x.r)
+    expect(rs.map((r) => r.drivers.length)).toEqual([2, 3, 1])
+    const names = (r: RaceRuntime) => r.drivers.map((d) => r.race.racers[d.racer].id)
+    expect(names(rs[1])).toEqual(['c1', 'c1#1', 'c1#2'])
+    // Each input moves its own kart only.
+    rs.forEach((r) => (r.autopilot = false))
+    const go = (secs: number, ...inputs: Input[]) => {
+      for (let n = 0; n < secs * 60; n++) (w.now += 1000 / 60), rs.forEach((r) => r.update(1 / 60, ...(r === rs[1] ? inputs : []))), hub.flush()
+    }
+    const rest: Input = { ...idle, gas: false }
+    go(COUNTDOWN_MS / 1000 + 1.5, rest, idle, rest)
+    const v = rs[1].drivers.map((d) => d.kart.v)
+    expect(v[1]).toBeGreaterThan(10)
+    expect(Math.max(v[0], v[2])).toBeLessThan(5)
+    rs[1].drivers.forEach((d) => expect(Math.hypot(rs[0].shown[d.racer].x - d.kart.x, rs[0].shown[d.racer].z - d.kart.z)).toBeLessThan(2))
+    rs.forEach((r) => (r.autopilot = true))
+    for (let n = 0; n < 100 && !host.room.race!.results; n++) go(1)
+    const res = host.room.race!.results!
+    for (const r of rs) for (const d of r.drivers) expect(res.find((x) => x.racer === d.racer)!.ms).not.toBeNull()
+    for (const c of cs) expect(c.getSnapshot().view!.race!.results).toEqual(res)
   }, 30_000)
 
   it('drives on for a phone that falls asleep and hands the wheel back on return', () => {
