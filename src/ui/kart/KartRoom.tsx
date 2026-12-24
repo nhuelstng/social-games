@@ -1,0 +1,169 @@
+import { useEffect, useMemo, useState } from 'react'
+import type { KartIntent, KartView, Race } from '../../game/kart/types'
+import type { Session, Snapshot } from '../../net/session'
+import { useWakeLock } from '../hooks'
+import { Connecting, Status } from '../Room'
+import { Bell } from './art'
+import { sound } from './audio'
+import { Garage } from './Garage'
+import { loadFont } from './kit'
+import { localStorageHelp, RaceView, saveHelp } from './RaceView'
+import { pictures } from './scene'
+import { clock } from './words'
+import './kart.css'
+
+interface Props {
+  code: string
+  session: Session
+  snap: Snapshot
+  onLeave: () => void
+}
+
+export default function KartRoom({ code, session, snap, onLeave }: Props) {
+  const { status } = snap
+  const view = snap.view?.game === 'kart' ? (snap.view as unknown as KartView) : null
+  const [menu, setMenu] = useState(false)
+  const [help, setHelp] = useState(localStorageHelp)
+  useWakeLock(true)
+  const send = (i: KartIntent) => session.send(i)
+  const race = view?.race ?? null
+  const gone = status === 'closed' || status === 'full'
+  const isHost = session.isHost
+
+  // Sound needs a tap first; any tap in the room will do.
+  useEffect(() => {
+    void loadFont()
+    addEventListener('pointerup', sound.unlock)
+    addEventListener('keydown', sound.unlock)
+    return () => {
+      removeEventListener('pointerup', sound.unlock)
+      removeEventListener('keydown', sound.unlock)
+    }
+  }, [])
+  useEffect(() => {
+    document.documentElement.classList.toggle('kt-lock', !!race && !gone)
+    return () => document.documentElement.classList.remove('kt-lock')
+  }, [!!race, gone])
+
+  return (
+    <main className={`kt-screen ${race && !gone ? 'racing' : ''}`}>
+      {view && race && !gone ? (
+        <RaceView session={session} view={view} race={race} onMenu={() => setMenu(true)} help={help} />
+      ) : (
+        <>
+          <header className="kt-bar">
+            <span className="kt-brand">
+              <Bell /> Almabtrieb
+            </span>
+            <Status status={status} />
+            <button className="kt-link" onClick={() => setMenu(true)}>
+              Leave
+            </button>
+          </header>
+          {view && !gone ? <Garage view={view} send={send} /> : <Connecting code={code} status={status} onLeave={onLeave} art={<Bell size={110} />} />}
+        </>
+      )}
+      {view && race?.results && !gone && <Results view={view} race={race} send={send} onLeave={() => setMenu(true)} />}
+
+      {menu && (
+        <div className="kt-veil" onClick={() => setMenu(false)}>
+          <div className="kt-sheet" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+            <h3>Room {code}</h3>
+            {race && (
+              <label className="kt-switch">
+                <input
+                  type="checkbox"
+                  checked={help}
+                  onChange={(e) => {
+                    setHelp(e.target.checked)
+                    saveHelp(e.target.checked)
+                  }}
+                />
+                <span>
+                  <b>Steering help</b> keeps you away from the fences
+                </span>
+              </label>
+            )}
+            <button className="kt-btn" onClick={() => setMenu(false)}>
+              {race && !race.results ? 'Back to the race' : 'Stay'}
+            </button>
+            {race && !race.results && isHost && (
+              <button className="kt-btn quiet" onClick={() => (setMenu(false), send({ type: 'lobby' }))}>
+                Stop the race for everyone
+              </button>
+            )}
+            {race && document.fullscreenEnabled && !document.fullscreenElement && (
+              <button className="kt-btn quiet" onClick={() => (setMenu(false), void document.documentElement.requestFullscreen().catch(() => {}))}>
+                Full screen
+              </button>
+            )}
+            <button className="kt-btn quiet" onClick={onLeave}>
+              {isHost ? 'Close the room' : 'Leave the room'}
+            </button>
+            <p>{isHost ? 'You are the host. If you close the room, the game ends for everyone.' : 'If you leave, a local takes over your kart. You can come back with the same code.'}</p>
+          </div>
+        </div>
+      )}
+    </main>
+  )
+}
+
+function Results({ view, race, send, onLeave }: { view: KartView; race: Race; send: (i: KartIntent) => void; onLeave: () => void }) {
+  const pics = useMemo(pictures, [])
+  const isHost = view.me === view.hostId
+  const host = view.players.find((p) => p.id === view.hostId)
+  const results = race.results!
+  const mine = results.findIndex((r) => race.racers[r.racer].id === view.me)
+  const humans = view.players.filter((p) => race.racers.some((r) => r.id === p.id))
+  const title = mine === 0 ? 'Zünftig! You won' : mine > 0 && mine < 3 ? 'On the podium' : mine >= 0 ? 'Home, all in one piece' : 'The race is over'
+  return (
+    <div className="kt-results">
+      <div className="kt-sheet wide" role="dialog" aria-label="Results">
+        <h2>{title}</h2>
+        <ol className="kt-board">
+          {results.map((r, i) => {
+            const x = race.racers[r.racer]
+            return (
+              <li key={r.racer} className={`${x.id === view.me ? 'me' : ''} p${i + 1}`}>
+                <b className="kt-rank">{i + 1}</b>
+                <img src={pics.faces[x.driver]} alt="" />
+                <span className="kt-name">
+                  {x.name}
+                  {r.wreath && <em>full wreath +1</em>}
+                </span>
+                <span className="kt-t">{r.ms === null ? 'still out' : clock(r.ms)}</span>
+                <span className="kt-pts">+{r.points}</span>
+              </li>
+            )
+          })}
+        </ol>
+        {humans.length > 1 && view.racesRun > 1 && (
+          <p className="kt-total">
+            After {view.racesRun} races:{' '}
+            {[...view.players]
+              .sort((a, b) => (view.scores[b.id] ?? 0) - (view.scores[a.id] ?? 0))
+              .map((p) => `${p.name} ${view.scores[p.id] ?? 0}`)
+              .join(' · ')}
+          </p>
+        )}
+        {isHost ? (
+          <div className="kt-row">
+            <button className="kt-btn go" onClick={() => (sound.unlock(), send({ type: 'start' }))}>
+              Race again
+            </button>
+            <button className="kt-btn" onClick={() => send({ type: 'lobby' })}>
+              Change karts
+            </button>
+          </div>
+        ) : (
+          <div className="kt-row">
+            <p className="kt-wait">Waiting for {host?.name ?? 'the host'} to go on…</p>
+            <button className="kt-btn quiet" onClick={onLeave}>
+              Leave
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}

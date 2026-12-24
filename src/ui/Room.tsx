@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useState } from 'react'
+import { lazy, type ReactNode, Suspense, useEffect, useState } from 'react'
 import { canReachSignaling } from '../app/connect'
 import type { GameId } from '../game/registry'
 import type { Intent, PlayerView } from '../game/types'
@@ -8,6 +8,9 @@ import { useHostNow, useOnline, useSnapshot, useWakeLock } from './hooks'
 import { Lobby } from './Lobby'
 import { Round } from './Round'
 import { SkRoom } from './schafkopf/SkRoom'
+
+// three.js only travels to phones that open a kart room.
+const KartRoom = lazy(() => import('./kart/KartRoom'))
 
 interface Props {
   code: string
@@ -21,6 +24,12 @@ export function Room({ code, game, session, onLeave }: Props) {
   // The view says which game the host runs; before it arrives, trust the link.
   const g = snap.view?.game ?? game
   if (g === 'schafkopf') return <SkRoom code={code} session={session} snap={snap} onLeave={onLeave} />
+  if (g === 'kart')
+    return (
+      <Suspense fallback={<main className="kt-loading-room">Bringing out the cows…</main>}>
+        <KartRoom code={code} session={session} snap={snap} onLeave={onLeave} />
+      </Suspense>
+    )
   return <ImposterRoom code={code} session={session} snap={snap} onLeave={onLeave} />
 }
 

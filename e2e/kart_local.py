@@ -1,0 +1,107 @@
+"""Almabtrieb, a whole race: host + guest + six bots.
+
+Both players are tabs of one browser; with WEBRTC=1 they are two isolated
+browsers that find each other through the real signaling and talk over WebRTC.
+
+Needs the dev server. Rendering is switched off for the guest because CI and VM
+machines draw WebGL in software. Env: SG_BASE, SHOTS=<dir> for screenshots.
+
+  uv run --with playwright python e2e/kart_local.py
+"""
+import json
+import os
+from playwright.sync_api import expect, sync_playwright
+
+BASE = os.environ.get("SG_BASE", "http://localhost:5173/social-games/")
+SHOTS = os.environ.get("SHOTS")
+WEBRTC = os.environ.get("WEBRTC") == "1"
+QUERY = "?gfx=off" if WEBRTC else "?local&gfx=off"
+GL = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--disable-features=WebRtcHideLocalIpsWithMdns"]
+errors: list[str] = []
+
+
+def watch(page, who):
+    page.on("pageerror", lambda e: errors.append(f"{who}: {e}"))
+    page.on("console", lambda m: errors.append(f"{who}: {m.text}") if m.type == "error" and "ERR_" not in m.text and "WebSocket" not in m.text else None)
+    return page
+
+
+def shot(page, name):
+    if SHOTS:
+        page.screenshot(path=f"{SHOTS}/{name}.png")
+
+
+def view(page):
+    return page.evaluate("window.__sg.snapshot()?.view")
+
+
+with sync_playwright() as p:
+    b = p.chromium.launch(args=GL)
+    phone = b.new_context(viewport={"width": 390, "height": 780}, has_touch=True, is_mobile=True)
+    host = watch(phone.new_page(), "host")
+    host.goto(f"{BASE}{QUERY}")
+    host.wait_for_timeout(900)  # the dial swings in first
+    host.locator(".cw-slot.game").nth(2).click()
+    expect(host.locator(".cw-info h2")).to_have_text("Almabtrieb")
+    host.locator(".cw-play").click()
+    host.fill("input", "Mara")
+    host.get_by_role("button", name="Create a room").click()
+    host.wait_for_selector(".kt-pick img")
+    code = view(host)["code"]
+
+    other = p.chromium.launch(args=GL).new_context(viewport={"width": 390, "height": 780}) if WEBRTC else phone
+    guest = watch(other.new_page(), "guest")
+    guest.goto(f"{BASE}{QUERY}#/{code}/kart")
+    guest.fill("input", "Jonas")
+    guest.get_by_role("button", name=f"Join room {code}").click()
+    guest.wait_for_selector(".kt-pick img", timeout=45_000)
+    # The host's driver is taken, everything else is free.
+    expect(guest.get_by_role("radio", name="Mara")).to_be_disabled()
+    guest.get_by_role("radio", name="Da Kini").click()
+    guest.get_by_role("radio", name="Bulldog").click()
+    host.get_by_role("radio", name="1", exact=True).click()
+    expect(host.locator(".kt-players li")).to_have_count(2)
+    host.wait_for_function("Object.values(__sg.snapshot().view.picks).some(p => p.driver === 'kini' && p.vehicle === 'bulldog')")
+    shot(host, "garage")
+
+    host.get_by_role("button", name="Start the race").click()
+    for page in (host, guest):
+        page.wait_for_function("window.__kart?.runtime.ms > 500", timeout=30_000)
+
+    # Touch: left thumb to the right turns right, letting go stops it.
+    cdp = phone.new_cdp_session(host)
+    touch = lambda t, pts: cdp.send("Input.dispatchTouchEvent", {"type": t, "touchPoints": [{"x": x, "y": y, "id": i} for i, x, y in pts]})
+    touch("touchStart", [(0, 90, 600)])
+    touch("touchMove", [(0, 150, 600)])
+    host.wait_for_function("__kart.controls.input.steer > 0.8")
+    touch("touchStart", [(0, 150, 600), (1, 260, 700)])
+    host.wait_for_function("__kart.controls.input.drift")
+    touch("touchEnd", [])
+    host.wait_for_function("!__kart.controls.input.drift && Math.abs(__kart.controls.input.steer) < 0.01")
+    # Keys on the same page.
+    host.keyboard.down("ArrowLeft")
+    host.wait_for_function("__kart.controls.input.steer < -0.8")
+    host.keyboard.up("ArrowLeft")
+
+    for page in (host, guest):
+        page.evaluate("__kart.runtime.autopilot = true")
+    host.wait_for_timeout(6000)
+    # Both screens show the same race.
+    look = "({ms: __kart.runtime.ms, s: __kart.runtime.shown.map(k => Math.round((k.lap - 1) * 1030 + k.s))})"
+    a, c = host.evaluate(look), guest.evaluate(look)
+    drift = [abs(x - y) for x, y in zip(a["s"], c["s"])]
+    print("clock apart by", round(abs(a["ms"] - c["ms"])), "ms; karts apart by at most", max(drift), "m")
+    assert max(drift) < 15, (a, c)
+
+    host.wait_for_function("__sg.snapshot().view.race.results !== null", timeout=90_000)
+    for page in (host, guest):
+        expect(page.locator(".kt-board li")).to_have_count(8)
+    shot(guest, "results")
+    v = view(guest)
+    print("results:", [(v["race"]["racers"][r["racer"]]["name"], r["ms"], r["points"]) for r in v["race"]["results"]])
+    host.get_by_role("button", name="Change karts").click()
+    expect(guest.locator(".kt-garage")).to_be_visible()
+    b.close()
+
+assert not errors, json.dumps(errors, indent=1)
+print("ok")

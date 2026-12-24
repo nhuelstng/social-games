@@ -1,5 +1,6 @@
 import type { GameId } from '../game/registry'
 import type { DialGame } from './clockwork'
+import { COW_BADGE } from './kart/art'
 import { SIGN_BADGE } from './schafkopf/art'
 
 export interface GameInfo extends DialGame {
@@ -25,6 +26,14 @@ export const GAMES: GameInfo[] = [
     desc: 'The Bavarian card game for exactly four, as played in the Wirtshaus: Sauspiel, Wenz, Solo, Ramsch and Tout.',
     lede: 'The Bavarian trick-taking game for exactly four players, with the house rules of your Stammtisch: knocking, Kontra and Re, Ramsch or a redeal when nobody plays. Each player holds their cards on their own phone or computer.',
     facts: 'Exactly 4 players, each on their own device.',
+  },
+  {
+    id: 'kart',
+    name: 'Almabtrieb',
+    icon: COW_BADGE,
+    desc: 'A kart race down the Alm for 1 to 8: bath tubs, beer barrels and a tractor, with dumplings to throw and cows on the road.',
+    lede: 'A kart race for 1 to 8 players. Pick who drives and in what, collect flowers for your wreath, and mind the cows. Everyone plays on their own phone or computer.',
+    facts: 'Up to 8 players. Locals fill the empty places.',
   },
 ]
 
