@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Kart race: three concepts</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@700&family=Karla:wght@400;700&display=swap" />
+<style>
+/* Site look (Papercut Night). Each concept: wide race still with the phone still laid over its corner, drivers below, then text. */
+:root {
+  --night: #1a2233; --l1: #24304a; --l3: #3f5275; --moon: #f1e3c0; --ember: #e07a4f; --paper: #efe6d2; --soft: #c9c2b2;
+  --serif: 'Cormorant Garamond', 'Iowan Old Style', Georgia, serif; --sans: Karla, system-ui, sans-serif; color-scheme: dark;
+}
+* { box-sizing: border-box; margin: 0; }
+body { background: var(--night); color: var(--paper); font: 17px/1.55 var(--sans); padding-block: 40px 72px; padding-left: max(20px, env(safe-area-inset-left, 0px)); padding-right: max(20px, env(safe-area-inset-right, 0px)); }
+main { max-width: 1080px; margin: 0 auto; display: grid; gap: 72px; }
+h1, h2, h3 { font-family: var(--serif); color: var(--moon); line-height: 1.05; text-wrap: balance; font-variant-numeric: lining-nums; }
+h1 { font-size: clamp(38px, 6vw, 60px); } h2 { font-size: clamp(32px, 4.4vw, 44px); } h3 { font-size: 24px; margin-bottom: 4px; }
+p, li { max-width: 66ch; } a { color: var(--moon); } a:focus-visible { outline: 3px solid var(--ember); outline-offset: 3px; }
+header { display: grid; gap: 12px; } header p { font-size: 19px; }
+.concept { display: grid; gap: 20px; }
+.shots { position: relative; padding-right: 13%; padding-bottom: 40px; } .shots img { display: block; width: 100%; height: auto; }
+.shots .phone { position: absolute; right: 0; bottom: 0; width: 23%; border: 6px solid var(--night); outline: 2px solid var(--l3); }
+.row { display: block; width: 100%; height: auto; }
+.text { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px 32px; } .text p { font-size: 16px; }
+.open { justify-self: start; background: var(--ember); color: #1b1a1a; font-weight: 700; text-decoration: none; padding: 12px 22px; box-shadow: 2px 4px 0 rgba(0,0,0,.4); }
+.links { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; }
+.pick { background: var(--paper); color: #222a38; padding: 28px clamp(20px, 4vw, 44px) 32px; box-shadow: 3px 6px 0 rgba(0,0,0,.4); display: grid; gap: 12px; } .pick h2 { color: #222a38; }
+.plain { display: grid; gap: 16px; } .plain ul, .plain ol { padding-left: 1.2em; display: grid; gap: 8px; }
+.scroll { overflow-x: auto; } table { border-collapse: collapse; width: 100%; min-width: 560px; font-size: 16px; } th, td { text-align: left; vertical-align: top; padding: 10px 18px 10px 0; border-bottom: 1px solid var(--l3); } th { color: var(--moon); }
+@media (max-width: 760px) { .text { grid-template-columns: 1fr; } .shots { padding-right: 0; padding-bottom: 0; } .shots .phone { position: static; width: 62%; margin: 14px auto 0; } main { gap: 56px; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Kart race: three concepts</h1>
+    <p>Same race in three worlds: three laps, drifting for a boost, item boxes, two to six friends on their own devices. Each concept is a live three.js scene on autopilot. Open one and switch between the race, the drivers, the items and the track.</p>
+  </header>
+
+  <section class="concept">
+    <h2>Almabtrieb</h2>
+    <div class="shots"><img src="stills/b-race.jpg" width="1280" height="720" alt="A cow in a wooden tub races through an alpine village behind a hare, a pig and a dachshund" /><img class="phone" src="stills/b-phone.jpg" width="390" height="844" alt="The same race on a phone held upright" /></div>
+    <img class="row" src="stills/b-row.jpg" width="1200" height="230" alt="The six drivers: cow, Wolpertinger, pig, dachshund, small Krampus and marmot" />
+    <div class="text">
+      <div><h3>World</h3><p>The day the cattle come down from the alp. Farm animals and Bavarian legends drive tubs, barrels and cheese past the Maibaum and through a barn. The Sau from your Schafkopf sign is one of the drivers.</p></div>
+      <div><h3>Its own rule</h3><p>Flowers on the road go into your wreath, and each one makes you a little faster. A hit scatters them for the others to collect. Bring a full wreath home and you earn a bonus point, as a herd is only decorated after a summer without losses.</p></div>
+      <div><h3>Trade-off</h3><p>Brightest and easiest to read on a small screen. The humour leans on Bavaria, so friends from elsewhere may need the item names explained once.</p></div>
+    </div>
+    <div class="links"><a class="open" href="b-almabtrieb.html">Open Almabtrieb</a><a href="b-almabtrieb.html#drivers">Drivers</a><a href="b-almabtrieb.html#items">Items</a><a href="b-almabtrieb.html#track">Track</a></div>
+  </section>
+
+  <section class="concept">
+    <h2>Lantern Run</h2>
+    <div class="shots"><img src="stills/a-race.jpg" width="1280" height="720" alt="A folded paper fox drives a paper boat under lantern strings through a moonlit paper village" /><img class="phone" src="stills/a-phone.jpg" width="390" height="844" alt="The same race on a phone held upright" /></div>
+    <img class="row" src="stills/a-row.jpg" width="1200" height="230" alt="The six drivers: fox, owl, hedgehog, moth, stork and badger" />
+    <div class="text">
+      <div><h3>World</h3><p>A pop-up book at night, in the look the site already has. Animals from the old fables ride a paper boat, a letter or a matchbox past a windmill and under a standing story book.</p></div>
+      <div><h3>Its own rule</h3><p>Your lantern is your boost. It burns down as you drive, drifting fans it, and items can snuff it out. With a dark lantern you are slower and see less of the road.</p></div>
+      <div><h3>Trade-off</h3><p>Fits the menu and Imposter best, and has the most mood. Night scenes are harder to read on a phone in daylight, and losing sight as well as speed can feel harsh.</p></div>
+    </div>
+    <div class="links"><a class="open" href="a-lantern-run.html">Open Lantern Run</a><a href="a-lantern-run.html#drivers">Drivers</a><a href="a-lantern-run.html#items">Items</a><a href="a-lantern-run.html#track">Track</a></div>
+  </section>
+
+  <section class="concept">
+    <h2>Wound Up</h2>
+    <div class="shots"><img src="stills/c-race.jpg" width="1280" height="720" alt="A tin frog in a red wind-up car races across a workbench towards a mantel clock" /><img class="phone" src="stills/c-phone.jpg" width="390" height="844" alt="The same race on a phone held upright" /></div>
+    <img class="row" src="stills/c-row.jpg" width="1200" height="230" alt="The six drivers: frog, nutcracker, mouse, penguin, robot and bear" />
+    <div class="text">
+      <div><h3>World</h3><p>Tin toys race over a clockmaker's workbench at night, between gears, pencils and jars of screws. It picks up the clockwork from the game menu.</p></div>
+      <div><h3>Its own rule</h3><p>Drifting winds the key in your back, letting go releases the boost. The key turns for everyone to see, so the rider behind knows when you are about to shoot off.</p></div>
+      <div><h3>Trade-off</h3><p>The clearest drift mechanic, and no jokes to explain. The shiny tin is the heaviest to draw, so older phones would get a simpler finish.</p></div>
+    </div>
+    <div class="links"><a class="open" href="c-wound-up.html">Open Wound Up</a><a href="c-wound-up.html#drivers">Drivers</a><a href="c-wound-up.html#items">Items</a><a href="c-wound-up.html#track">Track</a></div>
+  </section>
+
+  <section class="pick">
+    <h2>My pick: Almabtrieb</h2>
+    <p>It is the easiest to read at speed on a phone, and it belongs next to Schafkopf. The wreath gives everyone a reason to chase the leader, because the leader carries the most flowers.</p>
+    <p>I would add the winding drift from Wound Up as cowbell drifting: the longer you hold the drift, the louder the bell and the bigger the boost.</p>
+  </section>
+
+  <section class="plain">
+    <h2>What every version shares</h2>
+    <ul>
+      <li>Two to six players. Bots fill the empty seats, so two friends still get a full grid.</li>
+      <li>Three laps, about two minutes. Four races make a cup, with points after each.</li>
+      <li>The kart accelerates by itself. On a phone the left thumb steers, the right thumb drifts and throws, upright or sideways. On a computer: arrow keys, Shift and Space.</li>
+      <li>Better items come up more often at the back of the field.</li>
+      <li>Room code, invite link and rejoining work as in the other games.</li>
+    </ul>
+  </section>
+
+  <section class="plain">
+    <h2>How it runs peer to peer</h2>
+    <p>The card games send a full view after every move. A race needs positions many times a second, so it gets a second, faster lane beside the existing one.</p>
+    <div class="scroll"><table>
+      <thead><tr><th>What</th><th>Who decides</th><th>How it travels</th></tr></thead>
+      <tbody>
+        <tr><td>Your own kart</td><td>Your device, so steering never waits for the network</td><td>About 20 small updates a second. A lost one is skipped.</td></tr>
+        <tr><td>The other karts</td><td>Their devices</td><td>Drawn about a tenth of a second late and smoothed</td></tr>
+        <tr><td>Items, hits, laps, places</td><td>The host, once for everyone</td><td>The reliable connection the other games use</td></tr>
+        <tr><td>Bots, and karts of players who dropped out</td><td>The host</td><td>Same as any other kart</td></tr>
+        <tr><td>Countdown</td><td>The host's clock</td><td>Uses the clock correction that already runs the timers</td></tr>
+      </tbody>
+    </table></div>
+    <h3>Known risks</h3>
+    <ul>
+      <li>The connection library (Trystero) opens one channel that waits for lost messages, which would make karts stutter. It does expose the underlying connection, so a second channel should be possible. I would prove that first, before any game code.</li>
+      <li>If the host closes the tab, the race stops until they are back, as in the other games.</li>
+      <li>Each device reports its own position, so a determined cheater could cheat. Among friends that seems fine.</li>
+      <li>three.js adds about 190 kB compressed. It would load only when someone opens this game.</li>
+    </ul>
+  </section>
+
+  <section class="plain">
+    <h2>What I need from you</h2>
+    <ol>
+      <li>Which world, or which parts of several?</li>
+      <li>One track done well first, or a cup of three simpler ones?</li>
+      <li>Are six players enough? Eight would need two more drivers and more bandwidth on the host.</li>
+    </ol>
+  </section>
+</main>
+</body>
+</html>
