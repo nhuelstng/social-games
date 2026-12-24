@@ -7,12 +7,14 @@ import { ITEMS, vehicle, type ItemId } from './catalog'
 import { decodeKart, decodePing, decodeSnapshot, encodeKart, encodePing, encodeSnapshot, PKT, type KartNet, type ShotNet, type SlotNet, type Snapshot } from './codec'
 import { boost, bump, DT, gridKart, type Input, type Kart, type Moment, progress, spinOut, step, tierOf, wrapA } from './physics'
 import { fromNet, HostRace, near, type RaceEvent, type RaceRequest, toNet } from './sim'
-import { COURSE, cowAt, COWS, FLOWERS, gapS, locate, spotAt } from './track'
+import { COURSE, cowAt, COWS, FLOWERS, gapS, locate, spotAt, wrapS } from './track'
 import type { KartIntent, Race, BotLevel } from './types'
 
 const SEND_MS = 50
 const PING_MS = 1500
 const MAX_GUESS_S = 0.35
+/** Shortest pause between two of the same knock. */
+const PAUSE_MS: Record<string, number> = { bump: 450, fence: 450, land: 250, hop: 250 }
 
 /** What the scene draws for one racer. */
 export interface Shown {
@@ -69,6 +71,9 @@ export class RaceRuntime {
 
   private epoch = -1
   private acc = 0
+  /** My kart one tick ago. Screens don't refresh in step with the physics, so it is drawn in between. */
+  private before: Kart | null = null
+  private toldAt = new Map<string, number>()
   private lastSend = 0
   private lastPing = 0
   private pings = new Map<number, number>()
@@ -178,8 +183,9 @@ export class RaceRuntime {
         // take the wheel where the kart is.
         this.epoch = m.epoch
         Object.assign(this.kart, fromNet(m))
+        this.before = null
       }
-      if (m.star > this.kart.star + 0.5 || m.star === 0) this.kart.star = m.star
+      if (m.star > this.kart.star + 0.5 || (m.star === 0 && this.ms - this.usedAt > 1000)) this.kart.star = m.star
     }
   }
 
@@ -198,7 +204,8 @@ export class RaceRuntime {
         const auto = this.autopilot || this.finishedMs !== null
         const i = auto ? think(mine, this.mind, t, 'wild', this.rng, Array.from({ length: COWS }, (_, c) => cowAt(c, t))) : input
         const lap = mine.lap
-        for (const m of step(mine, i, { stats, flowers: me?.flowers ?? 0 })) this.onHappening({ kind: 'moment', m })
+        this.before = { ...mine }
+        for (const m of step(mine, i, { stats, flowers: me?.flowers ?? 0 })) this.tell({ kind: 'moment', m }, m, t)
         if (mine.lap > lap && mine.lap > 1 && mine.lap <= race.laps) this.onHappening({ kind: 'lap', lap: mine.lap })
         if (mine.lap > race.laps && this.finishedMs === null) {
           this.finishedMs = race.finished[this.mine] ?? t
@@ -217,10 +224,18 @@ export class RaceRuntime {
     this.talk()
   }
 
+  /** One knock is one sound, also when the karts touch again a moment later. */
+  private tell(h: Happening, name: string, t: number) {
+    const pause = PAUSE_MS[name] ?? 0
+    if (t - (this.toldAt.get(name) ?? -1e9) < pause) return
+    this.toldAt.set(name, t)
+    this.onHappening(h)
+  }
+
   private contacts(k: Kart, weight: number, t: number) {
     this.shown.forEach((o, i) => {
       if (i === this.mine) return
-      if (bump(k, weight, { ...o, weight: vehicle(this.race.racers[i].vehicle).stats.weight }) > 0.12) this.onHappening({ kind: 'bump' })
+      if (bump(k, weight, { ...o, weight: vehicle(this.race.racers[i].vehicle).stats.weight }) > 0.12) this.tell({ kind: 'bump' }, 'bump', t)
     })
     if (t > this.cowSafe && k.star <= 0)
       for (let c = 0; c < COWS; c++) {
@@ -240,12 +255,20 @@ export class RaceRuntime {
   }
   flowerGone = (i: number) => this.flowersOut[i] || (this.picked.get(i) ?? -1e9) > this.ms - 1500
 
+  private between(k: Kart): Kart {
+    const a = this.before
+    if (!a) return k
+    const w = this.acc / DT, mix = (p: number, q: number) => p + (q - p) * w
+    const s = wrapS(a.s + gapS(a.s, k.s) * w)
+    return { ...k, x: mix(a.x, k.x), y: mix(a.y, k.y), z: mix(a.z, k.z), dir: a.dir + wrapA(k.dir - a.dir) * w, slip: mix(a.slip, k.slip), steer: mix(a.steer, k.steer), s, lap: s > k.s + COURSE.len / 2 ? a.lap : k.lap }
+  }
+
   /** Everyone else is drawn where they should be by now, not where they last reported. */
   private predict(dt: number) {
     this.last.forEach((n, i) => {
       const o = this.shown[i]
       if (i === this.mine && this.kart && this.epoch >= 0) {
-        this.shown[i] = { ...show(this.kart), foam: n.foam > 0, star: this.kart.star > 0, flowers: n.flowers }
+        this.shown[i] = { ...show(this.between(this.kart)), foam: n.foam > 0, star: this.kart.star > 0, flowers: n.flowers }
         return
       }
       const age = Math.max(0, Math.min(MAX_GUESS_S, (this.ms - n.t) / 1000)) * (this.ms > 0 ? 1 : 0)

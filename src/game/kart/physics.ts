@@ -55,6 +55,8 @@ export interface Road {
 export type Moment = 'hop' | 'bell1' | 'bell2' | 'bell3' | 'boost' | 'fence' | 'air' | 'land' | 'yodel'
 
 export const TIERS = [0.75, 1.65, 2.8]
+/** Speed lost per second while leaning on the fence. */
+const SCRAPE = 8
 const TIER_BOOST = [0.7, 1.25, 2.0]
 export const FLOWER_TOP = 0.008
 export const MAX_FLOWERS = 10
@@ -160,11 +162,14 @@ export function step(k: Kart, i: Input, r: Road, dt = DT): Moment[] {
     k.z = p.z
     const along = Math.atan2(p.tx, p.tz), off = wrapA(k.dir - along), into = -Math.sin(off) * side * Math.sign(k.v || 1)
     if (into > 0) {
-      k.v *= 1 - 0.55 * into
-      // Glance off along the fence, so one touch costs speed only once.
-      if (Math.cos(off) >= 0) k.dir = wrapA(along + side * 0.05)
+      // A real hit costs speed once, because it leaves the kart parallel to the fence …
+      if (into > 0.08) k.v *= 1 - 0.55 * into
+      const dir = Math.cos(off) >= 0 ? along : wrapA(along + Math.PI)
+      // … and the nose swings round after it instead of snapping.
+      k.slip = clamp(k.slip + wrapA(k.dir - dir), -1.2, 1.2)
+      k.dir = dir
       // Scraping along costs speed too, or the fence would do the steering for you.
-      if (k.v > 5) k.v -= 14 * dt
+      if (k.v > 5) k.v -= SCRAPE * dt
       if (into > 0.45) k.drift = 0
       if (into > 0.22 && k.v > 7) out.push('fence')
     }
@@ -218,9 +223,11 @@ export function bump(k: Kart, weight: number, o: Body): number {
   const dx = k.x - o.x, dz = k.z - o.z, d = Math.hypot(dx, dz)
   if (d >= KART_R * 2 || Math.abs(k.y - o.y) > 1.8) return 0
   const nx = d > 0.01 ? dx / d : 1, nz = d > 0.01 ? dz / d : 0, share = o.weight / (o.weight + weight), deep = KART_R * 2 - d
-  k.x += nx * deep * share
-  k.z += nz * deep * share
-  const hit = 5 + 9 * share
+  // Ease out over a few ticks: moving the whole way at once looks like a twitch. The shove does
+  // the rest, gently when karts only rub against each other.
+  const out = Math.min(deep * share, 0.1), hit = (5 + 9 * share) * clamp(deep / 0.4, 0.3, 1)
+  k.x += nx * out
+  k.z += nz * out
   k.kx = nx * hit
   k.kz = nz * hit
   return deep
