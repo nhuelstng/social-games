@@ -2,7 +2,7 @@
 // anybody, predicts where the others are right now, and on the host's device
 // also runs the HostRace and sends its snapshots around.
 import type { Realtime } from '../../net/session'
-import { newMind, think } from './bot'
+import { type Mind, newMind, think } from './bot'
 import { ITEMS, vehicle, type ItemId } from './catalog'
 import { decodeKart, decodePing, decodeSnapshot, encodeKart, encodePing, encodeSnapshot, PKT, type KartNet, type ShotNet, type SlotNet, type Snapshot } from './codec'
 import { assist, boost, bump, DT, gridKart, type Input, type Kart, type Moment, progress, spinOut, step, tierOf, wrapA } from './physics'
@@ -45,6 +45,8 @@ export interface RaceDeps {
   /** Host only: keeps the race across a reload. */
   load?: () => Uint8Array | null
   save?: (b: Uint8Array) => void
+  /** For the autopilot; tests pass a seeded one. */
+  rng?: () => number
 }
 export type Happening = { kind: 'moment'; m: Moment } | { kind: 'event'; e: RaceEvent } | { kind: 'flower' } | { kind: 'cow' } | { kind: 'bump' } | { kind: 'lap'; lap: number } | { kind: 'finish'; ms: number }
 
@@ -76,7 +78,8 @@ export class RaceRuntime {
   private clock = { rtt: Infinity, fix: 0 }
   private last: (SlotNet & { turn: number })[] = []
   private picked = new Map<number, number>()
-  private mind = newMind(Math.random)
+  private rng: () => number
+  private mind: Mind
   private usedAt = -1e9
   private lastFinishSent = -1e9
   private endSent = false
@@ -89,6 +92,8 @@ export class RaceRuntime {
     public race: Race,
     private d: RaceDeps,
   ) {
+    this.rng = d.rng ?? Math.random
+    this.mind = newMind(this.rng)
     this.mine = race.racers.findIndex((r) => r.id === d.me)
     if (d.isHost) {
       const raw = d.load?.()
@@ -192,7 +197,7 @@ export class RaceRuntime {
       const t = this.ms - this.acc * 1000
       if (mine && stats && t >= 0 && this.epoch >= 0) {
         const auto = this.autopilot || this.finishedMs !== null
-        const i = auto ? think(mine, this.mind, t, 'wild', Math.random, Array.from({ length: COWS }, (_, c) => cowAt(c, t))) : assist(mine, input, this.assist)
+        const i = auto ? think(mine, this.mind, t, 'wild', this.rng, Array.from({ length: COWS }, (_, c) => cowAt(c, t))) : assist(mine, input, this.assist)
         const lap = mine.lap
         for (const m of step(mine, i, { stats, flowers: me?.flowers ?? 0 })) this.onHappening({ kind: 'moment', m })
         if (mine.lap > lap && mine.lap > 1 && mine.lap <= race.laps) this.onHappening({ kind: 'lap', lap: mine.lap })
