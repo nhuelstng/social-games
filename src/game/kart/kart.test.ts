@@ -5,7 +5,7 @@ import { newMind, think } from './bot'
 import { drawItem, DRIVERS, ITEMS, VEHICLES, vehicle } from './catalog'
 import { decodeKart, decodeSnapshot, encodeKart, encodeSnapshot, type Snapshot } from './codec'
 import { COUNTDOWN_MS, createKartRoom, reduce, STRAGGLER_MS } from './kart'
-import { DT, gridKart, type Input, progress, spinOut, step, TIERS } from './physics'
+import { DT, gridKart, type Input, progress, spinOut, step, TIERS, wrapA } from './physics'
 import { RaceRuntime } from './race'
 import { HostRace, type RaceEvent, toNet } from './sim'
 import { BOXES, COURSE, FLOWERS, gapS, HALF, locate, spotAt, VERGE, wrapS } from './track'
@@ -129,6 +129,25 @@ describe('driving', () => {
     const t0 = progress(k)
     for (let t = 0; t < 20; t += DT) step(k, { steer: 0, drift: false, gas: true, brake: false }, road)
     expect((progress(k) - t0) / 20).toBeLessThan(13)
+  })
+  it('keeps the nose still while leaning on the fence, forwards and the wrong way round', () => {
+    for (const turn of [0, Math.PI]) {
+      const k = gridKart(0)
+      k.dir += turn
+      let last = 0, wobbles = 0, touched = 0, knocks = 0
+      for (let t = 0; t < 12; t += DT) {
+        const yaw = k.dir + k.slip
+        knocks += step(k, { steer: 1, drift: false, gas: true, brake: false }, road).filter((m) => m === 'fence').length
+        if (Math.abs(k.lat) < HALF + 1.5) continue
+        touched++
+        const d = wrapA(k.dir + k.slip - yaw)
+        if (d * last < 0 && Math.min(Math.abs(d), Math.abs(last)) > 0.01) wobbles++
+        last = d
+      }
+      expect(touched).toBeGreaterThan(300)
+      expect(wobbles).toBeLessThan(3)
+      expect(knocks).toBeLessThan(4)
+    }
   })
 })
 
@@ -319,6 +338,29 @@ describe('whole races over the network', () => {
     return { hub, w, host, cs, mkHost, mkClient, mkRace, saved: () => saved }
   }
   const idle: Input = { steer: 0, drift: false, gas: true, brake: false }
+
+  it('draws my kart evenly at any refresh rate, and a knock makes one sound', () => {
+    for (const hz of [50, 60, 90, 120, 144]) {
+      const { w, host, mkRace } = world(0)
+      const { r, stop } = mkRace(host, 'h', 0)
+      const off: number[] = [], bumps: number[] = []
+      r.onHappening = (h) => h.kind === 'bump' && bumps.push(r.ms)
+      let p = r.shown[r.mine]
+      const end = host.getSnapshot().view!.race!.startAt + 20_000
+      while (w.now < end) {
+        const ms = 1000 / hz
+        w.now += ms
+        r.update(ms / 1000, idle)
+        const s = r.shown[r.mine]
+        if (r.ms > 1500) off.push(Math.abs(Math.hypot(s.x - p.x, s.z - p.z) - (s.v * ms) / 1000))
+        p = s
+      }
+      stop()
+      off.sort((a, b) => a - b)
+      expect(off[Math.floor(off.length * 0.9)]).toBeLessThan(0.06)
+      bumps.forEach((t, i) => i && expect(t - bumps[i - 1]).toBeGreaterThan(400))
+    }
+  })
 
   it('finishes with 10 % loss; everyone agrees on the result and sees the others where they are', () => {
     const { hub, w, host, cs, mkRace } = world(3, 0.1)

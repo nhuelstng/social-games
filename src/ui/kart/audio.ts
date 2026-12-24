@@ -275,7 +275,11 @@ export class Sound {
       low.type = 'lowpass'
       low.frequency.value = 620
       gain.gain.value = 0
-      lfo.connect(depth).connect(putt.gain)
+      // Round off the edges of the putt-putt: hard switching clicks.
+      const soft = c.createBiquadFilter()
+      soft.type = 'lowpass'
+      soft.frequency.value = 70
+      lfo.connect(soft).connect(depth).connect(putt.gain)
       osc.connect(low)
       sub.connect(low)
       low.connect(putt).connect(gain).connect(this.fx)
