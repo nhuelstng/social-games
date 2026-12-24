@@ -1,0 +1,79 @@
+/* The "Your name" screen: spruce green night, a moon, and somebody behind the trees. */
+.wp-home {
+  --night: #12211e;
+  --moon: #f3e8c6;
+  --soft: #ccd3ba;
+  --muted: #a5b29c;
+  --ember: #f2b447;
+  --paper: #f6ecd2;
+  --paper-ink: #23201a;
+  --l1: #1b302b;
+  --l2: #264039;
+  --l3: #35574d;
+  background: linear-gradient(#0f1d1b, #1c3731 65%, #2c4f45);
+}
+.wp-home .content {
+  padding-bottom: 300px;
+}
+.wp-home-back {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+.wp-home-moon {
+  position: absolute;
+  bottom: 40px;
+  left: calc(50% - 130px);
+  width: 260px;
+  height: 260px;
+  border-radius: 50%;
+  background: #d98f3d;
+  box-shadow: 0 0 0 22px rgba(217, 143, 61, 0.12), 0 0 0 50px rgba(217, 143, 61, 0.07);
+}
+.wp-home-beast {
+  position: absolute;
+  bottom: 6px;
+  left: calc(50% - 140px);
+  width: 280px;
+  animation: wp-peer 7s ease-in-out infinite;
+}
+.wp-home-firs {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 110px;
+}
+@keyframes wp-peer {
+  0%,
+  100% {
+    transform: translateY(16px);
+  }
+  45%,
+  60% {
+    transform: none;
+  }
+}
+@media (min-width: 900px) {
+  .wp-home > .content {
+    margin-left: max(6vw, calc(50% - 520px));
+    max-width: 480px;
+    padding-bottom: 40px;
+  }
+  .wp-home-moon {
+    left: auto;
+    right: max(4vw, calc(50% - 560px));
+    width: 460px;
+    height: 460px;
+    bottom: 90px;
+  }
+  .wp-home-beast {
+    left: auto;
+    right: calc(max(4vw, 50% - 560px) - 20px);
+    width: 500px;
+  }
+  .wp-home-firs {
+    height: 190px;
+  }
+}
