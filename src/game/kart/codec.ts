@@ -15,6 +15,8 @@ export interface KartNet {
   boosting: boolean
   spinning: boolean
   air: boolean
+  /** Falling, or on the hook. */
+  hung: boolean
   tier: number
   lap: number
   s: number
@@ -31,6 +33,8 @@ export interface SlotNet extends KartNet {
   /** Seconds left. */
   foam: number
   star: number
+  /** Has a dachshund on board. */
+  guard: boolean
 }
 export interface ShotNet {
   id: number
@@ -64,7 +68,7 @@ function putKart(d: DataView, o: number, k: KartNet, len: number) {
   d.setUint16(o + 14, clampI((k.s / len) * 65535, 0, 65535))
   d.setInt8(o + 16, clampI((k.slip / Math.PI) * 127, -127, 127))
   d.setInt8(o + 17, clampI(k.steer * 127, -127, 127))
-  d.setUint8(o + 18, (k.drift + 1) | (k.boosting ? 4 : 0) | (k.spinning ? 8 : 0) | (k.air ? 16 : 0) | (clampI(k.tier, 0, 3) << 5))
+  d.setUint8(o + 18, (k.drift + 1) | (k.boosting ? 4 : 0) | (k.spinning ? 8 : 0) | (k.air ? 16 : 0) | (clampI(k.tier, 0, 3) << 5) | (k.hung ? 128 : 0))
   d.setInt8(o + 19, clampI(k.lap, -128, 127))
   d.setUint8(o + 20, k.epoch & 255)
 }
@@ -84,7 +88,8 @@ function getKart(d: DataView, o: number, len: number): KartNet {
     boosting: !!(f & 4),
     spinning: !!(f & 8),
     air: !!(f & 16),
-    tier: f >> 5,
+    tier: (f >> 5) & 3,
+    hung: !!(f & 128),
     lap: d.getInt8(o + 19),
     epoch: d.getUint8(o + 20),
   }
@@ -129,7 +134,7 @@ export function encodeSnapshot(race: number, s: Snapshot, len: number): Uint8Arr
     putKart(d, o, k, len)
     const q = o + KART_BYTES
     b[q] = k.item + 1
-    b[q + 1] = (k.uses & 15) | (k.rolling ? 16 : 0) | (k.hostDriven ? 32 : 0)
+    b[q + 1] = (k.uses & 15) | (k.rolling ? 16 : 0) | (k.hostDriven ? 32 : 0) | (k.guard ? 64 : 0)
     b[q + 2] = clampI(k.flowers, 0, 255)
     b[q + 3] = clampI(k.foam * 10, 0, 255)
     b[q + 4] = clampI(k.star * 10, 0, 255)
@@ -162,7 +167,7 @@ export function decodeSnapshot(b: Uint8Array, race: number, len: number): Snapsh
   const slots = Array.from({ length: ns }, () => {
     const q = o + KART_BYTES, k = getKart(d, o, len)
     o += SLOT
-    return { ...k, item: b[q] - 1, uses: b[q + 1] & 15, rolling: !!(b[q + 1] & 16), hostDriven: !!(b[q + 1] & 32), flowers: b[q + 2], foam: b[q + 3] / 10, star: b[q + 4] / 10 }
+    return { ...k, item: b[q] - 1, uses: b[q + 1] & 15, rolling: !!(b[q + 1] & 16), hostDriven: !!(b[q + 1] & 32), flowers: b[q + 2], foam: b[q + 3] / 10, star: b[q + 4] / 10, guard: !!(b[q + 1] & 64) }
   })
   const shots = Array.from({ length: nh }, () => {
     const h = { id: b[o], type: b[o + 1], x: d.getInt16(o + 2) / 100, y: d.getInt16(o + 4) / 100, z: d.getInt16(o + 6) / 100, yaw: (d.getInt8(o + 8) / 127) * Math.PI }

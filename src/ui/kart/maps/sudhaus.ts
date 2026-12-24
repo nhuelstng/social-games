@@ -1,5 +1,6 @@
 // The brewhouse: copper, steam and an open vat right across the road.
 import * as THREE from 'three'
+import { barrel as keg, blots, strands } from '../grounds'
 import { bake, box, cyl, G, GLOW, live, M, S, sph, type Spot3, TAU, torus, tube, lathe, TEX } from '../kit'
 import { C, petals } from '../models'
 import { beerTable, folk, signTex } from '../props'
@@ -132,10 +133,18 @@ export const sudhaus: MapLook = {
     },
   },
   banner: { front: 'Hopfen und Malz', back: 'Gott erhalt’s!', bg: '#17417f', frame: '#cc7440' },
+  soft: { paint: blots('#fff7e4', ['#ffffff', '#f3e2bd', '#fffdf6', '#ead2a0'], 80, 0.07), dust: '#fffaf0' },
+  wild: strands('#a9824a', ['#c29a5c', '#8f6a36', '#b98f50', '#7c5a2c'], 340, 0.05, 6),
+  pit: { wall: '#cc7440', water: '#e59a1c', says: 'Into the beer!', splash: ['#fffaf0', '#f2c14a'] },
+  roller: { build: () => keg(1.4), says: 'O’zapft is!' },
   dust: '#fff6df',
   crosser: { build: roller, voice: 'sepp', says: 'Fresh barrel coming through' },
 
   decor(site) {
+    site.sign(0.295, 13.5, 'Fassl rolln', 'Volle zerst', '#a3202b')
+    site.sign(0.58, -13.5, 'Abfüllung', 'Greane Spur geht’s dahi', '#17417f')
+    site.sign(0.656, -13.5, 'Lagertank', 'Deckel fehlt', '#a3202b')
+    site.sign(0.104, 13.5, 'Treber', 'Für d’ Sau und d’ Eiligen', '#2f6b34')
     const { rnd, many, track } = site
     room(site, {
       height: 86,
@@ -190,7 +199,7 @@ export const sudhaus: MapLook = {
     site.crowd([0, 1, 2, 3, 4, 5].map(folk), [[0.955, 1.06, 7], [0.535, 0.59, 7], [0.18, 0.23, 3], [0.79, 0.84, 3]])
 
     // Pipes overhead, high enough for everybody.
-    for (const f of [0.03, 0.075, 0.33, 0.66, 0.9]) {
+    for (const f of [0.03, 0.075, 0.33, 0.655, 0.94]) {
       const g = G(), W = FENCE + 3
       for (const [dz, m] of [[0, COPPER], [1.4, STEEL]] as const) M(g, tube([[-W, 0, dz], [-W, 10.4, dz], [-W + 1.6, 12, dz], [W - 1.6, 12, dz], [W, 10.4, dz], [W, 0, dz]], 0.42, 40), m)
       for (const s of [-1, 1]) M(g, torus(1, 0.2, 6, 16), C.red, [s * W, 4, -0.8])

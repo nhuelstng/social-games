@@ -243,6 +243,42 @@ export class Sound {
     this.tone(120, 0.5, { wave: 'triangle', to: 520, vol: 0.4, vibrato: 0.12 })
     this.noise(0.12, { vol: 0.25, cut: 2400 })
   }
+  /** Somebody goes over the edge. */
+  fall() {
+    this.tone(980, 0.9, { wave: 'sine', to: 130, vol: 0.3, vibrato: 0.03 })
+  }
+  /** Into water, beer or whey. */
+  splash() {
+    this.noise(0.7, { vol: 0.75, attack: 0.01, cut: 3400, cutTo: 350 })
+    this.tone(320, 0.25, { wave: 'sine', to: 70, vol: 0.5 })
+    for (let i = 0; i < 5; i++) this.tone(260 + Math.random() * 400, 0.08, { wave: 'sine', to: 800, at: 0.25 + i * 0.09, vol: 0.14 })
+  }
+  /** The reel of a fishing rod, and a sigh from above. */
+  reel() {
+    for (let i = 0; i < 14; i++) this.tone(1500 + i * 45, 0.025, { wave: 'square', at: i * 0.06, vol: 0.06 })
+    this.tone(330, 0.5, { wave: 'sawtooth', to: 220, at: 0.25, vol: 0.12, cut: 900, vibrato: 0.05 })
+  }
+  /** Soft ground takes hold of the wheels. */
+  squelch() {
+    this.noise(0.3, { vol: 0.5, attack: 0.03, cut: 420, cutTo: 160 })
+    this.tone(120, 0.22, { wave: 'sine', to: 65, vol: 0.4 })
+  }
+  gust() {
+    this.noise(1.9, { vol: 0.3, attack: 0.7, cut: 420, cutTo: 1100, q: 2.5 })
+  }
+  bark(vol = 1, pan = 0) {
+    for (const at of [0, 0.19]) {
+      this.tone(420, 0.12, { wave: 'sawtooth', to: 210, at, vol: 0.4 * vol, cut: 1700, pan })
+      this.noise(0.07, { at, vol: 0.3 * vol, cut: 1500, q: 1, pan })
+    }
+  }
+  crow(vol = 1, pan = 0) {
+    ;[[620, 0.12, 0], [780, 0.12, 0.15], [1040, 0.5, 0.3]].forEach(([f, d, at]) => this.tone(f, d, { wave: 'sawtooth', at, to: at > 0.2 ? 560 : f * 1.05, vol: 0.2 * vol, cut: 3000, vibrato: 0.05, pan }))
+  }
+  whip(vol = 1, pan = 0) {
+    this.noise(0.22, { vol: 0.25 * vol, attack: 0.16, cut: 700, cutTo: 3500, q: 2, pan })
+    this.noise(0.05, { at: 0.22, vol: 1 * vol, attack: 0.001, cut: 7000, cutTo: 2500, pan })
+  }
   /** Wood on wood, or a fist on the table. */
   crack() {
     this.noise(0.06, { vol: 0.8, attack: 0.002, cut: 3200, cutTo: 700 })

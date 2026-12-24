@@ -1,14 +1,13 @@
-// How the one special thing of each course looks (rules: game/kart/special.ts).
+// How the special things of each course look (rules: game/kart/special.ts).
 // Moving parts follow the race time, so that what you see is what hits you.
 import * as THREE from 'three'
-import { bite, crest, type Special, swing } from '../../game/kart/special'
-import { HALF, type Track } from '../../game/kart/track'
-import { box, canvasTex, clamp, cone, cyl, G, L, live, M, rbox, rng, S, slab, smooth, sph, type Spot3, TAU, TEX, tube, type V } from './kit'
+import { bite, blow, crest, PAD, rollers, type Special, swing, swingAt } from '../../game/kart/special'
+import { FENCE, HALF, type Track } from '../../game/kart/track'
+import { bake, box, canvasTex, clamp, cone, cyl, G, L, live, M, rbox, rng, S, slab, smooth, sph, type Spot3, TAU, TEX, tube, type V } from './kit'
 import { C } from './models'
 import type { Site } from './world'
 
 export type Moving = (ms: number, t: number) => void
-const FENCE = HALF + 2.4
 
 /** A group standing on the road, looking along it. */
 function on(track: Track, root: THREE.Object3D, s: number, lat = 0, y = 0) {
@@ -293,17 +292,131 @@ function fist(site: Site, x: Extract<Special, { kind: 'fist' }>, root: THREE.Obj
   }
 }
 
-export function buildSpecial(site: Site, root: THREE.Object3D): Moving | null {
-  const x = site.track.def.special
+function pads(site: Site, x: Extract<Special, { kind: 'pads' }>, root: THREE.Object3D): Moving {
+  const glow = [new THREE.MeshBasicMaterial({ color: '#ffd24a' }), new THREE.MeshBasicMaterial({ color: '#ff8a2b' })], a = new THREE.Shape()
+  a.moveTo(-1.35, 0)
+  a.lineTo(0, 1.1)
+  a.lineTo(1.35, 0)
+  a.lineTo(1.35, 0.75)
+  a.lineTo(0, 1.85)
+  a.lineTo(-1.35, 0.75)
+  const arrow = new THREE.ShapeGeometry(a)
+  for (const p of x.spots) {
+    const g = on(site.track, root, p.at * site.track.len, p.lat, 0.1)
+    M(g, box(PAD.w + 0.3, 0.05, PAD.len + 0.3), C.iron)
+    // The arrow is drawn in x and y; laid down it points along the road.
+    for (let i = 0; i < 3; i++) M(g, arrow, glow[i % 2], [0, 0.04 + i * 0.002, -PAD.len / 2 + 0.15 + i * 1.25], [Math.PI / 2, 0, 0], [1, 1, -1]).castShadow = false
+  }
+  return (_, t) => {
+    const on = Math.floor(t * 5) % 2
+    glow[on].color.set('#ffe98a')
+    glow[1 - on].color.set('#ff8a2b')
+  }
+}
+
+function roll(site: Site, x: Extract<Special, { kind: 'roll' }>, root: THREE.Object3D): Moving {
+  const { track } = site, long = (x.to - x.from) * track.len, model = bake(site.look.roller!.build()), tumbles = (x.l ?? x.r) <= x.r
+  const list = x.lats.map((_, i) => {
+    const o = live(G(root)), m = live(i ? model.clone() : model)
+    o.add(m)
+    return { o, m }
+  })
+  return (ms) =>
+    rollers(track, x, Math.max(0, ms)).forEach((r, i) => {
+      const p = track.spotAt(r.s, r.lat), { o, m } = list[i], grow = smooth(0, 0.04, r.u) * (1 - smooth(0.96, 1, r.u))
+      o.position.set(p.x, p.y + (tumbles ? x.r : 0), p.z)
+      o.rotation.y = Math.atan2(p.tx, p.tz) + Math.PI
+      o.scale.setScalar(Math.max(0.01, grow))
+      if (tumbles) m.rotation.x = (r.u * long) / x.r
+    })
+}
+
+/** Metres from the axle of a pendulum to the middle of what hangs on it. */
+export const PENDULUM = 11.4
+function pendulum(site: Site, x: Extract<Special, { kind: 'pendulum' }>, root: THREE.Object3D): Moving {
+  const g = on(site.track, root, x.at * site.track.len), top = PENDULUM + x.r + 0.35, W = FENCE + 1.6
+  for (const s of [-1, 1])
+    for (const z of [-1, 1]) M(g, cyl(0.28, 0.34, top + 0.6, 7), C.blue, [s * W, top / 2, z * 1.3], [z * 0.11, 0, 0]), M(g, box(0.9, 0.5, 0.9), C.stone, [s * W, 0.2, z * 2])
+  M(g, cyl(0.26, 0.26, W * 2 + 1, 10), C.white, [0, top, 0], [0, 0, Math.PI / 2])
+  for (const s of [-1, 1]) M(g, sph(0.6, 10, 8), C.gold, [s * (W + 0.5), top, 0])
+  const arm = live(G(g, [0, top, 0]))
+  arm.add(site.look.pendulum!.build())
+  // Lanes count to the right, models to the left.
+  return (ms) => void (arm.rotation.z = -Math.asin(swingAt(x, ms) / PENDULUM))
+}
+
+function wind(site: Site, x: Extract<Special, { kind: 'wind' }>, root: THREE.Object3D): Moving {
+  // Streaks that run with the gust, and wind socks at both ends.
+  const { track, rnd } = site, n = 60, o = new THREE.Object3D(), at = Array.from({ length: n }, () => ({ f: x.from + rnd() * (x.to - x.from), ph: rnd() * 30, up: 0.5 + rnd() * 4.5, v: 0.8 + rnd() * 0.5 }))
+  const im = new THREE.InstancedMesh(box(3.4, 0.05, 0.05), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.6, depthWrite: false }), n)
+  im.frustumCulled = false
+  root.add(im)
+  const spots = at.map(({ f }) => track.at(f))
+  const socks = [x.from, (x.from + x.to) / 2, x.to].map((f, i) => {
+    const g = on(track, root, f * track.len, (i % 2 ? -1 : 1) * (FENCE + 0.5), -0.5)
+    M(g, cyl(0.1, 0.12, 6, 6), C.white, [0, 3, 0])
+    const s = live(G(g, [0, 6, 0]))
+    for (let q = 0; q < 5; q++) M(s, cyl(0.5 - q * 0.06, 0.44 - q * 0.06, 0.75, 9, true), S(q % 2 ? '#fbf7ea' : '#d8303c', true), [0, -0.4 - q * 0.74, 0])
+    return s
+  })
+  let far = 0, before = 0
+  return (ms, t) => {
+    const f = blow(x, ms)
+    far += f * Math.min(0.1, Math.max(0, t - before)) * 34
+    before = t
+    at.forEach(({ ph, up, v }, i) => {
+      const p = spots[i], u = ((((ph + far * v) % 30) + 30) % 30) - 15
+      o.position.set(p.x - p.tz * u, p.y + up, p.z + p.tx * u)
+      o.rotation.y = Math.atan2(p.tx, p.tz)
+      o.scale.set(Math.abs(f) + 0.01, Math.abs(f) > 0.05 ? 1 : 0.01, 1)
+      o.updateMatrix()
+      im.setMatrixAt(i, o.matrix)
+    })
+    im.instanceMatrix.needsUpdate = true
+    // Hanging down when calm, stretched out in the gust; lanes count to the right, models to the left.
+    for (const s of socks) s.rotation.z = -f * 1.35 + Math.sin(t * 9) * 0.06
+  }
+}
+
+function belt(site: Site, x: Extract<Special, { kind: 'belt' }>, root: THREE.Object3D): Moving {
+  const { track } = site, moves: ((t: number) => void)[] = []
+  for (const l of x.lanes) {
+    const tex = canvasTex(256, 256, (c, w, h) => {
+      c.fillStyle = l.v > 0 ? '#3c5f46' : '#6b3a3a'
+      c.fillRect(0, 0, w, h)
+      c.fillStyle = 'rgba(0,0,0,.28)'
+      for (let i = 0; i < 8; i++) c.fillRect(0, (i * h) / 8, w, 5)
+      c.strokeStyle = l.v > 0 ? '#9be08a' : '#ff9a86'
+      c.lineWidth = 26
+      for (const y of [0.3, 0.8]) {
+        const tip = l.v > 0 ? -0.16 : 0.16
+        c.beginPath()
+        c.moveTo(w * 0.26, h * y)
+        c.lineTo(w * 0.5, h * (y + tip))
+        c.lineTo(w * 0.74, h * y)
+        c.stroke()
+      }
+    }, [1, 1])
+    root.add(new THREE.Mesh(site.ribbon(l.lat - l.w / 2 + 0.15, l.lat + l.w / 2 - 0.15, 0.09, 8, x.from, x.to), TEX(tex, { emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 0.25 })))
+    for (const s of [-1, 1]) root.add(new THREE.Mesh(site.ribbon(l.lat + (s * l.w) / 2 - 0.14, l.lat + (s * l.w) / 2 + 0.14, 0.13, 8, x.from, x.to), S('#c9ced4')))
+    for (const f of [x.from, x.to]) M(on(track, root, f * track.len, l.lat, 0.08), cyl(0.22, 0.22, l.w, 8), S('#8f949a'), [0, 0, 0], [0, 0, Math.PI / 2])
+    // The picture repeats a whole number of times per lap, so it is a little longer or shorter than 8 m.
+    const long = track.len / Math.round(track.len / 8)
+    moves.push((t) => void (tex.offset.y = -((t * l.v) / long) % 1))
+  }
+  return (ms) => moves.forEach((f) => f(ms / 1000))
+}
+
+function one(site: Site, x: Special, root: THREE.Object3D): Moving | void {
   switch (x.kind) {
     case 'hay':
-      return void hay(site, x, root), null
+      return hay(site, x, root)
     case 'ice':
-      return void ice(site, x, root), null
+      return ice(site, x, root)
     case 'kpoint':
-      return void kpoint(site, x, root), null
+      return kpoint(site, x, root)
     case 'cheese':
-      return void cheese(site, x, root), null
+      return cheese(site, x, root)
     case 'stream':
       return stream(site, x, root)
     case 'disc':
@@ -316,5 +429,19 @@ export function buildSpecial(site: Site, root: THREE.Object3D): Moving | null {
       return jaws(site, x, root)
     case 'fist':
       return fist(site, x, root)
+    case 'pads':
+      return pads(site, x, root)
+    case 'roll':
+      return roll(site, x, root)
+    case 'pendulum':
+      return pendulum(site, x, root)
+    case 'wind':
+      return wind(site, x, root)
+    case 'belt':
+      return belt(site, x, root)
   }
+}
+export function buildSpecials(site: Site, root: THREE.Object3D): Moving {
+  const moving = site.track.def.specials.map((x) => one(site, x, root)).filter((m) => !!m)
+  return (ms, t) => moving.forEach((m) => m(ms, t))
 }

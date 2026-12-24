@@ -3,10 +3,11 @@
 import * as THREE from 'three'
 import type { MapId } from '../../game/kart/maps'
 import type { RaceRuntime, Shown } from '../../game/kart/race'
-import { SHOT_TYPES } from '../../game/kart/sim'
-import { HALF, type Track } from '../../game/kart/track'
+import { PUDDLE, SHOT_TYPES } from '../../game/kart/sim'
+import { FENCE, HALF, type Track } from '../../game/kart/track'
 import { Adapt, LEVELS } from './adapt'
-import { bake, clamp, clock, disposeTree, G, GLOW, M, S, silhouette, sph, TAU } from './kit'
+import { angler, ROD } from './aloisius'
+import { bake, clamp, clock, disposeTree, G, GLOW, M, S, silhouette, smooth, sph, TAU } from './kit'
 import { buildFlower, buildItem, buildKart, type KartModel, petals } from './models'
 import { panes } from './hands'
 import { LOOKS } from './maps'
@@ -72,6 +73,11 @@ class Puffs {
 }
 
 interface View extends KartModel {
+  /** Aloisius, while he has them on the hook and for a moment after; made when first needed. */
+  angler: ReturnType<typeof angler> | null
+  /** 0 … 1: how far he has come down. */
+  hook: number
+  dog: THREE.Object3D
   flame: THREE.Object3D
   stars: THREE.Object3D
   wreath: THREE.InstancedMesh
@@ -115,9 +121,11 @@ export class RaceScene {
   private crossers: THREE.Object3D[]
   private shots = new Map<string, { o: THREE.Object3D; seen: boolean }>()
   private shotModels: THREE.Object3D[]
+  private dog = buildItem('dackel')
   private puffs: Puffs
   private sparks: Puffs
   private rings: { m: THREE.Mesh; life: number }[] = []
+  private ropes: { m: THREE.Mesh; a: number; b: number; life: number }[] = []
   private t = 0
   /** Pixels per CSS pixel at the sharpest. */
   private ratio: number
@@ -178,7 +186,13 @@ export class RaceScene {
     M(lard, sph(1.6, 16, 6), S('#fdf3c9'), [0, 0.02, 0], [0, 0, 0], [1, 0.05, 0.85])
     M(lard, sph(0.7, 12, 6), S('#fffbe6'), [0.7, 0.06, 0.6], [0, 0, 0], [1, 0.08, 1])
     bake(lard)
-    this.shotModels = SHOT_TYPES.map((s) => (s === 'schmalz' ? lard : s === 'flower' ? buildFlower() : buildItem(s)))
+    const mustard = new THREE.Group()
+    M(mustard, sph(PUDDLE, 24, 5), S('#d0a324'), [0, 0.03, 0], [0, 0, 0], [1, 0.02, 1])
+    for (let i = 0; i < 9; i++) M(mustard, sph(0.9 + (i % 3) * 0.35, 12, 5), S(i % 2 ? '#e0b83c' : '#b88a18'), [Math.cos(i * 2.4) * PUDDLE * 0.62, 0.05, Math.sin(i * 2.4) * PUDDLE * 0.62], [0, 0, 0], [1, 0.06, 1])
+    bake(mustard)
+    const mat = new THREE.Group(), one = buildItem('filzl')
+    mat.add(one)
+    this.shotModels = SHOT_TYPES.map((s) => (s === 'schmalz' ? lard : s === 'senf' ? mustard : s === 'filzl' ? mat : s === 'flower' ? buildFlower() : buildItem(s)))
     this.buildKarts()
     this.resize()
     // Shaders are compiled in the background; until then the loading screen stays.
@@ -192,7 +206,7 @@ export class RaceScene {
   private buildKarts() {
     const { racers } = this.race.race
     this.kartKey = racers.map((r) => r.driver + r.vehicle).join()
-    this.karts.forEach((k) => (k.root.removeFromParent(), disposeTree(k.root)))
+    this.karts.forEach((k) => (k.dog.removeFromParent(), k.angler?.root.removeFromParent(), k.root.removeFromParent(), disposeTree(k.root)))
     this.karts = racers.map((r, i) => {
       const k = buildKart(r.driver, r.vehicle, i + 1), parts = [...k.root.children], far = silhouette(k.root, 0.16)
       k.root.traverse((o) => (o.castShadow = false))
@@ -222,7 +236,10 @@ export class RaceScene {
       wreath.count = 0
       k.body.add(wreath)
       this.scene.add(k.root)
-      return { ...k, parts, far, flame, stars, glow, wreath, spin: 0, roll: 0, squash: 0, wasAir: false }
+      const dog = this.dog.clone()
+      dog.position.set(0, 1.5, -1.25)
+      k.root.add(dog)
+      return { ...k, angler: null, hook: 0, dog, parts, far, flame, stars, glow, wreath, spin: 0, roll: 0, squash: 0, wasAir: false }
     })
   }
 
@@ -260,6 +277,12 @@ export class RaceScene {
     this.scene.add(m)
     this.rings.push({ m, life: 1 })
   }
+  /** The strap between two who are pulling fingers. */
+  rope(a: number, b: number) {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 1, 6).rotateX(Math.PI / 2), S('#8a5a2e'))
+    this.scene.add(m)
+    this.ropes.push({ m, a, b, life: 0.9 })
+  }
   burst(racer: number, colors: string[], n = 14) {
     const s = this.race.shown[racer]
     if (!s) return
@@ -272,6 +295,8 @@ export class RaceScene {
   frame(dt: number) {
     this.t += dt
     const { race, t } = this
+    // Resizing wipes the picture, so it has to happen before drawing, not after.
+    if (race.ms > 0 && this.adapt.frame(dt)) this.sharpness()
     if (race.race.racers.map((r) => r.driver + r.vehicle).join() !== this.kartKey) this.buildKarts()
     clock.value = t % 3600
     this.world.tick(t, race, this.camsAt)
@@ -289,6 +314,19 @@ export class RaceScene {
       r.m.scale.setScalar(1 + (1 - r.life) * 14)
       ;(r.m.material as THREE.MeshBasicMaterial).opacity = Math.max(0, r.life)
       if (r.life > 0) return true
+      r.m.removeFromParent()
+      r.m.geometry.dispose()
+      return false
+    })
+    this.ropes = this.ropes.filter((r) => {
+      const p = race.shown[r.a], q = race.shown[r.b]
+      r.life -= dt
+      if (r.life > 0 && p && q) {
+        r.m.position.set((p.x + q.x) / 2, (p.y + q.y) / 2 + 1.2, (p.z + q.z) / 2)
+        r.m.lookAt(q.x, q.y + 1.2, q.z)
+        r.m.scale.set(1, 1, Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z))
+        return true
+      }
       r.m.removeFromParent()
       r.m.geometry.dispose()
       return false
@@ -315,16 +353,25 @@ export class RaceScene {
       this.r.setScissor(e.x, y, e.w, e.h)
       if (this.ready) this.r.render(this.scene, e.cam)
     }
-    if (race.ms > 0 && this.adapt.frame(dt)) this.sharpness()
+  }
+
+  /** Mud, snow or mustard flies while the wheels are in it. */
+  private inSoft(s: Shown) {
+    const lat = this.track.locate(s.x, s.z, s.s).lat
+    return this.track.softAt(s.s, lat) || Math.abs(lat) > FENCE
   }
 
   private kart(k: View, s: Shown, i: number, dt: number) {
     const { t } = this
     const here = this.track.spotAt(s.s), lean = s.drift ? -s.drift * 0.13 : -s.steer * 0.06
     k.root.position.set(s.x, s.y, s.z)
+    this.hook(k, s, dt)
+    k.dog.visible = s.guard
+    k.dog.rotation.y = Math.sin(t * 2.3 + i) * 0.5
+    k.dog.position.y = 1.5 + Math.abs(Math.sin(t * 6 + i)) * 0.06
     if (s.spinning) k.spin += dt * 13
     else k.spin += (Math.round(k.spin / TAU) * TAU - k.spin) * Math.min(1, dt * 12)
-    const pitch = s.air ? -0.16 : -Math.atan(here.slope) * Math.cos(s.dir - Math.atan2(here.tx, here.tz))
+    const pitch = s.hung ? Math.sin(t * 3) * 0.12 + 0.12 : s.air ? -0.16 : -Math.atan(here.slope) * Math.cos(s.dir - Math.atan2(here.tx, here.tz))
     k.root.rotation.set(pitch, s.yaw + k.spin, 0, 'YXZ')
     k.roll += (lean - k.roll) * Math.min(1, dt * 9)
     if (k.wasAir && !s.air) k.squash = 1
@@ -352,8 +399,26 @@ export class RaceScene {
       const p = wheel(Math.random() < 0.5 ? 0.8 : -0.8), v = new THREE.Vector3((Math.random() - 0.5) * 3, 1.5 + Math.random() * 2, (Math.random() - 0.5) * 3)
       this.puffs.emit(p, v, 0.14 + Math.random() * 0.2, 0.6, this.look.dust)
       if (s.tier) for (let q = 0; q < s.tier; q++) this.sparks.emit(p, new THREE.Vector3((Math.random() - 0.5) * 6, 2.5 + Math.random() * 3, (Math.random() - 0.5) * 6), 0.07 + s.tier * 0.02, 0.4, TIER_COLOR[s.tier], 9)
-    } else if (Math.abs(here.k) < 1 && s.v > 8 && Math.random() < 0.12) this.puffs.emit(wheel(0), new THREE.Vector3(0, 0.8, 0), 0.12, 0.5, this.look.dust)
+    } else if (!s.air && s.v > 4 && Math.random() < 0.5 && this.inSoft(s)) this.puffs.emit(wheel(Math.random() < 0.5 ? 0.7 : -0.7), new THREE.Vector3((Math.random() - 0.5) * 3, 2.5 + Math.random() * 2, (Math.random() - 0.5) * 3), 0.16 + Math.random() * 0.16, 0.6, this.look.soft.dust, 9)
+    else if (Math.abs(here.k) < 1 && s.v > 8 && Math.random() < 0.12) this.puffs.emit(wheel(0), new THREE.Vector3(0, 0.8, 0), 0.12, 0.5, this.look.dust)
     if (this.race.race.racers[i].vehicle === 'bulldog' && Math.random() < 0.18) this.puffs.emit(k.root.localToWorld(new THREE.Vector3(0.18, 2.15, 0.75)), new THREE.Vector3(0, 2.2, 0), 0.16, 0.9, '#5d5a60', -1)
+  }
+
+  /** Aloisius comes down on his cloud, lets out the line, and is gone again. */
+  private hook(k: View, s: Shown, dt: number) {
+    k.hook = clamp(k.hook + (s.hung ? dt * 2.2 : -dt * 1.4), 0, 1)
+    if (k.hook === 0) return void (k.angler && (k.angler.root.visible = false))
+    if (!k.angler) this.scene.add((k.angler = angler()).root)
+    const { root, line, hook } = k.angler, first = !root.visible, road = this.track.spotAt(s.s).y, u = smooth(0, 1, k.hook)
+    root.visible = true
+    const to = new THREE.Vector3(s.x, Math.max(s.y, road + 0.5) + ROD + (1 - u) * 16, s.z)
+    if (first) root.rotation.y = s.dir + Math.PI + 0.5
+    root.position.lerp(to, first ? 1 : 1 - Math.exp(-dt * 10))
+    root.rotation.z = Math.sin(this.t * 2) * 0.06
+    // The hook only holds on while they hang on it.
+    const down = Math.max(0.6, root.position.y - (s.hung ? s.y + 2.3 : s.y + 3.4 + (1 - u) * 14))
+    line.scale.y = down
+    hook.position.y = -down
   }
 
   private throwables(dt: number) {
@@ -370,10 +435,12 @@ export class RaceScene {
         this.shots.set(key, (s = { o, seen: true }))
       }
       s.seen = true
-      const lift = type === 'schmalz' ? 0.05 : type === 'blasmusi' ? 1.6 + Math.abs(Math.sin(this.t * 7)) * 0.7 : type === 'knoedel' ? 0.85 : 1
+      const lift = type === 'schmalz' ? 0.05 : type === 'blasmusi' ? 1.6 + Math.abs(Math.sin(this.t * 7)) * 0.7 : type === 'senf' ? 0.04 : type === 'hendl' ? 0.7 + Math.abs(Math.sin(this.t * 9 + h.id)) * 0.35 : type === 'knoedel' ? 0.85 : 1
       const to = new THREE.Vector3(h.x, h.y + lift, h.z), far = s.o.position.distanceTo(to) > 12
       s.o.position.lerp(to, far ? 1 : 1 - Math.exp(-dt * 16))
       if (type === 'knoedel') s.o.rotation.set(this.t * 9, h.yaw, 0, 'YXZ')
+      else if (type === 'filzl') s.o.rotation.set(0.1, this.t * 22, 0, 'YXZ')
+      else if (type === 'hendl') s.o.rotation.set(0, h.yaw + Math.sin(this.t * 3 + h.id * 2) * 0.8, Math.sin(this.t * 18 + h.id) * 0.15)
       else if (type === 'brezn') s.o.rotation.set(1.2, this.t * 14, 0, 'YXZ')
       else if (type === 'wurst') s.o.rotation.set(0, h.yaw + Math.PI / 2 + Math.sin(this.t * 20) * 0.3, 0)
       else if (type === 'flower') s.o.rotation.y = this.t * 3
@@ -395,7 +462,7 @@ export class RaceScene {
     const want = new THREE.Vector3(s.x - Math.sin(drift) * back, s.y + up, s.z - Math.cos(drift) * back)
     const to = new THREE.Vector3(s.x + Math.sin(s.dir) * 5.5, s.y + 1.5, s.z + Math.cos(s.dir) * 5.5)
     // The lens stays between the fences, so no wall or tree gets in front of it.
-    const c = this.track.locate(want.x, want.z, s.s), edge = HALF + 1.4
+    const c = this.track.locate(want.x, want.z, s.s), edge = this.track.edge(c.s, c.lat) - 1
     if (Math.abs(c.lat) > edge) {
       const p = this.track.spotAt(c.s, Math.sign(c.lat) * edge)
       want.x = p.x
@@ -414,7 +481,7 @@ export class RaceScene {
     e.look.lerp(to, jump ? 1 : 1 - Math.exp(-dt * 13))
     // Stay out of the hillside, and out of the ramp when its edge is between us and the kart.
     const road = this.track.spotAt(this.track.locate(e.pos.x, e.pos.z, s.s).s).y
-    e.pos.y = Math.max(e.pos.y, s.y + 1.6, road + 2)
+    e.pos.y = Math.max(e.pos.y, s.y + 1.6, road + (s.hung ? up : 2))
     e.shake = Math.max(0, e.shake - dt * 2.2)
     e.cam.position.copy(e.pos)
     e.cam.position.y += Math.sin(this.t * 47) * e.shake * 0.35

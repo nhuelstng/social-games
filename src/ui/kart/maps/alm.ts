@@ -1,4 +1,5 @@
 // The valley in autumn: village, maypole, lake with beer garden, pasture, castle.
+import { blots, strands, strawBale } from '../grounds'
 import { smooth, type Spot3, G, M, S } from '../kit'
 import { buildCow, C, petals } from '../models'
 import { bandStand, beerTable, castle, chestnut, church, flagLine, folk, hayBale, house, maypole, spruce } from '../props'
@@ -15,14 +16,22 @@ export const alm: MapLook = {
   peaks: { top: '#ffffff', rock: '#8fa2b8', foot: '#5f8f73', snowline: 0.55 },
   road: { base: '#dccfae', rut: '178,154,112', pebbles: ['#c4b48d', '#efe6cd', '#b3a27b'], verge: '#6b9c3c', kerb: ['#fbf7ea', '#1f5fae'], rail: '#c98f52' },
   banner: { front: 'Almabtrieb', back: 'Pfiat di!' },
+  soft: { paint: blots('#6b4a28', ['#59391c', '#7d5a34', '#4d3218'], 70), dust: '#6b4a28' },
+  wild: strands('#7da945', ['#93b95a', '#5f8c33', '#a9c46a', '#6f9c3c'], 300, 0.09, 4),
+  pit: { wall: '#93a29a', water: '#3f9ec9', says: 'Über d’ Kantn!', splash: ['#ffffff', '#8fd3e0'] },
+  roller: { build: () => strawBale(1.4), says: 'Rolled over by a bale' },
   dust: '#efe4c6',
   crosser: { build: buildCow, voice: 'zenzi', says: 'Cows have right of way' },
 
   decor(site) {
+    site.sign(0.232, -13.5, 'Heuballn', 'Kemma von oba', '#7a2a1c')
+    site.sign(0.342, -13.5, 'Koa Zaun', 'Nur a Aussicht', '#a3202b')
+    site.sign(0.753, -13.5, 'Badeplatz', 'Ned mitm Traktor', '#17417f')
+    site.sign(0.88, 13.5, 'Abkürzung', 'Bloß mit Schwung', '#2f6b34')
     const { rnd, many } = site
     const yaw = () => rnd() * 6
     // village
-    for (const f of [0.965, 0.982, 0.024, 0.05, 0.9]) site.place(flagLine(FENCE * 2 + 1.5), f, 0)
+    for (const f of [0.965, 0.982, 0.024, 0.05, 0.952]) site.place(flagLine(FENCE * 2 + 1.5), f, 0)
     const walls = [C.white, C.cream, S('#f7d9a8'), S('#dfeaf0')]
     const HOUSES = [[0.925, -20, 9], [0.948, 21, 10], [0.972, -22, 11], [0.018, 22, 9], [0.036, -20, 9], [0.062, 21, 10], [0.088, -20, 8]]
     HOUSES.forEach(([f, lat, w], i) => site.place(house(w, w * 0.63, 9, walls[i % 4]), f, lat, (Math.sign(lat) * Math.PI) / 2, -0.2))
@@ -44,7 +53,7 @@ export const alm: MapLook = {
 
     site.tunnel(0.589, 0.6135, ['Obacht!', 'Hint geht’s abi', '#7a2a1c'])
     site.sign(0.1, -13.5, 'Pfiat eich!', 'Schee war’s')
-    site.sign(0.895, 13.5, 'Grüß Gott', 'Bitte Schritt fahren')
+    site.sign(0.895, -13.5, 'Grüß Gott', 'Bitte Schritt fahren')
     site.sign(0.312, 13.5, 'Heihupfa', 'Mittn auffe!', '#7a2a1c')
     site.sign(0.395, 13.5, 'Kuahweide', 'De ham Vorfahrt', '#2f6b34')
     site.sign(0.545, -13.5, 'Weißwurstäquator', 'Ab hier wird gschmatzt', '#7a2a1c')

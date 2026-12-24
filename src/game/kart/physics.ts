@@ -1,8 +1,9 @@
 // Arcade kart handling. One fixed step at a time, no randomness: every device
 // runs this for its own kart, the host runs it for the bots.
 import type { Stats } from './catalog'
-import { block, carry, gravity, onIce, soak, type SpecialMoment, touch } from './special'
-import { HALF, type Track, VERGE } from './track'
+import { fall, falling } from './fall'
+import { block, carry, gravity, onIce, type SpecialMoment, touch } from './special'
+import { FENCE, HALF, type Track } from './track'
 
 export const DT = 1 / 60
 export const G = 26
@@ -33,7 +34,7 @@ export interface Kart {
   /** Rang the yodel in mid-air: small boost on landing. */
   trick: boolean
   steer: number
-  /** Seconds left at the bottom of a beer vat. */
+  /** Seconds until you are back on the road after falling off it. */
   sunk: number
   s: number
   lat: number
@@ -54,15 +55,23 @@ export interface Road {
   flowers: number
   /** Bots get a nudge here to stay near the players. */
   pace?: number
+  /** Somebody's mustard is on the road here. */
+  sticky?: boolean
   /** Race time, ms: some courses have something that moves by it. */
   ms: number
 }
 /** What happened during a step, for sounds and rumble. */
-export type Moment = 'hop' | 'bell1' | 'bell2' | 'bell3' | 'boost' | 'fence' | 'air' | 'land' | 'yodel' | SpecialMoment
+export type Moment = 'hop' | 'bell1' | 'bell2' | 'bell3' | 'boost' | 'fence' | 'air' | 'land' | 'yodel' | 'slow' | FallMoment | SpecialMoment
+/** Over the edge, on or in what is down there, caught by the hook, let go above the road. */
+export type FallMoment = 'fall' | 'splash' | 'plop' | 'hooked' | 'back'
 
 export const TIERS = [0.75, 1.65, 2.8]
 /** Speed lost per second while leaning on the fence. */
 const SCRAPE = 8
+/** Top speed beside the road, on rough land behind it, and on soft ground. */
+const GRASS = 0.55
+const WILD = 0.45
+const SOFT = 0.5
 const TIER_BOOST = [0.7, 1.25, 2.0]
 export const FLOWER_TOP = 0.008
 export const MAX_FLOWERS = 10
@@ -81,7 +90,7 @@ export function boost(k: Kart, seconds: number, power = 1.32) {
   k.power = Math.max(power, k.boost > 0 ? k.power : 0)
 }
 export function spinOut(k: Kart, seconds = 1.25) {
-  if (k.star > 0) return
+  if (k.star > 0 || k.sunk > 0) return
   k.spin = seconds
   k.drift = 0
   k.charge = 0
@@ -91,7 +100,7 @@ export function spinOut(k: Kart, seconds = 1.25) {
 export function step(k: Kart, i: Input, r: Road, dt = DT): Moment[] {
   const out: Moment[] = []
   const { stats, track, ms } = r
-  if (soak(k, track, dt, out)) return out
+  if (falling(k, track, dt, out)) return out
   const icy = onIce(track, k)
   const spinning = k.spin > 0
   k.spin = Math.max(0, k.spin - dt)
@@ -136,13 +145,14 @@ export function step(k: Kart, i: Input, r: Road, dt = DT): Moment[] {
   k.slip += (slip - k.slip) * Math.min(1, dt * 9)
 
   // ---- speed
-  const grass = Math.abs(k.lat) > HALF && !k.air
+  const mire = !k.air && (r.sticky || track.softAt(k.s, k.lat)), grass = !k.air && (mire || Math.abs(k.lat) > HALF)
+  const rough = mire ? SOFT : Math.abs(k.lat) > FENCE ? WILD : GRASS
   let top = stats.top * (1 + FLOWER_TOP * Math.min(MAX_FLOWERS, r.flowers)) * (r.pace ?? 1)
   if (k.star > 0) top *= 1.16
   if (k.boost > 0) {
     top *= k.power
     k.boost -= dt
-  } else if (grass && k.star <= 0) top *= 0.55
+  } else if (grass && k.star <= 0) top *= rough
   const here = track.spotAt(k.s)
   if (!k.air) top *= 1 - here.slope * (0.55 + 0.5 * stats.weight)
   if (spinning) k.v *= Math.exp(-dt * 2.6)
@@ -162,8 +172,14 @@ export function step(k: Kart, i: Input, r: Road, dt = DT): Moment[] {
   let at = track.locate(k.x, k.z, k.s)
 
   // ---- fence: slide along it, lose speed by how squarely you hit it
-  const edge = HALF + VERGE - KART_R * 0.6
-  if (Math.abs(at.lat) > edge) {
+  const edge = track.edge(at.s, at.lat) - KART_R * 0.6, gone = track.openAt(at.s, at.lat)
+  if (gone && Math.abs(at.lat) > FENCE) {
+    fall(k)
+    out.push('fall')
+    enter(k, track, at)
+    return out
+  }
+  if (!gone && Math.abs(at.lat) > edge) {
     const side = Math.sign(at.lat), p = track.spotAt(at.s, side * edge)
     k.x = p.x
     k.z = p.z
@@ -185,11 +201,8 @@ export function step(k: Kart, i: Input, r: Road, dt = DT): Moment[] {
     at = { s: at.s, lat: side * edge }
   }
   at = block(k, track, at, ms, out)
-  const ds = track.gapS(k.s, at.s)
-  if (ds > 0 && at.s < k.s) k.lap++
-  if (ds < 0 && at.s > k.s) k.lap--
-  k.s = at.s
-  k.lat = at.lat
+  if (mire !== (r.sticky || track.softAt(at.s, at.lat)) && !mire && !k.air && k.boost <= 0 && k.star <= 0 && k.v > 10) out.push('slow')
+  enter(k, track, at)
 
   // ---- height
   const ground = track.spotAt(k.s).y, wasAir = k.air
@@ -220,8 +233,21 @@ export function step(k: Kart, i: Input, r: Road, dt = DT): Moment[] {
       k.y = ground
     }
   }
+  if (!k.air && track.holeAt(k.s, k.lat, 0.6)) {
+    fall(k, 0.35)
+    out.push('fall')
+    return out
+  }
   touch(k, track, ms, dt, wasAir && !k.air, out)
   return out
+}
+/** Move on along the road, counting laps. */
+function enter(k: Kart, track: Track, at: { s: number; lat: number }) {
+  const ds = track.gapS(k.s, at.s)
+  if (ds > 0 && at.s < k.s) k.lap++
+  if (ds < 0 && at.s > k.s) k.lap--
+  k.s = at.s
+  k.lat = at.lat
 }
 
 export interface Body {

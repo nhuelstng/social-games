@@ -6,7 +6,7 @@ import { type Mind, newMind, think } from './bot'
 import { ITEMS, vehicle, type ItemId } from './catalog'
 import { decodeKart, decodePing, decodeSnapshot, encodeKart, encodePing, encodeSnapshot, PKT, type KartNet, type ShotNet, type SlotNet, type Snapshot } from './codec'
 import { boost, bump, DT, gridKart, type Input, type Kart, type Moment, spinOut, step, tierOf, wrapA } from './physics'
-import { fromNet, HostRace, type RaceEvent, type RaceRequest, toNet } from './sim'
+import { fromNet, held, HostRace, PUDDLE, pulled, type RaceEvent, type RaceRequest, SHOT_TYPES, toNet } from './sim'
 import { trackOf } from './maps'
 import type { Track } from './track'
 import { type BotLevel, type KartIntent, ownerOf, type Race, seatOf } from './types'
@@ -34,6 +34,9 @@ export interface Shown {
   air: boolean
   star: boolean
   foam: boolean
+  /** On the hook, or on the way down to where it gets them. */
+  hung: boolean
+  guard: boolean
   flowers: number
   s: number
   lap: number
@@ -198,6 +201,12 @@ export class RaceRuntime {
     if (broadcast) this.d.rt.event({ ...e, n: this.race.n })
     const hit = e.t === 'hit' && this.drivers.find((d) => d.racer === e.r)
     if (hit && !this.host?.slots[e.r].hostDriven && hit.kart.star <= 0) spinOut(hit.kart)
+    if (e.t === 'pull')
+      for (const d of this.drivers) {
+        if (this.host?.slots[d.racer].hostDriven) continue
+        if (d.racer === e.by) pulled(d.kart, e.r >= 0)
+        if (d.racer === e.r) held(d.kart)
+      }
     this.onHappening({ kind: 'event', e }, -1)
   }
 
@@ -208,7 +217,7 @@ export class RaceRuntime {
     s.slots.forEach((n, i) => {
       const old = this.last[i]
       if (old && n.t === old.t) return void (this.last[i] = { ...n, turn: old.turn })
-      if (old && n.t < old.t && n.epoch === old.epoch) return void (this.last[i] = { ...old, item: n.item, uses: n.uses, rolling: n.rolling, flowers: n.flowers, foam: n.foam, star: n.star })
+      if (old && n.t < old.t && n.epoch === old.epoch) return void (this.last[i] = { ...old, item: n.item, uses: n.uses, rolling: n.rolling, flowers: n.flowers, foam: n.foam, star: n.star, guard: n.guard })
       const dt = old ? (n.t - old.t) / 1000 : 0
       this.last[i] = { ...n, turn: dt > 0.01 && dt < 0.5 ? wrapA(n.dir - old.dir) / dt : 0 }
     })
@@ -254,7 +263,7 @@ export class RaceRuntime {
     const i = auto ? think(this.track, kart, d.mind, t, 'wild', this.rng, this.track.allCrossers(t)) : input
     const lap = kart.lap
     d.before = { ...kart }
-    for (const m of step(kart, i, { track: this.track, stats, ms: t, flowers: this.slots[d.racer]?.flowers ?? 0 })) this.tell({ kind: 'moment', m }, m, d, n, t)
+    for (const m of step(kart, i, { track: this.track, stats, ms: t, flowers: this.slots[d.racer]?.flowers ?? 0, sticky: this.shots.some((h) => SHOT_TYPES[h.type] === 'senf' && Math.hypot(h.x - kart.x, h.z - kart.z) < PUDDLE) })) this.tell({ kind: 'moment', m }, m, d, n, t)
     if (kart.lap > lap && kart.lap > 1 && kart.lap <= race.laps) this.onHappening({ kind: 'lap', lap: kart.lap }, n)
     if (kart.lap > race.laps && d.finishedMs === null) {
       d.finishedMs = race.finished[d.racer] ?? t
@@ -309,7 +318,7 @@ export class RaceRuntime {
       const o = this.shown[i]
       const own = this.drivers.find((d) => d.racer === i)
       if (own && own.epoch >= 0) {
-        this.shown[i] = { ...show(this.between(own)), foam: n.foam > 0, star: own.kart.star > 0, flowers: n.flowers }
+        this.shown[i] = { ...show(this.between(own)), foam: n.foam > 0, guard: n.guard, star: own.kart.star > 0, flowers: n.flowers }
         return
       }
       const age = Math.max(0, Math.min(MAX_GUESS_S, (this.ms - n.t) / 1000)) * (this.ms > 0 ? 1 : 0)
@@ -339,6 +348,8 @@ export class RaceRuntime {
         air: n.air,
         star: n.star > 0,
         foam: n.foam > 0,
+        hung: n.hung,
+        guard: n.guard,
         flowers: n.flowers,
         s: at.s,
         lap: n.lap + (this.track.gapS(n.s, at.s) > 0 && at.s < n.s ? 1 : 0),
@@ -400,7 +411,7 @@ export class RaceRuntime {
 
   useItem(back: boolean, n = 0) {
     const it = this.item(n), d = this.drivers[n]
-    if (!it || it === 'rolling' || d.kart.spin > 0 || d.finishedMs !== null || this.ms < 0) return
+    if (!it || it === 'rolling' || d.kart.spin > 0 || d.kart.sunk > 0 || d.finishedMs !== null || this.ms < 0) return
     // My own speed must react to my own tap, not to an echo from the host.
     if (it.id === 'foehn') boost(d.kart, 2.4, 1.42)
     if (it.id === 'schnupf') boost(d.kart, 1.0, 1.42)
@@ -419,6 +430,6 @@ export class RaceRuntime {
 }
 
 function show(k: Kart): Shown {
-  return { x: k.x, y: k.y, z: k.z, dir: k.dir, yaw: k.dir + k.slip, v: k.v, steer: k.steer, drift: k.drift, tier: tierOf(k.charge), boosting: k.boost > 0, spinning: k.spin > 0, air: k.air, star: k.star > 0, foam: false, flowers: 0, s: k.s, lap: k.lap }
+  return { x: k.x, y: k.y, z: k.z, dir: k.dir, yaw: k.dir + k.slip, v: k.v, steer: k.steer, drift: k.drift, tier: tierOf(k.charge), boosting: k.boost > 0, spinning: k.spin > 0, air: k.air, star: k.star > 0, foam: false, hung: k.sunk > 0, guard: false, flowers: 0, s: k.s, lap: k.lap }
 }
 export type { KartNet }

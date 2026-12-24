@@ -7,9 +7,9 @@ import { decodeKart, decodeSnapshot, encodeKart, encodeSnapshot, type Snapshot }
 import { COUNTDOWN_MS, createKartRoom, reduce, STRAGGLER_MS } from './kart'
 import { DT, gridKart as gridOn, type Input, type Kart, type Road, spinOut, step as stepOn, TIERS, wrapA } from './physics'
 import { RaceRuntime } from './race'
-import { HostRace, type RaceEvent, toNet } from './sim'
+import { HostRace, PUDDLE, type RaceEvent, toNet } from './sim'
 import { trackOf } from './maps'
-import { HALF } from './track'
+import { HALF, Track } from './track'
 import type { KartIntent, KartState, KartView } from './types'
 
 // Everything here runs on the first map; what holds for every map is in maps.test.ts.
@@ -17,7 +17,6 @@ const T = trackOf('alm')
 const spotAt = T.spotAt.bind(T), wrapS = T.wrapS.bind(T), progress = T.progress.bind(T)
 const gridKart = (slot: number) => gridOn(T, slot)
 const step = (k: Kart, i: Input, r: Omit<Road, 'track'>, dt?: number) => stepOn(k, i, { track: T, ...r }, dt)
-const think = (...a: Parameters<typeof thinkOn> extends [unknown, ...infer R] ? R : never) => thinkOn(T, ...a)
 
 const env = { now: 1000, rng: () => 0.42 }
 const act = (s: KartState, by: string, intent: KartIntent, now = 1000) => reduce(s, { type: 'intent', by, intent }, { ...env, now })
@@ -76,13 +75,15 @@ describe('driving', () => {
     expect(star.spin).toBe(0)
   })
   it('keeps vehicles within a few percent of each other', () => {
+    // On a bare road: which of them meets a rolling bale is luck.
+    const T = new Track({ ...trackOf('alm').def, soft: [], specials: trackOf('alm').def.specials.slice(0, 1) })
     const times = VEHICLES.map((v) => {
       const k = gridKart(0), m = newMind(() => 0.5)
       let t = 0
-      for (; k.lap < 4; t += DT) step(k, think(k, m, t * 1000, 'wild', () => 0.5), { stats: v.stats, ms: t * 1000, flowers: 0 })
+      for (; k.lap < 4; t += DT) stepOn(k, thinkOn(T, k, m, t * 1000, 'wild', () => 0.5), { track: T, stats: v.stats, ms: t * 1000, flowers: 0 })
       return t
     })
-    expect(Math.max(...times) / Math.min(...times)).toBeLessThan(1.05)
+    expect(Math.max(...times) / Math.min(...times)).toBeLessThan(1.04)
   })
   it('only drives while you accelerate, and rolls to a stop without', () => {
     const still = run(gridKart(0), 3, () => ({ steer: 0, drift: false, gas: false, brake: false })).k
@@ -135,15 +136,18 @@ describe('packets', () => {
     for (const f of ['t', 'drift', 'boosting', 'spinning', 'air', 'lap', 'epoch', 'tier'] as const) expect(d[f]).toBe(k[f])
     for (const f of ['x', 'y', 'z', 'dir', 'v', 'slip', 's', 'steer'] as const) expect(d[f]).toBeCloseTo(k[f], 1)
     expect(decodeKart(encodeKart(7, 5, k, T.len), 8, T.len)).toBeNull()
+    // On the hook, with every tier of bells.
+    for (const hung of [true, false]) for (const tier of [0, 1, 2, 3]) expect(decodeKart(encodeKart(7, 5, { ...k, hung, tier }, T.len), 7, T.len)).toMatchObject({ hung, tier })
   })
   it('round-trips a full snapshot in under a kilobyte and rejects junk', () => {
     const h = new HostRace(T, Array.from({ length: 8 }, (_, i) => ({ id: `bot:${i}`, name: 'x', bot: true, driver: DRIVERS[i].id, vehicle: VEHICLES[i].id })), 'wild', 9, () => {})
     for (let n = 0; n < 60 * 30; n++) h.step((n * 1000) / 60, {})
+    h.slots[2].guard = 9
     const s = h.snapshot()
     const b = encodeSnapshot(1, s, T.len)
     expect(b.length).toBeLessThan(1000)
     const d = decodeSnapshot(b, 1, T.len) as Snapshot
-    expect(d.slots.map((x) => [x.item, x.uses, x.flowers, x.rolling, x.hostDriven])).toEqual(s.slots.map((x) => [x.item, x.uses, x.flowers, x.rolling, x.hostDriven]))
+    expect(d.slots.map((x) => [x.item, x.uses, x.flowers, x.rolling, x.hostDriven, x.guard])).toEqual(s.slots.map((x) => [x.item, x.uses, x.flowers, x.rolling, x.hostDriven, x.guard]))
     expect(d.shots.map((x) => [x.id, x.type])).toEqual(s.shots.map((x) => [x.id, x.type]))
     expect(d.boxes).toEqual(s.boxes)
     expect(d.flowers).toEqual(s.flowers)
@@ -228,6 +232,112 @@ describe('items', () => {
     expect(h.slots.map((s) => s.foam > 0)).toEqual([false, false, true, false])
     expect(h.hit(3, 'knoedel', 0)).toBe(false)
     expect(hits(events)).toEqual([])
+  })
+  it('three beer mats fly one by one, and never come back off the fence', () => {
+    const { h, events, put, give, go } = race(3)
+    put(0, 40), put(1, 62), put(2, 400)
+    give(0, 'filzl')
+    h.slots[0].uses = 3
+    go(0.05)
+    h.use(0, false)
+    expect(h.slots[0]).toMatchObject({ uses: 2 })
+    go(1, 1050)
+    expect(hits(events)).toEqual([1])
+    // Thrown square at the fence it is gone, where a Knödel would bounce.
+    h.slots[0].kart.dir += Math.PI / 2
+    h.use(0, false)
+    expect(h.snapshot().shots.filter((x) => x.type === 6)).toHaveLength(1)
+    go(0.8, 2100)
+    expect(h.snapshot().shots.filter((x) => x.type === 6)).toHaveLength(0)
+    expect(h.slots[0].item).toBeGreaterThanOrEqual(0)
+  })
+  it('three cockerels run about ahead of the thrower and stay on the road', () => {
+    const { h, put, give, go } = race(2)
+    put(0, 40), put(1, 700)
+    give(0, 'hendl')
+    go(0.05)
+    h.use(0, false)
+    expect(h.snapshot().shots).toHaveLength(3)
+    for (let q = 0; q < 10; q++) {
+      go(1, 1050 + q * 1000)
+      for (const x of h.snapshot().shots) expect(Math.abs(T.locate(x.x, x.z).lat)).toBeLessThan(HALF)
+    }
+    const at = T.locate(h.snapshot().shots[0].x, h.snapshot().shots[0].z).s
+    expect(at).toBeGreaterThan(60)
+  })
+  it('the Wachdackl bites off one hit and is gone', () => {
+    const { h, events, put, give, go } = race(2)
+    put(0, 40), put(1, 700)
+    give(0, 'dackel')
+    go(0.05)
+    h.use(0, false)
+    expect(h.snapshot().slots[0].guard).toBe(true)
+    expect(h.hit(0, 'wurst', 1)).toBe(false)
+    expect(events.at(-1)).toEqual({ t: 'guard', r: 0, by: 1 })
+    expect(h.snapshot().slots[0].guard).toBe(false)
+    go(3, 1050)
+    expect(h.hit(0, 'wurst', 1)).toBe(true)
+  })
+  it('mustard slows whoever is in it, and nobody spins', () => {
+    const slow = (mustard: boolean) => {
+      const { h, events, put, give, go } = race(2)
+      put(0, 60), put(1, 40)
+      h.racers[1] = { ...h.racers[1], bot: true }
+      give(0, 'senf')
+      go(0.05)
+      if (mustard) h.use(0, false)
+      const k = h.slots[1].kart, input = { steer: 0, drift: false, gas: true, brake: false }
+      Object.assign(k, { v: 26 })
+      // The host tells a kart that it stands in mustard by where the puddle is.
+      const puddles = h.snapshot().shots.map((x) => ({ x: x.x, z: x.z }))
+      for (let t = 0; t < 1; t += DT) stepOn(k, input, { track: T, stats: vehicle('tub').stats, ms: 0, flowers: 0, sticky: puddles.some((p) => Math.hypot(p.x - k.x, p.z - k.z) < PUDDLE) })
+      expect(hits(events)).toEqual([])
+      return k.v
+    }
+    expect(slow(true)).toBeLessThan(slow(false) - 1.5)
+  })
+  it('Fingerhakln pulls the next one ahead back and you forward', () => {
+    const { h, events, put, give, go } = race(3)
+    put(0, 40, 0, 20), put(1, 80, 0, 24), put(2, 400, 0, 24)
+    h.slots[0].hostDriven = h.slots[1].hostDriven = true
+    give(0, 'hakl')
+    h.use(0, false)
+    expect(events.at(-1)).toEqual({ t: 'pull', r: 1, by: 0 })
+    expect(h.slots[1].kart.v).toBe(12)
+    expect(h.slots[0].kart.boost).toBeGreaterThan(1.5)
+    // Nobody within reach: only a small push.
+    put(1, 200)
+    go(0.05)
+    Object.assign(h.slots[0].kart, { boost: 0 })
+    give(0, 'hakl')
+    h.use(0, false)
+    expect(events.at(-1)).toEqual({ t: 'pull', r: -1, by: 0 })
+    expect(h.slots[0].kart.boost).toBeLessThan(1)
+  })
+  it('the Goaßl takes the item of the next one ahead, and stays with you if nobody has one', () => {
+    const { h, events, put, give } = race(3)
+    put(0, 40), put(1, 80), put(2, 400)
+    give(0, 'goassl')
+    h.use(0, false)
+    expect(events.at(-1)).toMatchObject({ t: 'snatch', r: -1, by: 0 })
+    expect(ITEMS[h.slots[0].item].id).toBe('goassl')
+    give(1, 'wurst')
+    give(2, 'filzl')
+    h.use(0, false)
+    expect(events.at(-1)).toEqual({ t: 'snatch', r: 1, by: 0, item: 'wurst' })
+    expect(h.slots.map((q) => ITEMS[q.item]?.id)).toEqual(['wurst', undefined, 'filzl'])
+  })
+  it('costs two flowers to go over the edge, once', () => {
+    const { h, put, go } = race(2)
+    put(0, 40), put(1, 700)
+    h.slots[0].flowers = 5
+    go(0.05)
+    const n = (t: number, hung: boolean) => h.receive(0, { ...toNet({ ...h.slots[0].kart, sunk: hung ? 1 : 0 }, t, h.slots[0].epoch) })
+    n(2000, true), n(2050, true), n(2100, true)
+    expect(h.slots[0].flowers).toBe(3)
+    expect(h.hit(0, 'wurst', 1)).toBe(false)
+    n(2150, false), n(2200, true)
+    expect(h.slots[0].flowers).toBe(1)
   })
   it('gives the strong stuff to the back of the field', () => {
     const count = (place: number) => {
@@ -376,7 +486,7 @@ describe('whole races over the network', () => {
         const s = r.shown[r.mine]
         // How much this step differs from the one before. Being shoved aside is fine, twitching is not.
         const step: [number, number] = [s.x - p.x, s.z - p.z]
-        if (v && r.ms > 1500) jolts.push(Math.hypot(step[0] - v[0], step[1] - v[1]))
+        if (v && r.ms > 1500 && !(r.ms - bumps.at(-1)! < 500)) jolts.push(Math.hypot(step[0] - v[0], step[1] - v[1]))
         v = step
         p = s
       }

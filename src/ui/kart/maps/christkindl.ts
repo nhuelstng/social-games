@@ -1,9 +1,11 @@
 // Nuremberg in Advent: the little town of cloth and wood under the castle.
 import * as THREE from 'three'
+import { blots, wheel } from '../grounds'
 import { bake, box, cone, cyl, G, GLOW, L, lathe, live, M, S, shape, slab, smooth, sph, type Spot3, TAU, TEX, torus, tube } from '../kit'
 import { C } from '../models'
 import { folk, LIT, signTex, snowman, spruce } from '../props'
 import { halos, lights, moon, snowfall, stars } from '../sky'
+import { PENDULUM } from '../specials'
 import { FENCE, type MapLook } from '../world'
 
 const SAND = S('#b98a6a'), SAND2 = S('#a87858'), TILE = L('#a3432f'), BEAM = S('#5a3320'), WARM = GLOW('#ffcf7a'), BULBS = ['#ffe08a', '#fff3c4', '#ffb35c'].map(GLOW)
@@ -187,6 +189,27 @@ function ginger() {
   return g
 }
 
+/** A gingerbread the size of a cartwheel, with almonds. */
+function lebkuchen() {
+  const g = wheel(1.5, 0.6, S('#7a4420'), S('#8f5428'))
+  for (const s of [-1, 1]) {
+    M(g, torus(1.3, 0.09, 5, 24), C.white, [s * 0.32, 0, 0], [0, Math.PI / 2, 0])
+    for (let i = 0; i < 5; i++) M(g, sph(0.32, 8, 6), C.cream, [s * 0.32, Math.cos(i * 1.257) * 0.62, Math.sin(i * 1.257) * 0.62], [-i * 1.257, 0, 0], [0.3, 1.25, 0.65])
+    M(g, sph(0.2, 8, 6), C.red, [s * 0.36, 0, 0])
+  }
+  return g
+}
+/** A glass ball off a very big tree, on a ribbon. */
+function bauble() {
+  const g = G(), y = -PENDULUM, red = new THREE.MeshPhongMaterial({ color: '#c0202e', shininess: 90, specular: '#ffd0d0' })
+  M(g, cyl(0.09, 0.09, PENDULUM - 1.9, 6), C.gold, [0, y / 2 + 0.95, 0])
+  M(g, sph(1.7, 22, 16), red, [0, y, 0])
+  M(g, cyl(0.42, 0.5, 0.45, 12), C.gold, [0, y + 1.8, 0])
+  M(g, torus(1.68, 0.09, 6, 28), C.gold, [0, y, 0], [Math.PI / 2, 0, 0])
+  for (let i = 0; i < 9; i++) for (const s of [-1, 1]) M(g, sph(0.15, 6, 5), C.white, [Math.cos(i * 0.698) * 1.6, y + s * 0.6, Math.sin(i * 0.698) * 1.6])
+  return g
+}
+
 export const christkindl: MapLook = {
   sky: [[0, '#101a46'], [0.38, '#2c3a7a'], [0.6, '#7a5f92'], [0.7, '#d99a7c']],
   fog: ['#8f7f9f', 120, 680],
@@ -212,10 +235,19 @@ export const christkindl: MapLook = {
   },
   frost: '#f3f6ff',
   banner: { front: 'Christkindlesmarkt', back: 'Drei im Weggla, bidde', bg: '#7a1f28' },
+  soft: { paint: blots('#7c1f38', ['#9a2f4b', '#651529', '#b34a63', '#5a1024'], 60, 0.08), dust: '#9a2f4b' },
+  wild: blots('#e6ebf8', ['#fafbff', '#d0d8ec', '#dbe2f3'], 60, 0.13),
+  pit: { wall: '#b08a63', water: '#2c4a63', says: 'Into the Pegnitz!', splash: ['#ffffff', '#9ab8cc'] },
+  roller: { build: lebkuchen, says: 'Elisenlebkuchen, a whole one' },
+  pendulum: { build: bauble, says: 'Kling, Glöckchen' },
   dust: '#f4f7ff',
   crosser: { build: () => bake(zwetschgenmann()), voice: 'kramperl', says: 'You flattened a prune man' },
 
   decor(site) {
+    site.sign(0.186, 13.5, 'Lebkuchen', 'Rolld oafach davo', '#7a1f28')
+    site.sign(0.297, 13.5, 'Christbaumkugel', 'Aweng schwer', '#17417f')
+    site.sign(0.698, 13.5, 'Pegnitz', 'Ka Brüggn, ka Zaun', '#17417f')
+    site.sign(0.426, -13.5, 'Glühwein', 'Verschütt. Schad.', '#7a1f28')
     const { rnd, many } = site
     stars(site, 0.25)
     moon(site)
@@ -248,7 +280,7 @@ export const christkindl: MapLook = {
     site.street(homes, 0.9, 0.998, { gap: 5, back: 10, sides: [-1] })
     site.street(homes, 0.003, 0.06, { gap: 5, back: 10, sides: [-1] })
 
-    const lit = [0.915, 0.94, 0.965, 0.985, 0.022, 0.045, 0.068, 0.09, 0.19, 0.25, 0.43, 0.56, 0.65, 0.75, 0.82]
+    const lit = [0.915, 0.94, 0.965, 0.985, 0.022, 0.045, 0.068, 0.09, 0.19, 0.25, 0.43, 0.56, 0.615, 0.775, 0.82]
     for (const f of lit) site.place(lights(FENCE * 2 + 1.5, ['#ffe08a', '#fff3c4']), f, 0)
     halos(site, site.row(lit.flatMap((f): [number, number][] => [[f, -FENCE - 2], [f, FENCE + 2]])).map(([x, y, z]) => [x, y + 0.3, z, 4.4]))
     for (const [f, lat] of [[0.105, 13], [0.3, -13], [0.63, -13], [0.8, 13]]) site.place(ginger(), f, lat)

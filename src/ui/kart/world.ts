@@ -4,15 +4,19 @@
 import * as THREE from 'three'
 import type { DriverId } from '../../game/kart/catalog'
 import type { RaceRuntime } from '../../game/kart/race'
-import { HALF, type Track, VERGE } from '../../game/kart/track'
+import { FENCE, HALF, type Open, type Track } from '../../game/kart/track'
 import { bake, box, canvasTex, clamp, cyl, frost, G, M, rbox, rng, S, type Scatter, scatter, shape, slab, smooth, type Spot3, TAU, TEX, type V } from './kit'
+import { hazards } from './hazards'
 import { buildFlower, C, wreath } from './models'
 import { rauten, signBoard, signTex } from './props'
-import { buildSpecial, type Moving } from './specials'
+import { buildSpecials, type Moving } from './specials'
 
-export const FENCE = HALF + VERGE
+export { FENCE }
 const SIZE = 640
+/** How wide the drop beside an open edge is before the land comes up again. */
+const pitWidth = (o: Open) => (o.wet || o.deep < 10 ? 14 : 28)
 
+type Paint = (x: CanvasRenderingContext2D, w: number, h: number) => void
 export interface MapLook {
   /** Colours from straight up (0) to the horizon (0.7). */
   sky: [number, string][]
@@ -42,6 +46,18 @@ export interface MapLook {
     /** Boards of the ramps. */
     planks?: [string, string]
     base: string; rut: string; pebbles: string[]; verge: string; kerb: [string, string]; rail: string }
+  /** Slow ground on the road, a square that repeats every 7 m, and what it throws up. */
+  soft: { paint: Paint; dust: string }
+  /** The rough land beside the road, a square of 9 m. */
+  wild: Paint
+  /** Where the fence is missing: the wall down, what lies at the bottom if it is wet, and what you read on the way. */
+  pit: { wall: string; water?: string; says: string; splash: string[] }
+  /** Holes in the road: how it looks inside, and the rim. */
+  hole?: { inside: string; rim: string }
+  /** What comes rolling, the size of its rule, with the middle at the origin. */
+  roller?: { build(): THREE.Object3D; says: string }
+  /** What swings, hanging `PENDULUM` metres below the origin. */
+  pendulum?: { build(): THREE.Object3D; says: string }
   /** Lays snow on every model. */
   frost?: string
   banner: { front: string; back: string; bg?: string; frame?: string }
@@ -85,12 +101,24 @@ export class Site {
   }
   /** Put one model beside (or over) the road, turned along it. Further out it stands on the land. */
   place<T extends THREE.Object3D>(o: T, f: number, lat: number, yaw = 0, y = 0): T {
+    lat = this.out(f, lat)
     const p = this.at(f, lat), out = Math.abs(lat) - FENCE > 5
     // The lowest corner decides, so nothing hovers on a slope.
     const floor = out ? Math.min(...[[0, 0], [4, 4], [4, -4], [-4, 4], [-4, -4]].map(([a, b]) => this.ground(p.x + a, p.z + b))) : p.y - this.track.rampAt(f * this.track.len)
     o.position.set(p.x, floor + y, p.z)
     o.rotation.y = Math.atan2(p.tx, p.tz) + yaw
     return this.put(o)
+  }
+  /** Behind the fence stays behind the fence where that stands further out. */
+  private out(f: number, lat: number) {
+    return Math.abs(lat) > HALF ? lat + Math.sign(lat) * (this.track.edge(f * this.track.len, lat) - FENCE) : lat
+  }
+  /** Where there is nothing to stand on. */
+  over(x: number, z: number) {
+    if (!this.track.def.open) return false
+    const n = this.track.locate(x, z)
+    const pit = Math.abs(n.lat) > FENCE - 0.5 && this.track.openAt(n.s, n.lat)
+    return !!pit && Math.abs(n.lat) < FENCE + pitWidth(pit) + 6
   }
   /** Keep the ground around a point free. */
   reserve(x: number, z: number, r: number) {
@@ -107,11 +135,11 @@ export class Site {
     const size = new THREE.Box3().setFromObject(model).getBoundingSphere(new THREE.Sphere()).radius
     for (const im of scatter(this.root, model, spots, opt)) this.add(im, im.boundingSphere!.center, im.boundingSphere!.radius, size)
   }
-  /** Spots beside the road for `scatter`, standing on the ground. */
+  /** Spots beside the road for `scatter`, standing on the ground. Left out where there is none. */
   row(list: [f: number, lat: number, scale?: number, yaw?: number][]): Spot3[] {
-    return list.map(([f, lat, scale = 1, yaw = 0]) => {
-      const q = this.at(f, lat)
-      return [q.x, this.ground(q.x, q.z), q.z, scale, Math.atan2(q.tx, q.tz) + yaw]
+    return list.flatMap(([f, lat, scale = 1, yaw = 0]): Spot3[] => {
+      const q = this.at(f, this.out(f, lat))
+      return this.over(q.x, q.z) ? [] : [[q.x, this.ground(q.x, q.z), q.z, scale, Math.atan2(q.tx, q.tz) + yaw]]
     })
   }
   /** Random free points on dry land, `min` to `max` metres from the road. Call it after placing the big things. */
@@ -120,7 +148,7 @@ export class Site {
     for (let q = 0; q < count * 30 && out.length < count; q++) {
       const s = track.spotAt(rnd() * track.len), a = rnd() * TAU, d = min + rnd() * (max - min), x = s.x + Math.cos(a) * d, z = s.z + Math.sin(a) * d
       const n = track.locate(x, z), r = track.spotAt(n.s)
-      if (Math.hypot(r.x - x, r.z - z) >= min && this.free(x, z) && ok(x, z)) out.push([x, this.ground(x, z), z])
+      if (Math.hypot(r.x - x, r.z - z) >= min + track.edge(n.s, n.lat) - FENCE && this.free(x, z) && ok(x, z)) out.push([x, this.ground(x, z), z])
     }
     return out
   }
@@ -145,9 +173,13 @@ export class Site {
     for (const side of sides) {
       let n = Math.floor(this.rnd() * models.length)
       for (let f = from; f < to; ) {
-        const { w, d } = models[n % models.length], mid = f + w / 2 / track.len, q = this.at(mid, side * (FENCE + back + d / 2))
-        const corners = [-1, 1].flatMap((a) => [-1, 1].map((b): [number, number] => [q.x + (q.tx * a * w - q.tz * b * d) / 2, q.z + (q.tz * a * w + q.tx * b * d) / 2]))
-        const fits = corners.every(([x, z]) => Math.abs(track.locate(x, z).lat) > FENCE + 0.8) && this.free(q.x, q.z, Math.min(w, d) / 2 - 1.5)
+        const { w, d } = models[n % models.length], mid = f + w / 2 / track.len, q = this.at(mid, side * (track.edge(mid * track.len, side) + back + d / 2))
+        const corners = [-1, 0, 1].flatMap((a) => [-1, 1].map((b): [number, number] => [q.x + (q.tx * a * w - q.tz * b * d) / 2, q.z + (q.tz * a * w + q.tx * b * d) / 2]))
+        const clear = ([x, z]: number[]) => {
+          const n = track.locate(x, z)
+          return Math.abs(n.lat) > track.edge(n.s, n.lat) + 0.8
+        }
+        const fits = corners.every(clear) && !corners.some(([x, z]) => this.over(x, z)) && this.free(q.x, q.z, Math.min(w, d) / 2 - 1.5)
         if (!fits) {
           f += 4 / track.len
           continue
@@ -204,7 +236,11 @@ export class Site {
   }
 
   free(x: number, z: number, room = 1.5) {
-    return !this.look.lakes?.some((l) => Math.hypot((x - l.x) / l.rx, (z - l.z) / l.rz) < 1.15) && !this.taken.some((t) => Math.hypot(x - t.x, z - t.z) < t.r + room)
+    if (this.track.def.wide) {
+      const n = this.track.locate(x, z), e = this.track.edge(n.s, n.lat)
+      if (e > FENCE && Math.abs(n.lat) < e + 1 + Math.max(0, room)) return false
+    }
+    return !this.over(x, z) && !this.look.lakes?.some((l) => Math.hypot((x - l.x) / l.rx, (z - l.z) / l.rz) < 1.15) && !this.taken.some((t) => Math.hypot(x - t.x, z - t.z) < t.r + room)
   }
   /** Height of the land. */
   ground = (x: number, z: number) => {
@@ -238,6 +274,12 @@ export class Site {
     g.computeVertexNormals()
     return g
   }
+  /** Flat ground along the road, painted in squares of `every` metres that ignore its bends. */
+  lay(a: number | ((i: number) => number), b: number | ((i: number) => number), y: number, from: number, to: number, paint: Paint, every: number) {
+    const g = this.ribbon(a, b, y, 10, from, to), { position: p, uv } = g.attributes
+    for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / every, p.getZ(i) / every)
+    this.strip(g, TEX(canvasTex(256, 256, paint, [1, 1])))
+  }
   /** Add a ribbon, cut into lengths that can be skipped when out of sight. */
   strip(g: THREE.BufferGeometry, m: THREE.Material, cast = false) {
     this.cut(g, m, Array.from({ length: Math.ceil(g.index!.count / 1200) }, (_, i) => g.index!.array.slice(i * 1200, i * 1200 + 1200)), cast)
@@ -263,15 +305,21 @@ export class Site {
   land() {
     const { track, look, detail } = this, seg = (this.seg = detail ? 150 : 110), n = seg + 1
     const pos = new Float32Array(n * n * 3), col = new Float32Array(n * n * 3), H = (this.heights = new Float32Array(n * n))
-    const [g1, g2] = look.land.stripes.map((c) => new THREE.Color(c)), dry = new THREE.Color(look.land.dry), rock = new THREE.Color(look.land.rock), c = new THREE.Color()
+    const [g1, g2] = look.land.stripes.map((c) => new THREE.Color(c)), { floor } = look.land, deep = new THREE.Color(look.pit.wall).multiplyScalar(0.4), dry = new THREE.Color(look.land.dry), rock = new THREE.Color(look.land.rock), c = new THREE.Color()
     for (let j = 0, i = 0; j < n; j++)
       for (let q = 0; q < n; q++, i++) {
         const x = (q / seg - 0.5) * SIZE, z = (j / seg - 0.5) * SIZE, near = track.locate(x, z), road = track.spotAt(near.s), y0 = road.y - track.rampAt(near.s), d = Math.hypot(road.x - x, road.z - z)
-        const w = smooth(FENCE + 1.5, FENCE + (look.shore ?? 34), d), y = (y0 - 0.16) * (1 - w) + (y0 * 0.9 + look.hills(x, z)) * w
+        const edge = track.edge(near.s, near.lat), w = smooth(edge + 1.5, edge + (look.shore ?? 34), d), pit = Math.abs(near.lat) > HALF - 2 ? track.openAt(near.s, near.lat) : undefined
+        // Rough land has a skin of its own; the coarse land stays well below it.
+        let y = (y0 - (Math.abs(near.lat) > HALF && edge > FENCE ? 0.9 : 0.16)) * (1 - w) + (y0 * 0.9 + look.hills(x, z)) * w
+        if (pit) y = Math.min(y, y + (y0 - pit.deep - (pit.wet ? 1.2 : 0) - y) * (1 - smooth(FENCE + pitWidth(pit), FENCE + pitWidth(pit) + 14, d)))
         H[i] = y
         pos.set([x, y, z], i * 3)
         c.copy(Math.sin(d * 0.55) > 0 ? g1 : g2).lerp(dry, 0.35 + 0.35 * Math.sin(x * 0.043) * Math.sin(z * 0.05)) // mown stripes
         if (y > 40) c.lerp(rock, smooth(40, 54, y))
+        if (floor) c.set('#ffffff')
+        // It gets darker on the way down, or snow at the bottom would look like snow next to you.
+        if (pit) c.lerp(deep, 0.85 * smooth(1, Math.min(pit.deep, 12), y0 - y))
         c.toArray(col, i * 3)
       }
     const tiles: number[][] = Array.from({ length: 25 }, () => [])
@@ -285,9 +333,8 @@ export class Site {
     g.setAttribute('color', new THREE.BufferAttribute(col, 3))
     g.setIndex(new THREE.BufferAttribute(Uint32Array.from(tiles.flat()), 1))
     g.computeVertexNormals()
-    const { floor } = look.land
     if (floor) g.setAttribute('uv', new THREE.BufferAttribute(Float32Array.from({ length: n * n * 2 }, (_, i) => pos[(i >> 1) * 3 + (i % 2 ? 2 : 0)] / floor.every), 2))
-    this.cut(g, floor ? TEX(canvasTex(512, 512, floor.paint, [1, 1])) : new THREE.MeshLambertMaterial({ vertexColors: true }), tiles, false)
+    this.cut(g, floor ? TEX(canvasTex(512, 512, floor.paint, [1, 1]), { vertexColors: true }) : new THREE.MeshLambertMaterial({ vertexColors: true }), tiles, false)
     for (const l of look.lakes ?? []) M(this.root, cyl(1, 1, 0.3, 36), S(l.color), [l.x, this.ground(l.x, l.z) + l.up, l.z], [0, 0, 0], [l.rx, 1, l.rz]).castShadow = false
   }
 
@@ -316,9 +363,11 @@ export class Site {
       }
     }, [1, 1])
     this.strip(this.ribbon(-HALF, HALF, 0.03, 10), TEX(top, road.glow ? { emissive: '#ffffff', emissiveMap: top, emissiveIntensity: 0.5 } : {}))
-    const verge = S(road.verge)
-    this.strip(this.ribbon((i) => -FENCE - 0.8 - Math.sin(i * 0.9) * 0.3, -HALF + 0.1, (u) => (u ? 0.05 : -0.05), 10), verge)
-    this.strip(this.ribbon(HALF - 0.1, (i) => FENCE + 0.8 + Math.sin(i * 0.8) * 0.3, (u) => (u ? -0.05 : 0.05), 10), verge)
+    const verge = S(road.verge), step = track.len / track.n
+    for (const side of [-1, 1]) {
+      const rim = (i: number) => side * (track.edge(i * step, side) + (track.openAt(i * step, side) ? 0 : 0.8 + Math.sin(i * 0.9) * 0.3)), kerb = side * (HALF - 0.1)
+      this.strip(side < 0 ? this.ribbon(rim, kerb, (u) => (u ? 0.05 : -0.05), 10) : this.ribbon(kerb, rim, (u) => (u ? -0.05 : 0.05), 10), verge)
+    }
     const kerbs: [Spot3[], Spot3[]] = [[], []], posts: Spot3[] = []
     for (let i = 0; i < track.n; i++) {
       const s = (i / track.n) * track.len, yaw = Math.atan2(track.tx[i], track.tz[i])
@@ -327,8 +376,8 @@ export class Site {
           const q = track.spotAt(s, side * (HALF + 0.2))
           kerbs[(i / 2) % 2].push([q.x, q.y + 0.1, q.z, 1, yaw])
         }
-        if (i % 5 === 0) {
-          const q = track.spotAt(s, side * (FENCE + 0.15))
+        if (i % 5 === 0 && !track.openAt(s, side)) {
+          const q = track.spotAt(s, side * (track.edge(s, side) + 0.15))
           posts.push([q.x, q.y - track.rampAt(s) - 0.1, q.z, 1, yaw])
         }
       }
@@ -342,7 +391,11 @@ export class Site {
     M(post, cyl(0.13, 0.15, 1.5, 5), road.post ? S(road.post) : C.wood, [0, 0.6, 0])
     this.scatter(post, posts)
     const rail = S(road.rail, true)
-    for (const side of [-1, 1]) for (const y of [0.5, 1.02]) this.strip(this.ribbon(side * (FENCE + 0.12), side * (FENCE + 0.12), (u) => y + u * 0.2, 10, 0, 1, 2), rail, true)
+    for (const side of [-1, 1]) {
+      const at = (i: number) => side * (track.edge(i * step, side) + 0.12), gaps = (track.def.open ?? []).filter((o) => o.side !== -side).sort((a, b) => a.from - b.from)
+      for (const [from, to] of [...gaps.map((o, i) => [i ? gaps[i - 1].to : 0, o.from]), [gaps.at(-1)?.to ?? 0, 1]]) for (const y of [0.5, 1.02]) this.strip(this.ribbon(at, at, (u) => y + u * 0.2, 10, from, to, 2), rail, true)
+    }
+    hazards(this)
 
     const planks = road.planks?.map((c) => S(c)) ?? [C.wood, C.pale]
     for (const r of track.def.ramps) {
@@ -398,7 +451,8 @@ export class Site {
       const spots: Spot3[] = []
       for (let i = 0; i < track.n; i += 11) {
         if (track.k[i] * dir < 0.031) continue
-        const q = track.spotAt((i / track.n) * track.len, -dir * (FENCE + 1.1))
+        const s = (i / track.n) * track.len, q = track.spotAt(s, -dir * (track.edge(s, -dir) + 1.1))
+        if (track.openAt(s, -dir)) continue
         spots.push([q.x, q.y - 0.1, q.z, 1, Math.atan2(q.tx, q.tz) - dir * 0.75])
       }
       if (!spots.length) continue
@@ -498,7 +552,7 @@ export class World {
       () => (s.start(), s.bends(), s.peaks()),
       () => {
         const g = new THREE.Group()
-        this.special = buildSpecial(s, g)
+        this.special = buildSpecials(s, g)
         this.root.add(bake(g))
       },
       () => look.decor(s),

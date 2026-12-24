@@ -1,5 +1,6 @@
 // The cheese shop, seen from the height of a mouse.
 import * as THREE from 'three'
+import { blots, strands, wheel as disc } from '../grounds'
 import { bake, box, cone, cyl, G, L, live, M, rbox, S, shape, slab, sph, type Spot3, TAU, TEX, torus, tube } from '../kit'
 import { C } from '../models'
 import { signTex } from '../props'
@@ -144,6 +145,17 @@ function knife() {
   return g
 }
 
+/** A whole cheese on the run. */
+function parmesan() {
+  const g = disc(1.5, 1.1, S('#c98a2e'), S('#f0c65a'))
+  for (const s of [-1, 1]) {
+    M(g, cyl(0.95, 0.95, 0.06, 20), S('#a3202b'), [s * 0.56, 0, 0], [0, 0, Math.PI / 2])
+    M(g, cyl(0.6, 0.6, 0.08, 20), C.cream, [s * 0.57, 0, 0], [0, 0, Math.PI / 2])
+    M(g, box(0.1, 0.24, 0.8), S('#a3202b'), [s * 0.58, 0, 0])
+  }
+  return g
+}
+
 export const kasladen: MapLook = {
   sky: [[0, '#c98a4a'], [0.4, '#f0c98a'], [0.7, '#fff1cf']],
   fog: ['#fbe6bd', 170, 900],
@@ -172,10 +184,18 @@ export const kasladen: MapLook = {
     },
   },
   banner: { front: 'Kasladen', back: 'A bisserl mehra derf’s sei?', bg: '#a3202b' },
+  soft: { paint: blots('#f2b632', ['#ffd76a', '#e39a1f', '#ffe9a0', '#f7c64a'], 50, 0.1), dust: '#ffd76a' },
+  wild: strands('#f0d489', ['#fbe9ae', '#e0b95a', '#f7dd96', '#d7a944'], 340, 0.09, 7),
+  pit: { wall: '#c98a2e', water: '#fbf6e4', says: 'Into the whey!', splash: ['#fffdf2', '#f3e7c8'] },
+  hole: { inside: '#8a5a1c', rim: '#f6d365' },
+  roller: { build: parmesan, says: 'Flattened by a Bergkäs' },
   dust: '#fff4cf',
   crosser: { build: carrier, voice: 'mankei', says: 'She found that cheese first' },
 
   decor(site) {
+    site.sign(0.165, 13.5, 'Laib rollt', 'Kaas kimmt oiwei', '#a3202b')
+    site.sign(0.312, -13.5, 'Molke', 'Gsund, aber nass', '#17417f')
+    site.sign(0.614, -13.5, 'Reibkaas', 'Kürzer, aber batzig', '#2f6b34')
     const { rnd, many } = site
     room(site, {
       height: 120,

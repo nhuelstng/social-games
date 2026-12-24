@@ -1,5 +1,6 @@
 // The regulars' table in the Bräustüberl, with the regulars still sitting at it.
 import * as THREE from 'three'
+import { blots, strands, wheel } from '../grounds'
 import { bake, box, canvasTex, cone, cyl, DISPLAY, G, GLOW, lathe, live, M, rbox, S, sph, type Spot3, TAU, TEX, torus, tube, type V } from '../kit'
 import { buildItem, C } from '../models'
 import { folk, signTex } from '../props'
@@ -141,6 +142,17 @@ function regular(n: number) {
   return g
 }
 
+/** The five-pfennig coin somebody dropped. */
+function fuenferl() {
+  const g = wheel(1.4, 0.34, S('#b9802e'), S('#e0ad4c'))
+  for (const s of [-1, 1]) {
+    M(g, torus(1.22, 0.08, 5, 24), S('#b9802e'), [s * 0.18, 0, 0], [0, Math.PI / 2, 0])
+    // a 5, in bars
+    for (const [y, z, h, d] of [[0.62, 0, 0.16, 0.8], [0.36, -0.32, 0.6, 0.16], [0.08, 0, 0.16, 0.8], [-0.24, 0.32, 0.6, 0.16], [-0.55, 0, 0.16, 0.8]]) M(g, box(0.08, h, d), S('#8a5a1c'), [s * 0.19, y, z * s])
+  }
+  return g
+}
+
 export const stueberl: MapLook = {
   sky: [[0, '#4a2f1a'], [0.4, '#a87442'], [0.7, '#f0cf96']],
   fog: ['#d9ab6c', 190, 980],
@@ -164,10 +176,17 @@ export const stueberl: MapLook = {
     },
   },
   banner: { front: 'Bräustüberl', back: 'Oane geht no', bg: '#2f6b34' },
+  soft: { paint: blots('#c79a1e', ['#dbb136', '#a87d12', '#e6c65a', '#b88a18'], 70, 0.06), dust: '#dbb136' },
+  wild: strands('#d9cf9a', ['#efe8c0', '#c4b878', '#f7f2d4', '#b8ab66'], 360, 0.16, 6),
+  pit: { wall: '#7a4a22', says: 'Off the table!', splash: ['#d9a765', '#a86c38'] },
+  roller: { build: fuenferl, says: 'A Fünferl. That hurt' },
   dust: '#fff8e2',
   crosser: { build: () => bake(mass(1.05)), voice: 'waldi', says: 'That was somebody’s Maß' },
 
   decor(site) {
+    site.sign(0.096, -13.5, 'Tischkantn', 'Do geht’s abi', '#a3202b')
+    site.sign(0.246, -13.5, 'Sauerkraut', 'Kürzer, aber sauer', '#2f6b34')
+    site.sign(0.512, -13.5, 'Tischkantn', 'Scho wieda', '#a3202b')
     const { rnd, many } = site
     room(site, {
       height: 176,
@@ -256,7 +275,9 @@ export const stueberl: MapLook = {
     ]
     site.street(things, 0.95, 0.998, { gap: 4 })
     site.street(things, 0.004, 0.1, { gap: 4 })
-    site.street(things, 0.13, 0.4, { gap: 13 })
+    site.street(things, 0.16, 0.24, { gap: 13 })
+    site.street(things, 0.25, 0.33, { gap: 13, sides: [1] })
+    site.street(things, 0.345, 0.4, { gap: 13 })
     site.street(things, 0.44, 0.59, { gap: 12 })
     site.street(things, 0.68, 0.93, { gap: 13 })
 

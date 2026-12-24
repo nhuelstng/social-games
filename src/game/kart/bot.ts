@@ -1,6 +1,6 @@
 import type { Input, Kart } from './physics'
 import { tierOf, wrapA } from './physics'
-import { aim } from './special'
+import { aim, type Dodge, hazards } from './special'
 import type { Track } from './track'
 import type { BotLevel } from './types'
 
@@ -27,7 +27,7 @@ export function pace(level: BotLevel, ahead: number): number {
 }
 
 /** `dodge` are road spots to stay away from (lard, cows). */
-export function think(track: Track, k: Kart, m: Mind, ms: number, level: BotLevel, rnd: () => number, dodge: { s: number; lat: number }[] = []): Input {
+export function think(track: Track, k: Kart, m: Mind, ms: number, level: BotLevel, rnd: () => number, dodge: Dodge[] = []): Input {
   if (ms > m.laneAt) {
     m.lane = (rnd() - 0.5) * 9
     m.laneAt = ms + 1500 + rnd() * 4000
@@ -37,9 +37,21 @@ export function think(track: Track, k: Kart, m: Mind, ms: number, level: BotLeve
   // Take corners on the inside.
   const bend = (ahead.k + far.k) / 2
   let lat = m.lane * (1 - Math.min(0.8, Math.abs(bend) * 18)) + Math.max(-5, Math.min(5, bend * 110))
-  for (const d of dodge) {
-    const gap = d.s - k.s
-    if (gap > 0 && gap < reach + 12 && Math.abs(d.lat - lat) < 2.4) lat = d.lat + (lat >= d.lat ? 2.8 : -2.8)
+  // Of all lanes, the one with the least trouble ahead that doesn't lie far off.
+  const near = [...dodge.map((d) => ({ ...d, s: k.s + track.gapS(k.s, d.s) })).filter((d) => d.s - k.s > 0 && d.s - k.s < reach + 12), ...hazards(track, k, ms, reach + 22)]
+  if (near.length) {
+    const want = lat
+    let best = Infinity
+    for (let c = -6.4; c <= 6.5; c += 0.8) {
+      let cost = Math.abs(c - want) + 0.4 * Math.abs(c - k.lat)
+      for (const { s, lat: at, w = 2.8 } of near) {
+        const over = w - Math.abs(c - at), soon = 1.4 - (s - k.s) / (reach + 22)
+        if (over > 0) cost += (12 + 6 * over) * soon
+        // Changing sides right in front of it is too late.
+        else if (s - k.s < 14 && (c - at) * (k.lat - at) < 0) cost += 14
+      }
+      if (cost < best) (best = cost), (lat = c)
+    }
   }
   lat = Math.max(-6.4, Math.min(6.4, aim(track, k, lat, ms)))
   const t = track.spotAt(k.s + reach, lat)
