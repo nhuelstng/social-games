@@ -1,9 +1,11 @@
 // Oktoberfest at dusk: tents, big wheel, chairoplane, looping coaster and Bavaria above it all.
 import * as THREE from 'three'
+import { blots, strands } from '../grounds'
 import { bake, box, canvasTex, cone, cyl, DISPLAY, G, GLOW, live, M, S, shape, slab, smooth, sph, type Spot3, TAU, TEX, torus, tube, type V } from '../kit'
 import { C, PETALS, petals } from '../models'
 import { beerTable, chestnut, folk, LIT, signTex } from '../props'
 import { halos, lights, stars } from '../sky'
+import { PENDULUM } from '../specials'
 import { FENCE, type MapLook } from '../world'
 
 /** Beer tent: hall, towers either side of the gate, name over the door. */
@@ -183,6 +185,21 @@ function waitress() {
   return bake(g)
 }
 
+/** A boat full of people, hanging from the axle at the origin. */
+function swingBoat() {
+  const g = G(), hull = S('#a3202b'), y = -PENDULUM
+  for (const z of [-1, 1]) for (const x of [-1.3, 1.3]) M(g, cyl(0.09, 0.09, PENDULUM - 0.6, 5), C.white, [x * 0.55, y / 2, z * 0.8], [0, 0, x * 0.13])
+  M(g, sph(1.7, 14, 8), hull, [0, y + 0.1, 0], [0, 0, 0], [1.25, 0.75, 0.75])
+  M(g, torus(1.85, 0.14, 6, 22), C.gold, [0, y + 0.45, 0], [Math.PI / 2, 0, 0], [1.1, 0.7, 1])
+  for (const s of [-1, 1]) M(g, cone(0.5, 1.7, 8), C.gold, [s * 2.2, y + 1.2, 0], [0, 0, -s * 0.5]), M(g, sph(0.3, 8, 6), C.blue, [s * 2.55, y + 2, 0])
+  ;[-0.8, 0, 0.8].forEach((x, i) => {
+    M(g, sph(0.34, 8, 6), petals[(i * 2) % 5], [x, y + 0.95, 0], [0, 0, 0], [1, 1.2, 0.8])
+    M(g, sph(0.27, 8, 6), C.skin, [x, y + 1.55, 0])
+    for (const s of [-1, 1]) M(g, cyl(0.07, 0.07, 0.8, 5), C.skin, [x + s * 0.32, y + 1.65, 0], [0, 0, -s * 0.5])
+  })
+  return g
+}
+
 export const wiesn: MapLook = {
   sky: [[0, '#1d2a5c'], [0.35, '#4c4a8c'], [0.55, '#c9667a'], [0.7, '#ffbe7a']],
   fog: ['#d98f7c', 150, 760],
@@ -192,10 +209,17 @@ export const wiesn: MapLook = {
   peaks: { top: '#ffd9c4', rock: '#7a6a94', foot: '#5a5580', snowline: 0.5 },
   road: { base: '#cbb694', rut: '150,122,88', pebbles: ['#b8a27e', '#e5d6b8', '#d8303c', '#3f78c9', '#f0b429', '#e87aa4'], verge: '#a3946c', kerb: ['#fbf7ea', '#2b78c5'], rail: '#e9e2d0', post: '#1f5fae' },
   banner: { front: 'Auf geht’s zur Wiesn', back: 'Oans geht no', bg: '#2f6b34' },
+  soft: { paint: blots('#d9a441', ['#f6e3ae', '#c78a2a', '#fff6dc', '#e0b355'], 70, 0.06), dust: '#fff3cf' },
+  wild: strands('#c9a75c', ['#e2c67c', '#b08c42', '#d8b868', '#a37f3a'], 320, 0.1, 4),
+  pit: { wall: '#a3202b', says: 'Off the coaster!', splash: ['#e2c67c', '#d8b868'] },
+  pendulum: { build: swingBoat, says: 'Schiffschaukel!' },
   dust: '#e6d3ae',
   crosser: { build: waitress, voice: 'alte', says: 'Never stop a waitress' },
 
   decor(site) {
+    site.sign(0.285, 13.5, 'Schiffschaukel', 'Kopf eiziagn!', '#17417f')
+    site.sign(0.362, -13.5, 'Ohne Geländer', 'TÜV is im Zelt', '#a3202b')
+    site.sign(0.126, 13.5, 'Stroh', 'Kürzer, aber staubig', '#2f6b34')
     const { rnd, many } = site
     stars(site, 0.35)
     const rides: [{ o: THREE.Object3D; tick(t: number): void }, x: number, z: number, yaw: number][] = [
@@ -227,14 +251,14 @@ export const wiesn: MapLook = {
     site.street(booths, 0.64, 0.79, { gap: 2.5 })
     site.street(booths, 0.9, 0.94, { gap: 2 })
 
-    for (const f of [0.965, 0.985, 0.025, 0.05, 0.075, 0.1, 0.22, 0.25, 0.41, 0.44, 0.68, 0.71]) site.place(lights(FENCE * 2 + 1.5, ['#ffe08a', '#ffe08a', '#ff8a5c', '#8fd0ff']), f, 0)
+    for (const f of [0.965, 0.985, 0.025, 0.05, 0.075, 0.1, 0.22, 0.25, 0.44, 0.46, 0.68, 0.71]) site.place(lights(FENCE * 2 + 1.5, ['#ffe08a', '#ffe08a', '#ff8a5c', '#8fd0ff']), f, 0)
     const words: [number, number, string][] = [[0.14, -13, 'I mog di'], [0.35, -13, 'Spatzl'], [0.53, -13, 'Oida!'], [0.75, -13, 'Schleich di'], [0.89, 13, 'Bussi']]
     words.forEach(([f, lat, t], i) => site.place(heart(t, PETALS[[2, 1, 4, 1, 2][i]]), f, lat))
     site.sign(0.465, 13.5, 'Achterbahn', 'Maß vorher austrinken', '#a3202b')
     site.sign(0.737, -13.5, 'Teufelsrad', 'Mitdrahn, ned dagegen', '#a3202b')
     site.sign(0.655, 13.5, 'Bedienung quert', 'Zehn Maß, koa Bremsn', '#2f6b34')
     site.band(0.55, 0.5525)
-    halos(site, site.row([0.965, 0.985, 0.025, 0.05, 0.075, 0.1, 0.22, 0.25, 0.41, 0.44, 0.68, 0.71].flatMap((f): [number, number][] => [[f, -FENCE - 2], [f, FENCE + 2]])).map(([x, y, z]) => [x, y + 0.25, z, 4]))
+    halos(site, site.row([0.965, 0.985, 0.025, 0.05, 0.075, 0.1, 0.22, 0.25, 0.44, 0.46, 0.68, 0.71].flatMap((f): [number, number][] => [[f, -FENCE - 2], [f, FENCE + 2]])).map(([x, y, z]) => [x, y + 0.25, z, 4]))
     site.crowd([0, 1, 2, 3, 4, 5].map(folk), [[0.96, 1.05, 10], [0.18, 0.3, 6], [0.36, 0.46, 5], [0.64, 0.74, 7], [0.5, 0.53, 3]])
     site.scatter(chestnut(), site.beside(many(44), FENCE + 14, 80, (x, z) => Math.hypot(x, z) < 285).map((p): Spot3 => [...p, 0.9 + rnd() * 0.6, rnd() * 6]))
   },

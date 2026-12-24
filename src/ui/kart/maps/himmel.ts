@@ -1,6 +1,8 @@
 // After Ludwig Thoma's porter who went to heaven, disliked the manna and kept singing.
 import * as THREE from 'three'
-import { bake, box, cone, cyl, G, GLOW, L, live, M, S, shape, slab, smooth, sph, type Spot3, TAU, torus, tube, type V } from '../kit'
+import { blots } from '../grounds'
+import { bake, box, cone, cyl, G, GLOW, L, live, M, S, shape, slab, smooth, sph, type Spot3, TAU, tube, type V } from '../kit'
+import { aloisius, harp } from '../aloisius'
 import { C } from '../models'
 import { LIT } from '../props'
 import { stars } from '../sky'
@@ -14,39 +16,6 @@ function cloud(seed: number, flat = 0.62) {
   for (let i = 0; i < 7; i++) {
     const a = i * 2.4 + seed, r = i ? 2.6 + ((i * 7 + seed * 3) % 5) * 0.4 : 0
     M(g, sph(i ? 1.7 + ((i * 5 + seed) % 4) * 0.35 : 3, 8, 5), cloudy, [Math.cos(a) * r * 1.35, ((i * 3 + seed) % 3) * 0.35, Math.sin(a) * r * 0.8], [0, 0, 0], [1.15, flat, 1])
-  }
-  return g
-}
-function harp(s = 1) {
-  const g = G()
-  g.scale.setScalar(s)
-  M(g, tube([[0, 0, 0], [-0.5, 1.2, 0], [-0.35, 2.3, 0], [0.4, 2.35, 0], [1.05, 2.75, 0]], 0.11, 20), C.gold)
-  M(g, tube([[0, 0, 0], [0.7, 1.3, 0], [1.05, 2.75, 0]], 0.09, 10), C.gold)
-  for (let i = 0; i < 7; i++) M(g, cyl(0.018, 0.018, 0.55 + i * 0.23, 3), C.white, [-0.28 + i * 0.17, 1.15 + i * 0.13 + 0.25, 0])
-  return g
-}
-/** Aloisius: nightshirt, wings, moustache, and a porter's cap he would not hand in. */
-function aloisius(playing = true) {
-  const g = G(), shirt = S('#f4f6ff'), wing = S('#ffffff', true)
-  M(g, cone(0.75, 1.9, 12), shirt, [0, 0.95, 0])
-  M(g, sph(0.5, 10, 8), shirt, [0, 1.65, 0], [0, 0, 0], [1, 1.1, 0.85])
-  M(g, sph(0.36, 11, 9), C.skin, [0, 2.45, 0.05])
-  M(g, sph(0.12, 7, 5), S('#e58578'), [0, 2.42, 0.41])
-  for (const x of [-1, 1]) {
-    M(g, sph(0.045, 6, 5), C.black, [x * 0.13, 2.55, 0.37])
-    M(g, sph(0.14, 7, 5), S('#7d4422'), [x * 0.14, 2.3, 0.36], [0, 0, x * 0.35], [1.5, 0.6, 0.6])
-    for (let i = 0; i < 4; i++) M(g, sph(0.42, 8, 6), wing, [x * (0.55 + i * 0.27), 2.1 + i * 0.14 - (i === 3 ? 0.1 : 0), -0.42], [0, 0, -x * (0.35 + i * 0.22)], [0.42, 1.5 - i * 0.15, 0.22])
-    M(g, tube([[x * 0.45, 1.95, 0], [x * 0.75, 1.55, 0.3], [x * 0.35, 1.6, 0.72]], 0.13, 8), shirt)
-    M(g, sph(0.12, 6, 5), C.skin, [x * 0.32, 1.62, 0.76])
-    M(g, sph(0.17, 7, 5), C.skin, [x * 0.24, 0.06, 0.2], [0, 0, 0], [0.8, 0.5, 1.5])
-  }
-  M(g, cyl(0.4, 0.37, 0.24, 14), C.red, [0, 2.76, 0])
-  M(g, cyl(0.3, 0.3, 0.05, 12), C.black, [0, 2.68, 0.26])
-  M(g, torus(0.42, 0.045, 6, 22), GLOW('#ffe27a'), [0, 3.25, 0], [Math.PI / 2 + 0.15, 0, 0])
-  if (playing) {
-    const h = harp(0.75)
-    h.position.set(-0.15, 0.75, 0.95)
-    g.add(h)
   }
   return g
 }
@@ -127,10 +96,17 @@ export const himmel: MapLook = {
     },
   },
   banner: { front: 'Luja, sog i!', back: 'Zefix, Luja!', bg: '#3a3f9a', frame: '#f0b429' },
+  soft: { paint: blots('#ffffff', ['#eef3ff', '#d5defa', '#f8faff', '#c3cff2'], 60, 0.12), dust: '#ffffff' },
+  wild: blots('#f4f7ff', ['#ffffff', '#dbe4fb', '#e8eeff'], 60, 0.15),
+  pit: { wall: '#9aa0f0', says: 'Fallen angel!', splash: ['#ffffff', '#dbe4fb'] },
+  hole: { inside: '#3a4a9c', rim: '#ffffff' },
   dust: '#fff2c4',
   crosser: { build: () => bake(aloisius()), voice: 'sepp', says: 'Luja! You ran over an angel' },
 
   decor(site) {
+    site.sign(0.1, 13.5, 'Koa Glander', 'Mir ham Flügel', '#a3202b')
+    site.sign(0.355, 13.5, 'Windig', 'Petrus huast', '#3a3f9a')
+    site.sign(0.924, 13.5, 'Löcher', 'Werd scho no gflickt', '#a3202b')
     const { rnd, many } = site
     stars(site, 0.3)
     site.place(gates(), 0.075, 0)

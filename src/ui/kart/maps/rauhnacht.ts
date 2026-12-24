@@ -1,4 +1,5 @@
 // A night between the years: snow, torches, a bonfire, and the Perchten are out.
+import { blots, snowball } from '../grounds'
 import { bake, L, S, smooth, type Spot3 } from '../kit'
 import { C } from '../models'
 import { bandStand, bonfire, castle, church, folk, house, LIT, percht, snowman, spruce, torch } from '../props'
@@ -18,10 +19,19 @@ export const rauhnacht: MapLook = {
   road: { base: '#d8dfec', rut: '138,152,182', pebbles: ['#c5cfe2', '#eef3fb', '#aebbd4'], verge: '#eaf1fd', kerb: ['#f6f9ff', '#a3202b'], rail: '#8a5a34' },
   frost: '#eef4ff',
   banner: { front: 'Rauhnacht', back: 'Guade Nacht!', bg: '#5b1420' },
+  soft: { paint: blots('#f6f9ff', ['#ffffff', '#cddaf2', '#dfe9fb', '#bccbe8'], 70, 0.09), dust: '#ffffff' },
+  wild: blots('#e3ecfb', ['#f8fbff', '#cfdcf2', '#d9e4f7'], 60, 0.13),
+  pit: { wall: '#7688ad', water: '#2f5a8c', says: 'Into the dark!', splash: ['#ffffff', '#a9cfee'] },
+  hole: { inside: '#123a66', rim: '#e9f3ff' },
+  roller: { build: () => snowball(1.6), says: 'Flattened by a snowball' },
   dust: '#f4f8ff',
   crosser: { build: () => bake(percht()), voice: 'wolpi', says: 'Never get in the way of a Percht' },
 
   decor(site) {
+    site.sign(0.388, 13.5, 'Dachlawine', 'Kemma aa grollt', '#17417f')
+    site.sign(0.726, -13.5, 'Abgrund', 'Do hint is nix mehr', '#a3202b')
+    site.sign(0.334, -13.5, 'Eisbaden', 'Freiwillig oder ned', '#17417f')
+    site.sign(0.455, -13.5, 'Tiafschnee', 'Kürzer, aber zaach', '#5b1420')
     const { rnd, many } = site
     const yaw = () => rnd() * 6
     stars(site)

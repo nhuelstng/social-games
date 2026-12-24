@@ -1,5 +1,6 @@
 // New Year's ski jumping: up through the gorge, down the inrun, off the table.
 import * as THREE from 'three'
+import { blots, snowball } from '../grounds'
 import { bake, box, canvasTex, cone, cyl, DISPLAY, G, L, live, M, S, smooth, sph, type Spot3, TEX, tube, type V } from '../kit'
 import { C, petals } from '../models'
 import { beerTable, church, folk, hayBale, house, signTex, snowman, spruce } from '../props'
@@ -129,10 +130,18 @@ export const garmisch: MapLook = {
   road: { base: '#c9d9ec', rut: '126,153,192', edge: '#2f6fc0', planks: ['#1f5fae', '#f4f8ff'], pebbles: ['#b7c9e0', '#e6eefa', '#a6bbd6'], verge: '#f0f5fd', kerb: ['#fbf7ea', '#1f5fae'], rail: '#b0713a' },
   frost: '#f7fbff',
   banner: { front: 'Neujahrsspringen', back: 'Bis nächsts Jahr', bg: '#17417f' },
+  soft: { paint: blots('#fbfdff', ['#ffffff', '#c9d9ee', '#dde8f7', '#b7cbe4'], 70, 0.09), dust: '#ffffff' },
+  wild: blots('#e8f0fb', ['#fafcff', '#d2dff0', '#dbe6f5'], 60, 0.13),
+  pit: { wall: '#7f93ad', says: 'Übern Grat!', splash: ['#ffffff', '#d2dff0'] },
+  roller: { build: () => snowball(1.6), says: 'Lawine!' },
   dust: '#ffffff',
   crosser: { build: skier, voice: 'mankei', says: 'Ski run! He came from the right' },
 
   decor(site) {
+    site.sign(0.347, -13.5, 'Jubiläumsgrat', 'Schwindelfrei?', '#a3202b')
+    site.sign(0.452, -13.5, 'Föhnsturm', 'Hoit di fest', '#17417f')
+    site.sign(0.144, 13.5, 'Tiefschnee', 'Mit Schwung oder gar ned', '#2f6b34')
+    site.sign(0.243, 13.5, 'Lawinenstrich', 'Schneebälle von vorn', '#5b3a1c')
     const { rnd, many, track } = site, jump = track.def.ramps[0], lip = jump.at + jump.len / track.len
     snowfall(site, 350)
     // inrun: start house, then the table and the marks behind it
@@ -162,7 +171,7 @@ export const garmisch: MapLook = {
       for (let q = 0; q < 6; q++) M(g, cone(0.22, 1.6 + (q % 3), 5), S('#cfe8f6'), [-3 + q * 1.1, 6.4 + (q % 2), 2.6], [Math.PI, 0, 0])
       return { o: g, w: 10.5, d: 8.4 }
     })
-    site.street(cliff, 0.225, 0.345, { back: 1.2, gap: -1.8 })
+    site.street(cliff, 0.24, 0.345, { back: 1.2, gap: -1.8 })
     site.sign(0.205, -13.5, 'Partnachklamm', 'Schmaler werd’s nimmer', '#5b3a1c')
 
     // cable car across the middle

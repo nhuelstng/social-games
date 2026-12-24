@@ -17,4 +17,10 @@ export const HIT_BY: Record<ItemId, string> = {
   mass: 'Maß',
   blasmusi: 'brass band',
   schnupf: 'snuff',
+  filzl: 'Bierfilzl',
+  hendl: 'Gockl',
+  dackel: 'dachshund',
+  senf: 'mustard',
+  hakl: 'finger',
+  goassl: 'whip',
 }

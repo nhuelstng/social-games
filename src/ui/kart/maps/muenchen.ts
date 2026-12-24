@@ -1,6 +1,7 @@
 // The city on a Föhn day: town hall, Frauenkirche, Siegestor, English Garden, market, stadium.
 import * as THREE from 'three'
-import { box, cone, cyl, G, GLOW, L, lathe, live, M, S, shape, slab, smooth, sph, type Spot3, TAU, TEX, torus, tube } from '../kit'
+import { strands } from '../grounds'
+import { box, cone, cyl, G, GLOW, L, lathe, live, M, rbox, S, shape, slab, smooth, sph, type Spot3, TAU, TEX, torus, tube } from '../kit'
 import { C, petals } from '../models'
 import { beerTable, chestnut, flagLine, folk, maypole, signTex, spruce } from '../props'
 import { FENCE, type MapLook } from '../world'
@@ -203,6 +204,23 @@ function surfer() {
   return g
 }
 
+/** The tram that comes the other way, its middle at the origin. */
+function oncoming() {
+  const g = G(), blue = S('#1f5fae'), glass = S('#26384f')
+  M(g, rbox(2.7, 1.5, 11, 0.25), blue, [0, 1.15, 0])
+  M(g, rbox(2.6, 1.7, 10.8, 0.3), C.white, [0, 2.7, 0])
+  M(g, box(2.7, 0.9, 9.4), glass, [0, 2.75, 0])
+  for (const s of [-1, 1]) {
+    M(g, box(1.9, 1.1, 0.12), glass, [0, 2.7, s * 5.4])
+    for (const x of [-0.85, 0.85]) M(g, sph(0.2, 8, 6), C.gold, [x, 1.2, s * 5.5])
+    M(g, box(0.12, 1.6, 1.1), C.gold, [s * 1.36, 1.5, 0])
+  }
+  M(g, box(1.5, 0.45, 0.15), C.black, [0, 3.7, 5.3])
+  M(g, box(1.7, 0.3, 5), C.stone, [0, 3.7, 0])
+  M(g, box(2.2, 0.5, 9.8), C.black, [0, 0.35, 0])
+  return g
+}
+
 export const muenchen: MapLook = {
   sky: [[0, '#1f78c8'], [0.45, '#6db4e6'], [0.7, '#e6f1f2']],
   fog: ['#d5e6ee', 190, 860],
@@ -228,10 +246,18 @@ export const muenchen: MapLook = {
     },
   },
   banner: { front: 'Servus München', back: 'Minga, scho wieder' },
+  soft: { paint: strands('#b7cf8a', ['#dbe8b4', '#8fb35a', '#f1f4d8', '#a5c46f'], 260, 0.1, 6), dust: '#cfe0a0' },
+  wild: strands('#7fa650', ['#94b862', '#6a9440', '#a8c878'], 300, 0.08, 4),
+  pit: { wall: '#b5ab98', water: '#4fae9f', says: 'Into the Isar!', splash: ['#ffffff', '#8fd3c8'] },
+  roller: { build: oncoming, says: 'The tram never brakes' },
   dust: '#d9d5cb',
   crosser: { build: cyclist, voice: 'sepp', says: 'That was the bike lane' },
 
   decor(site) {
+    site.sign(0.436, 13.5, 'Isar', 'Sechzehn Grad, zapfig', '#17417f')
+    site.sign(0.626, -13.5, 'Flaucher', 'Grilln ja, fahrn na', '#17417f')
+    site.sign(0.858, -13.5, 'Tram 19', 'Hat immer Vorfahrt', '#17417f')
+    site.sign(0.776, 13.5, 'Krautsalat', 'Is oam auskemma', '#2f6b34')
     const { rnd, many } = site
     const hall = townHall()
     // straight ahead from the start, across the bend

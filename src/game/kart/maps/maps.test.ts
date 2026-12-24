@@ -2,10 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { newMind, think } from '../bot'
 import { VEHICLES } from '../catalog'
 import { DT, gridKart, type Input, step } from '../physics'
-import { HALF, VERGE } from '../track'
+import { FENCE, HALF } from '../track'
 import { MAPS, trackOf } from '.'
-
-const FENCE = HALF + VERGE
 
 // A new map only has to be listed in MAPS to be checked. The messages say what to change.
 describe.each(MAPS.map((m) => [m.id, m] as const))('map %s', (id, def) => {
@@ -47,8 +45,38 @@ describe.each(MAPS.map((m) => [m.id, m] as const))('map %s', (id, def) => {
     expect(t.flowers.length).toBeLessThanOrEqual(64)
     for (const p of [...t.boxes, ...t.flowers]) {
       expect(Math.abs(p.lat)).toBeLessThan(HALF - 1)
+      expect(t.holeAt(p.s, p.lat, -1), `pickup over the hole at ${(p.s / t.len).toFixed(3)}`).toBeUndefined()
       for (const r of def.ramps) expect(Math.abs(t.gapS(p.s, (r.at * t.len) + r.len / 2)), `pickup on the ramp at ${r.at}`).toBeGreaterThan(r.len / 2 + 3)
     }
+  })
+  it('has an edge to fall off, slow ground, and rough land to cut across, all where there is room for them', () => {
+    for (const list of [def.open, def.wide, def.soft]) expect(list?.length).toBeGreaterThan(0)
+    for (const w of def.wide!)
+      for (let f = w.from; f < w.to; f += 0.002) {
+        const e = t.edge(f * t.len, w.side), bend = t.at(f).k * w.side, p = t.at(f, w.side * (e + 1)), near = t.spotAt(t.locate(p.x, p.z).s)
+        expect(Math.hypot(near.x - p.x, near.z - p.z), `the rough land at ${f.toFixed(3)} runs into the road beside it`).toBeGreaterThan(e - 3)
+        if (e > FENCE + 2) expect(e * bend, `the rough land at ${f.toFixed(3)} reaches past the middle of the bend, at most ${(0.9 / bend).toFixed(1)} fit`).toBeLessThan(0.91)
+      }
+    // Along the inner fence a kart moves on steadily, it doesn't skip metres of the lap.
+    for (const w of def.wide!)
+      for (let s = w.from * t.len; s < w.to * t.len; s++) {
+        const lat = w.side * (t.edge(s, w.side * 9) - 0.6), a = t.spotAt(s, lat), b = t.spotAt(s + 1, lat)
+        expect(Math.abs(t.gapS(t.locate(a.x, a.z, s).s, t.locate(b.x, b.z, s).s)), `along the fence at ${(s / t.len).toFixed(3)}`).toBeLessThan(2.5)
+      }
+    // Always a way past.
+    for (let s = 0; s < t.len; s += 2) expect([-5, 0, 5].some((lat) => !t.softAt(s, lat) && !t.holeAt(s, lat, -1)), `blocked at ${(s / t.len).toFixed(3)}`).toBe(true)
+    for (const o of def.open!) for (const r of def.ramps) expect(r.at > o.to || r.at + r.len / t.len < o.from, `edge without a fence beside the ramp at ${r.at}`).toBe(true)
+  })
+  it('is safe for bots: on their own they fall off once in a blue moon', () => {
+    let seed = 7, falls: string[] = [], laps = 0
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+    for (let n = 0; n < 8; n++) {
+      const k = gridKart(t, n), mind = newMind(rnd), { stats } = VEHICLES[n * 2]
+      for (let ms = 0; ms < 110_000 && k.lap < 3; ms += DT * 1000) for (const m of step(k, think(t, k, mind, ms, n % 2 ? 'wild' : 'normal', rnd), { track: t, stats, ms, flowers: 0 })) if (m === 'fall') falls.push((k.s / t.len).toFixed(3))
+      laps += k.lap - 1
+    }
+    expect(laps).toBe(16)
+    expect(falls.length, `falls at ${falls}`).toBeLessThanOrEqual(2)
   })
   it.each(VEHICLES.map((v) => v.id))('%s gets round in good time and flies off every ramp', (v) => {
     const k = gridKart(t, 0), mind = newMind(() => 0.5), { stats } = VEHICLES.find((x) => x.id === v)!, jumps: number[] = []
@@ -69,7 +97,7 @@ describe.each(MAPS.map((m) => [m.id, m] as const))('map %s', (id, def) => {
       expect(landed, `metres past the edge of the ramp at ${r.at}`).toBeGreaterThan(9)
     }
   })
-  it('never lets anyone out, whatever they press', () => {
+  it('never loses anyone, whatever they press: the fence holds, or the hook brings them back', () => {
     let seed = 5
     const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
     let i: Input = { steer: 0, drift: false, gas: true, brake: false }
@@ -77,7 +105,9 @@ describe.each(MAPS.map((m) => [m.id, m] as const))('map %s', (id, def) => {
     for (let n = 0; n < 60 * 90; n++) {
       if (n % 20 === 0) i = { steer: rnd() * 2 - 1, drift: rnd() > 0.5, gas: rnd() > 0.2, brake: rnd() > 0.9 }
       step(k, i, { track: t, stats: VEHICLES[0].stats, ms: (n * 1000) / 60, flowers: 0 })
-      expect(Math.abs(k.lat)).toBeLessThanOrEqual(FENCE)
+      if (k.sunk > 0) expect(t.openAt(k.s, k.lat) || t.holeAt(k.s, k.lat) || def.specials[0].kind === 'vat', `fell ${where((k.s / t.len) * t.n)}`).toBeTruthy()
+      else expect(Math.abs(k.lat)).toBeLessThanOrEqual(t.edge(k.s, k.lat))
+      expect(k.y).toBeGreaterThan(t.spotAt(k.s).y - 25)
       expect(Number.isFinite(k.x + k.y + k.z + k.v)).toBe(true)
     }
   })

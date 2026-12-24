@@ -173,7 +173,7 @@ export function Garage({ view, send, bindings, onBind }: { view: KartView; send:
               </li>
             ))}
           </ul>
-          <p>Pick up flowers for your wreath. Each one makes you a touch faster, a full wreath of ten is worth a bonus point. You lose three when you’re hit.</p>
+          <p>Pick up flowers for your wreath. Each one makes you a touch faster, a full wreath of ten is worth a bonus point. You lose three when you’re hit, two when you go over the edge.</p>
         </details>
       </section>
 

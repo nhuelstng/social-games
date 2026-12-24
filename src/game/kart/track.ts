@@ -8,7 +8,43 @@ import type { Special } from './special'
 export const HALF = 8
 /** Grass between the road and the fence. */
 export const VERGE = 2.4
+/** Distance of the fence from the middle, wherever a map doesn't move it. */
+export const FENCE = HALF + VERGE
 const N = 1200
+/** Metres to either side over which kinks in the middle line are rounded. */
+const ROUND = 12
+/** Metres over which the fence moves out and back in. */
+const TAPER = 18
+
+/** No fence here: whoever crosses the edge falls. `side` 0 means both. */
+export interface Open {
+  from: number
+  to: number
+  side: -1 | 0 | 1
+  /** Metres down to the bottom, or to the water. */
+  deep: number
+  wet?: boolean
+}
+/** A piece of rough land beside the road that belongs to the course: the fence stands `w` metres out. Slow, but shorter. */
+export interface Wide {
+  from: number
+  to: number
+  side: -1 | 1
+  w: number
+}
+/** Slow ground on the road, `lat` from left to right. */
+export interface Soft {
+  from: number
+  to: number
+  lat: [number, number]
+}
+/** Hole in the road, `len` metres long and `w` wide. */
+export interface Hole {
+  at: number
+  len: number
+  lat: number
+  w: number
+}
 
 export interface MapDef {
   id: string
@@ -26,8 +62,12 @@ export interface MapDef {
   flowers: number[]
   /** Somebody who wanders across the road and has right of way. */
   crossing?: { from: number; every: number; count: number }
-  /** The one thing no other course has. */
-  special: Special
+  open?: Open[]
+  wide?: Wide[]
+  soft?: Soft[]
+  holes?: Hole[]
+  /** What happens on this course. The first one is what it is known for; no other course may start with the same. */
+  specials: Special[]
 }
 
 type P = [number, number, number]
@@ -61,6 +101,20 @@ export interface Place {
   lat: number
 }
 
+/** `n` points evenly spaced along a closed line (the last point is the first again), and its length. */
+function spread(line: P[], n: number): { pts: P[]; len: number } {
+  const acc = [0]
+  for (let i = 1; i < line.length; i++) acc.push(acc[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][2] - line[i - 1][2]))
+  const len = acc[line.length - 1], pts: P[] = []
+  for (let i = 0, j = 0; i < n; i++) {
+    const s = (i / n) * len
+    while (acc[j + 1] < s) j++
+    const w = (s - acc[j]) / (acc[j + 1] - acc[j] || 1)
+    pts.push(line[j].map((c, q) => c + (line[j + 1][q] - c) * w) as P)
+  }
+  return { pts, len }
+}
+
 export class Track {
   readonly n = N
   readonly len: number
@@ -82,17 +136,20 @@ export class Track {
     const pts = def.points.map((p) => p.map((c) => c * (def.scale ?? 1)) as P)
     const M = 6000
     const raw = Array.from({ length: M + 1 }, (_, i) => spline(pts, (i / M) * pts.length))
-    const acc = [0]
-    for (let i = 1; i <= M; i++) acc.push(acc[i - 1] + Math.hypot(raw[i][0] - raw[i - 1][0], raw[i][2] - raw[i - 1][2]))
-    const len = (this.len = acc[M])
-    for (let i = 0, j = 0; i < N; i++) {
-      const s = (i / N) * len
-      while (acc[j + 1] < s) j++
-      const w = (s - acc[j]) / (acc[j + 1] - acc[j] || 1)
-      this.x[i] = raw[j][0] + (raw[j + 1][0] - raw[j][0]) * w
-      this.y[i] = raw[j][1] + (raw[j + 1][1] - raw[j][1]) * w
-      this.z[i] = raw[j][2] + (raw[j + 1][2] - raw[j][2]) * w
-    }
+    // The spline has a kink at every point it goes through. Rounded over a few metres, the bends steer
+    // evenly and the inside of a tight one stays in order.
+    const { pts: even, len: long } = spread(raw, N), near = Math.round((ROUND / long) * N)
+    const soft = even.map((p, i): P => {
+      let x = 0, z = 0, sum = 0
+      for (let j = -near; j <= near; j++) {
+        const q = even[(i + j + N) % N], w = near + 1 - Math.abs(j)
+        ;(x += q[0] * w), (z += q[2] * w), (sum += w)
+      }
+      return [x / sum, p[1], z / sum]
+    })
+    const { pts: line, len } = spread([...soft, soft[0]], N)
+    this.len = len
+    line.forEach((p, i) => ((this.x[i] = p[0]), (this.y[i] = p[1]), (this.z[i] = p[2])))
     const at = (i: number) => (i + N) % N
     const ds = len / N
     for (let i = 0; i < N; i++) {
@@ -130,6 +187,33 @@ export class Track {
   }
   near(k: Place, p: Place, r: number) {
     return Math.abs(k.lat - p.lat) < r && Math.abs(this.gapS(p.s, k.s)) < r
+  }
+  /** Metres past `from`, or -1 outside the stretch. */
+  private into(x: { from: number; to: number }, s: number) {
+    const d = this.wrapS(s - x.from * this.len)
+    return d < (x.to - x.from) * this.len ? d : -1
+  }
+  /** How far out the fence stands on the side of `lat`. */
+  edge(s: number, lat: number): number {
+    let e = FENCE
+    for (const w of this.def.wide ?? []) {
+      const d = w.side * lat > 0 ? this.into(w, s) : -1
+      if (d < 0) continue
+      const u = Math.min(1, Math.min(d, (w.to - w.from) * this.len - d) / TAPER)
+      e = Math.max(e, FENCE + (w.w - FENCE) * u * u * (3 - 2 * u))
+    }
+    return e
+  }
+  /** The drop beside the road on the side of `lat`, if there is no fence. */
+  openAt(s: number, lat: number): Open | undefined {
+    return this.def.open?.find((o) => o.side * lat >= 0 && this.into(o, s) >= 0)
+  }
+  softAt(s: number, lat: number): boolean {
+    return !!this.def.soft?.some((p) => lat > p.lat[0] && lat < p.lat[1] && this.into(p, s) >= 0)
+  }
+  /** The hole under somebody at this place, `r` metres smaller all round than it looks. */
+  holeAt(s: number, lat: number, r = 0): Hole | undefined {
+    return this.def.holes?.find((h) => ((lat - h.lat) / (h.w / 2 - r)) ** 2 + (this.gapS(h.at * this.len + h.len / 2, s) / (h.len / 2 - r)) ** 2 < 1)
   }
   /** Height a ramp adds to the road. */
   rampAt(s: number): number {

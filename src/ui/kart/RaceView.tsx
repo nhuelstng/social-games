@@ -3,6 +3,7 @@ import { LOCAL_MODE } from '../../app/store'
 import { driver, ITEMS, type ItemId, itemIndex } from '../../game/kart/catalog'
 import { type Happening, RaceRuntime } from '../../game/kart/race'
 import { SHOT_TYPES } from '../../game/kart/sim'
+import type { FallMoment } from '../../game/kart/physics'
 import type { SpecialMoment } from '../../game/kart/special'
 import { type KartIntent, type KartView, ownerOf, type Race, seatOf } from '../../game/kart/types'
 import type { Session } from '../../net/session'
@@ -223,14 +224,23 @@ export function RaceView({ session, view, race, bindings, onMenu }: { session: S
               say(n, 'Hollareidulijö!')
             } else {
               // What only this course has.
-              const fx: Record<SpecialMoment, () => void> = {
+              const { pit, soft } = look
+              const fx: Record<SpecialMoment | FallMoment | 'slow', () => void> = {
+                slow: () => (sound.squelch(), ctl.rumble(30, 0.4), scene?.burst(mine, [soft.dust], 8)),
+                fall: () => (sound.fall(), ctl.rumble(60), say(n, pit.says)),
+                splash: () => (sound.splash(), ctl.rumble(90, 0.8), scene?.burst(mine, pit.splash, 30)),
+                plop: () => (sound.land(), ctl.rumble(90, 0.8), scene?.burst(mine, pit.splash, 16)),
+                hooked: () => (sound.reel(), say(n, 'Aloisius has you on the hook')),
+                back: () => say(n, 'Luja, sog i!'),
+                pad: () => (sound.whoosh(), scene?.burst(mine, ['#ffd24a', '#ff8a2b'], 8)),
+                rolled: () => (sound.crack(), ctl.rumble(120, 1), scene?.kick(1, n), say(n, look.roller?.says ?? '')),
+                swung: () => (sound.bump(), sound.boing(), ctl.rumble(120, 1), scene?.kick(1, n), say(n, look.pendulum?.says ?? '')),
+                gust: () => sound.gust(),
                 bounce: () => (sound.boing(), scene?.burst(mine, ['#f4d35e', '#e0b040'], 14)),
                 surf: () => (sound.whoosh(), scene?.burst(mine, ['#ffffff', '#8fd3e0'], 16), say(n, 'Surf’s up!')),
                 disc: () => (sound.whoosh(), say(n, 'Flung ahead!')),
                 telemark: () => (sound.cheer(), ctl.rumble(60), say(n, `${flew[n]} m, Telemark!`, true)),
                 cheese: () => (sound.splat(), ctl.rumble(50), scene?.kick(0.6, n), scene?.burst(mine, ['#f6d365', '#fbe9ae'], 14), say(n, 'Through the holes!')),
-                splash: () => (sound.splat(), sound.prost(), ctl.rumble(90, 0.8), scene?.burst(mine, ['#fffaf0', '#f2c14a'], 30), say(n, 'Into the beer!')),
-                fished: () => (sound.hop(), scene?.burst(mine, ['#fffaf0', '#f2c14a'], 18), say(n, 'Fished out')),
                 crunch: () => (sound.crack(), ctl.rumble(120, 1), scene?.kick(1, n), say(n, 'Cracked like a nut')),
                 thump: () => (sound.crack(), ctl.rumble(120, 1), scene?.kick(1, n), say(n, 'Trumpf!')),
               }
@@ -280,7 +290,31 @@ export function RaceView({ session, view, race, bindings, onMenu }: { session: S
               } else if (e.item === 'blasmusi') {
                 sound.count(0)
                 all('The band is on its way to the leader', `${name(e.r)} sent the band after the leader`)
-              } else sound.throwIt(vol, pan)
+              } else if (e.item === 'dackel') sound.bark(vol, pan)
+              else if (e.item === 'hendl') sound.crow(vol, pan)
+              else if (e.item === 'senf') sound.squelch()
+              else if (e.item !== 'hakl') sound.throwIt(vol, pan)
+              return
+            }
+            // Whom it is about, by seat; -1 for anyone not on this device.
+            const doer = rt.drivers.findIndex((d) => d.racer === e.by)
+            if (e.t === 'guard') {
+              sound.bark(Math.max(vol, 0.1), pan)
+              if (seat >= 0) say(seat, 'Your Dackl bit it off')
+              if (doer >= 0 && doer !== seat) say(doer, `${name(e.r)}’s Dackl was quicker`)
+              return
+            }
+            if (e.t === 'pull') {
+              if (doer >= 0) sound.whoosh(true), say(doer, e.r < 0 ? 'Nobody there to hook' : `${name(e.r)} is on your finger`)
+              if (e.r >= 0) scene?.rope(e.by, e.r)
+              if (seat >= 0) sound.spin(), ctls[seat].rumble(120, 1), say(seat, `${name(e.by)} pulled you back`)
+              return
+            }
+            if (e.t === 'snatch') {
+              const [near, side] = heard(e.by)
+              sound.whip(doer >= 0 || seat >= 0 ? 1 : near, side)
+              if (doer >= 0) say(doer, e.r < 0 ? 'Nobody has anything to take' : `${ITEMS[itemIndex(e.item)].name}, courtesy of ${name(e.r)}`)
+              if (seat >= 0) say(seat, `${name(e.by)} whipped away your ${ITEMS[itemIndex(e.item)].name}`)
               return
             }
             // hit
@@ -290,7 +324,7 @@ export function RaceView({ session, view, race, bindings, onMenu }: { session: S
             const v = raceRef.current.racers[e.r]?.driver
             if (v && vol > 0.05) setTimeout(() => sound.voice(v, vol * 0.8, pan), 380)
             if (vol > 0.1)
-              scene?.burst(e.r, e.kind === 'knoedel' ? ['#f4e6b8', '#7a9a3a'] : e.kind === 'wurst' ? ['#f7f3e6', '#d9b23a'] : e.kind === 'brezn' ? ['#a8561f', '#ffffff'] : e.kind === 'schmalz' ? ['#fdf3c9', '#fffbe6'] : ['#ffd24a', '#ffffff'])
+              scene?.burst(e.r, e.kind === 'knoedel' ? ['#f4e6b8', '#7a9a3a'] : e.kind === 'wurst' ? ['#f7f3e6', '#d9b23a'] : e.kind === 'brezn' ? ['#a8561f', '#ffffff'] : e.kind === 'schmalz' ? ['#fdf3c9', '#fffbe6'] : e.kind === 'hendl' ? ['#c2571d', '#ffffff', '#1f5c40'] : e.kind === 'filzl' ? ['#f7f2e4', '#1f5fae'] : ['#ffd24a', '#ffffff'])
             if (seat >= 0) {
               ctls[seat].rumble(160, 1)
               scene?.kick(1, seat)

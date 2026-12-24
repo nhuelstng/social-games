@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { VEHICLES } from './catalog'
 import { MAPS, type MapId, trackOf } from './maps'
 import { DT, gridKart, type Input, type Kart, type Moment, step } from './physics'
-import { bite, crest, type Special } from './special'
+import { FALL_S, LIFT_S } from './fall'
+import { bite, blow, crest, rollers, type Special, swingAt } from './special'
 
 const GAS: Input = { steer: 0, drift: false, gas: true, brake: false }
 /** Puts a kart on the road `before` metres ahead of a point and drives it for some seconds, held in its lane. */
@@ -17,11 +18,12 @@ function ride(id: MapId, at: number, before: number, lat: number, { v = 26, secs
   }
   return { k, seen, path, track, gone: path.at(-1)!.s }
 }
-const special = <K extends Special['kind']>(id: MapId, kind: K) => trackOf(id).def.special as Extract<Special, { kind: K }>
+const any = <K extends Special['kind']>(id: MapId, kind: K) => trackOf(id).def.specials.find((x) => x.kind === kind) as Extract<Special, { kind: K }>
+const special = <K extends Special['kind']>(id: MapId, kind: K) => trackOf(id).def.specials[0] as Extract<Special, { kind: K }>
 
 describe('what makes each course special', () => {
   it('is different everywhere', () => {
-    expect(new Set(MAPS.map((m) => m.special.kind)).size).toBe(MAPS.length)
+    expect(new Set(MAPS.map((m) => m.specials[0].kind)).size).toBe(MAPS.length)
   })
   it('Almabtrieb: haystacks throw you up, the lane between them does not', () => {
     const x = special('alm', 'hay')
@@ -56,12 +58,12 @@ describe('what makes each course special', () => {
     expect(right.gone).toBeGreaterThan(left.gone + 5)
   })
   it('Garmisch: only a good jump lands beyond the line', () => {
-    const { ramps, special: _ } = trackOf('garmisch').def, r = ramps[0]
+    const { ramps } = trackOf('garmisch').def, r = ramps[0]
     expect(ride('garmisch', r.at, 20, 0, { v: 31, secs: 4 }).seen).toContain('telemark')
     expect(ride('garmisch', r.at, 1, 0, { v: 9, secs: 4 }).seen).not.toContain('telemark')
   })
   it('Luja sog i: a jump lasts twice as long up there', () => {
-    const { ramps, special: x } = trackOf('himmel').def, high = ramps[2], low = ramps[0]
+    const { ramps, specials: [x] } = trackOf('himmel').def, high = ramps[2], low = ramps[0]
     expect(x.kind).toBe('float')
     const time = (at: number) => ride('himmel', at, 10, 0, { v: 28, secs: 4 }).path.filter((p) => p.y > 0.05).length * DT
     expect(time(high.at)).toBeGreaterThan(time(low.at) * 1.6)
@@ -86,12 +88,12 @@ describe('what makes each course special', () => {
       expect(dry.seen).not.toContain('splash')
       expect(dry.gone).toBeGreaterThan(x.len)
     }
-    const wet = ride('sudhaus', x.at, 15, 0, { lane: false, secs: 2.4 })
-    expect(wet.seen).toEqual(expect.arrayContaining(['splash', 'fished']))
+    const wet = ride('sudhaus', x.at, 15, 0, { lane: false, secs: 3 })
+    expect(wet.seen).toEqual(expect.arrayContaining(['splash', 'back']))
     expect(Math.min(...wet.path.map((p) => p.y))).toBeLessThan(-1.2)
     expect(wet.gone).toBeLessThan(x.len / 2)
     expect(x.planks.some((p) => Math.abs(p.lat - wet.k.lat) < p.w / 2)).toBe(true)
-    expect(wet.k).toMatchObject({ lap: 1, air: false, sunk: 0 })
+    expect(wet.k).toMatchObject({ lap: 1, sunk: 0 })
   })
   it('Christkindlesmarkt: one mouth is always open, a shut one spins you', () => {
     const x = special('christkindl', 'jaws')
@@ -109,5 +111,106 @@ describe('what makes each course special', () => {
     expect(r.seen.filter((m) => m === 'thump')).toHaveLength(1)
     expect(Math.max(...r.path.map((p) => p.y))).toBeGreaterThan(1.5)
     expect(ride('stueberl', mid, 14, 0, { secs: 0.9, ms: 200 }).seen).not.toContain('thump')
+  })
+})
+
+describe('going over the edge', () => {
+  const out = (id: MapId, at: number, side: number, more = {}) => ride(id, at, 0, side * 10, { lane: false, secs: 4, ...more })
+  it('Aloisius hooks you and puts you back a little before, facing the right way', () => {
+    for (const { id, open } of MAPS)
+      for (const o of open ?? []) {
+        const at = (o.from + o.to) / 2, side = o.side || 1, track = trackOf(id), p = track.at(at)
+        const k: Kart = { ...gridKart(track, 0), ...track.spotAt(at * track.len, side * 9), s: at * track.len, lat: side * 9, dir: Math.atan2(p.tx, p.tz) - side * 0.8, v: 24, lap: 2 }
+        const seen: [number, Moment][] = []
+        let t = 0
+        for (; t < 5 && !seen.some(([, m]) => m === 'back'); t += DT) step(k, GAS, { track, stats: VEHICLES[0].stats, flowers: 0, ms: t * 1000 }).forEach((m) => seen.push([t, m]))
+        const when = (m: Moment) => seen.find((x) => x[1] === m)?.[0] ?? NaN, name = `${id} at ${at.toFixed(2)}`
+        expect(seen.map((x) => x[1]).filter((m) => ['fall', 'splash', 'plop', 'hooked', 'back'].includes(m)), name).toEqual(o.deep < 9 ? ['fall', o.wet ? 'splash' : 'plop', 'hooked', 'back'] : ['fall', 'hooked', 'back'])
+        expect(when('back') - when('fall'), name).toBeCloseTo(FALL_S + LIFT_S, 1)
+        const gap = track.gapS(at * track.len, k.s), here = track.spotAt(k.s)
+        expect(gap, name).toBeLessThan(15)
+        expect(gap, name).toBeGreaterThan(-70)
+        expect(Math.abs(k.lat), name).toBeLessThan(5)
+        expect(Math.cos(k.dir - Math.atan2(here.tx, here.tz)), name).toBeGreaterThan(0.99)
+        expect(k, name).toMatchObject({ lap: 2, sunk: 0 })
+      }
+  })
+  it('happens only where the fence is missing', () => {
+    expect(out('alm', 0.38, -1).seen).toContain('fall')
+    expect(out('alm', 0.38, 1).seen).not.toContain('fall')
+  })
+  it('keeps the lap when the hook puts you back across the line', () => {
+    const base = trackOf('alm'), track = Object.assign(Object.create(Object.getPrototypeOf(base)), base, { def: { ...base.def, open: [{ from: 0, to: 0.03, side: -1, deep: 16 }], wide: [], soft: [] } }) as typeof base
+    const p = track.spotAt(3, -10)
+    const k: Kart = { ...gridKart(track, 0), x: p.x, y: p.y, z: p.z, s: 3, lat: -10, dir: Math.atan2(p.tx, p.tz) + 1, v: 15, lap: 2 }
+    const before = track.progress(k)
+    for (let t = 0; t < 2.4; t += DT) step(k, { ...GAS, gas: false }, { track, stats: VEHICLES[0].stats, flowers: 0, ms: 0 })
+    expect(k.sunk).toBe(0)
+    expect(Math.abs(track.progress(k) - before)).toBeLessThan(20)
+  })
+  it('a hole swallows you too, unless you jump it or pass beside it', () => {
+    for (const { id, holes } of MAPS)
+      for (const h of holes ?? []) {
+        expect(ride(id, h.at, 12, h.lat, { secs: 1 }).seen, `${id} ${h.at}`).toContain('fall')
+        const beside = h.lat > 0 ? h.lat - h.w / 2 - 2 : h.lat + h.w / 2 + 2
+        expect(ride(id, h.at, 12, beside, { secs: 1 }).seen, `${id} ${h.at}`).not.toContain('fall')
+      }
+  })
+})
+
+describe('slow ground', () => {
+  it('soft patches and rough land halve the speed, but not that of a boost or an Edelweiß', () => {
+    for (const { id, soft, wide } of MAPS) {
+      // In rough land from just behind the arrows, if there are any.
+      const pads = MAPS.find((m) => m.id === id)!.specials.flatMap((x) => (x.kind === 'pads' ? x.spots : [])), after = (x: { from: number; to: number }) => Math.max(x.from + 0.025, ...pads.filter((p) => p.at > x.from && p.at < x.to && Math.abs(p.lat) > 10).map((p) => p.at + 0.004))
+      const places = [...(soft ?? []).map((x) => ({ ...x, l: (Math.max(-7.5, x.lat[0]) + Math.min(7.5, x.lat[1])) / 2 })), ...(wide ?? []).map((x) => ({ from: after(x), to: x.to, l: x.side * 12 }))]
+      for (const x of places) {
+        const last = (more = {}) => ride(id, x.from, -1, x.l, { secs: 0.7, ...more }).path.at(-1)!.v
+        const slow = last()
+        expect(slow, `${id} ${x.from}`).toBeLessThan(23)
+        expect(last({ star: 5 }) - slow, `${id} ${x.from}`).toBeGreaterThan(4)
+      }
+    }
+  })
+  it('says so when you get in', () => {
+    const x = trackOf('alm').def.soft![0]
+    expect(ride('alm', x.from, 10, -4, { secs: 1 }).seen).toContain('slow')
+    expect(ride('alm', x.from, 10, 4, { secs: 1 }).seen).not.toContain('slow')
+  })
+})
+
+describe('the other things on the road', () => {
+  it('every pad pushes', () => {
+    for (const { id, specials } of MAPS)
+      for (const x of specials) if (x.kind === 'pads') for (const p of x.spots) expect(ride(id, p.at, 6, p.lat, { secs: 0.6 }).seen, `${id} ${p.at}`).toContain('pad')
+  })
+  it('whatever comes rolling knocks you over in its lane and nowhere else', () => {
+    for (const { id, specials } of MAPS)
+      for (const x of specials) {
+        if (x.kind !== 'roll') continue
+        const track = trackOf(id), o = rollers(track, x, 500)[0], at = o.s / track.len, free = [-6.5, -2, 0, 2, 6.5].find((l) => x.lats.every((q) => Math.abs(q - l) > x.r + 1.5))
+        expect(ride(id, at, 10, o.lat, { secs: 0.6, ms: 500 }).seen, id).toContain('rolled')
+        if (free !== undefined) expect(ride(id, at, 10, free, { secs: 0.6, ms: 500 }).seen, `${id} at ${free}`).not.toContain('rolled')
+      }
+  })
+  it('the pendulum takes along who is under it', () => {
+    for (const id of ['wiesn', 'christkindl'] as const) {
+      const x = any(id, 'pendulum'), quarter = x.every * 250, then = (10 / 26) * 1000
+      expect(swingAt(x, quarter)).toBeCloseTo(x.reach)
+      expect(ride(id, x.at, 10, 6.5, { secs: 0.6, ms: quarter - then }).seen).toContain('swung')
+      expect(ride(id, x.at, 10, -6.5, { secs: 0.6, ms: quarter - then }).seen).not.toContain('swung')
+    }
+  })
+  it('the wind blows both ways, with a calm between, and an Edelweiß stands firm', () => {
+    const x = any('garmisch', 'wind'), mid = (x.from + x.to) / 2, gust = x.every * 250 - 400
+    const drift = (ms: number, star = 0) => ride('garmisch', mid, 10, 0, { lane: false, secs: 0.8, ms, star }).k.lat
+    expect([0.25, 0.75, 0].map((u) => Math.round(blow(x, u * x.every * 1000)) + 0)).toEqual([1, -1, 0])
+    expect(drift(gust) - drift(gust, 5)).toBeGreaterThan(2)
+    expect(drift(gust + x.every * 500) - drift(gust, 5)).toBeLessThan(-2)
+  })
+  it('one belt is quick, the other runs against you', () => {
+    const x = any('sudhaus', 'belt'), far = (lat: number) => ride('sudhaus', x.from, -1, lat, { secs: 0.8 }).gone
+    const [slow, fast] = [...x.lanes].sort((a, b) => a.v - b.v)
+    expect(far(fast.lat) - far(slow.lat)).toBeGreaterThan(9)
   })
 })

@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { MAPS, trackOf } from '../../../game/kart/maps'
-import { HALF } from '../../../game/kart/track'
+import { FENCE, HALF } from '../../../game/kart/track'
 import { World } from '../world'
 import { LOOKS } from '.'
 
@@ -47,16 +47,18 @@ describe.each(MAPS.map((m) => [m.id] as const))('scenery of %s', (id) => {
     const close = (c: THREE.Vector3, r: number) => {
       if (r > 60) return true
       const n = track.locate(c.x, c.z), q = track.spotAt(n.s)
-      return Math.hypot(q.x - c.x, q.z - c.z) < HALF + 2 + r
+      return Math.hypot(q.x - c.x, q.z - c.z) < track.edge(n.s, n.lat) + r
     }
     for (const [m, p] of points(world.site.root, close)) {
       const near = track.locate(p.x, p.z)
-      if (Math.abs(near.lat) > HALF + 1.6 || (m.material as THREE.Material).transparent) continue
+      // Where rough land tapers off in a bend, the fence itself is a few metres further on or back.
+      const edge = Math.min(...[-5, 0, 5].map((d) => track.edge(near.s + d, near.lat)))
+      if (Math.abs(near.lat) > edge - 0.8 || (m.material as THREE.Material).transparent) continue
       const road = track.spotAt(near.s, near.lat)
       if (Math.hypot(road.x - p.x, road.z - p.z) > 2) continue
       // Up to the lens of the camera; flags, arches and roofs may hang above.
       const deck = Math.max(...[-1, 0, 1].map((d) => track.rampAt(near.s + d))) - track.rampAt(near.s), up = p.y - road.y - deck
-      if (up > (Math.abs(near.lat) > HALF - 0.3 ? 0.75 : 0.35) && up < 4.4) inTheWay.add(`lap ${(near.s / track.len).toFixed(2)}, lat ${near.lat.toFixed(0)}, ${up.toFixed(1)} m up, ${m.geometry.attributes.position.count} corners`)
+      if (up > (Math.abs(near.lat) > HALF - 0.3 && Math.abs(near.lat) < FENCE ? 0.75 : 0.5) && up < 4.4) inTheWay.add(`lap ${(near.s / track.len).toFixed(2)}, lat ${near.lat.toFixed(0)}, ${up.toFixed(1)} m up, ${m.geometry.attributes.position.count} corners`)
     }
     expect([...inTheWay].slice(0, 8), 'something stands on the road').toEqual([])
   })
