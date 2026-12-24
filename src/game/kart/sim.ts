@@ -175,7 +175,7 @@ export class HostRace {
         const input = think(this.track, k, q.mind, ms, bot ? this.level : 'easy', this.rnd, [...cows, ...lard])
         // Bots fluff the start a little, each differently.
         if (ms < 250 + (i % 4) * 140) return
-        step(k, input, { track: this.track, stats: vehicle(this.racers[i].vehicle).stats, flowers: q.flowers, pace: pace(bot ? this.level : 'easy', Number.isFinite(best) ? this.track.progress(k) - best : 0) })
+        step(k, input, { track: this.track, stats: vehicle(this.racers[i].vehicle).stats, ms, flowers: q.flowers, pace: pace(bot ? this.level : 'easy', Number.isFinite(best) ? this.track.progress(k) - best : 0) })
         this.slots.forEach((o, j) => j !== i && bump(k, vehicle(this.racers[i].vehicle).stats.weight, { ...o.kart, weight: vehicle(this.racers[j].vehicle).stats.weight }))
         q.sampleT = ms
         if (cows.some((c) => this.track.near(k, c, 1.9)) && this.hit(i, 'cow', -1)) k.v *= 0.3

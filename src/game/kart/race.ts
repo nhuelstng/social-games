@@ -254,7 +254,7 @@ export class RaceRuntime {
     const i = auto ? think(this.track, kart, d.mind, t, 'wild', this.rng, this.track.allCrossers(t)) : input
     const lap = kart.lap
     d.before = { ...kart }
-    for (const m of step(kart, i, { track: this.track, stats, flowers: this.slots[d.racer]?.flowers ?? 0 })) this.tell({ kind: 'moment', m }, m, d, n, t)
+    for (const m of step(kart, i, { track: this.track, stats, ms: t, flowers: this.slots[d.racer]?.flowers ?? 0 })) this.tell({ kind: 'moment', m }, m, d, n, t)
     if (kart.lap > lap && kart.lap > 1 && kart.lap <= race.laps) this.onHappening({ kind: 'lap', lap: kart.lap }, n)
     if (kart.lap > race.laps && d.finishedMs === null) {
       d.finishedMs = race.finished[d.racer] ?? t
@@ -273,6 +273,7 @@ export class RaceRuntime {
 
   private contacts(d: Driver, n: number, weight: number, t: number) {
     const k = d.kart
+    if (k.sunk > 0) return
     this.shown.forEach((o, i) => {
       if (i === d.racer) return
       if (bump(k, weight, { ...o, weight: vehicle(this.race.racers[i].vehicle).stats.weight }) > 0.12) this.tell({ kind: 'bump' }, 'bump', d, n, t)

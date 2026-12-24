@@ -188,6 +188,34 @@ export class Sound {
       case 'kini': // his own fanfare, slightly flat
         ;[65, 65, 72, 69].forEach((n, i) => this.brass(n + 5, i === 3 ? 0.4 : 0.13, { at: i * 0.12, vol: v(0.22), pan }))
         return this.brass(68.6, 0.4, { at: 0.36, vol: v(0.14), pan })
+      case 'maggus': // imperial flourish, then the shutter of his own camera
+        ;[60, 64, 67, 72].forEach((n, i) => [n, n - 12].forEach((q) => this.brass(q, i === 3 ? 0.5 : 0.11, { at: i * 0.1, vol: v(0.2), pan })))
+        for (const at of [0.72, 0.8]) this.noise(0.035, { at, vol: v(0.5), attack: 0.002, cut: 4200, q: 2, pan })
+        return
+      case 'sechzger': // two hoarse syllables and the claps after them
+        ;[[0, 196, 0.2], [0.24, 165, 0.34]].forEach(([at, f, d]) => [1, 1.02, 1.5].forEach((k) => this.tone(f * k, d, { wave: 'sawtooth', to: f * k * 0.93, at, vol: v(0.2), attack: 0.03, cut: 900, q: 1.2, pan })))
+        for (const at of [0.68, 0.84, 0.94]) this.noise(0.06, { at, vol: v(0.55), attack: 0.002, cut: 1500, q: 1.2, pan })
+        return
+      case 'justus': // a call is coming in, he takes it
+        ;[88, 84, 88, 91].forEach((n, i) => this.tone(hz(n), 0.12, { wave: 'sine', at: i * 0.09, vol: v(0.2), pan }))
+        return this.tone(205, 0.42, { wave: 'sawtooth', to: 128, at: 0.42, vol: v(0.4), attack: 0.04, cut: 700, cutTo: 420, q: 1.6, pan })
+      case 'bedienung': // out of the way, and the glasses agree
+        this.tone(560, 0.17, { wave: 'sawtooth', to: 700, vol: v(0.34), attack: 0.02, cut: 1700, q: 1.3, pan })
+        this.tone(740, 0.36, { wave: 'sawtooth', to: 520, at: 0.19, vol: v(0.38), attack: 0.02, cut: 1900, q: 1.3, vibrato: 0.02, pan })
+        for (let i = 0; i < 4; i++) this.tone(2100 + ((i * 370) % 900), 0.3, { wave: 'sine', at: 0.1 + i * 0.11, vol: v(0.09), attack: 0.002, pan })
+        return
+      case 'preiss': // moin
+        this.tone(170, 0.42, { wave: 'sawtooth', to: 262, vol: v(0.42), attack: 0.06, cut: 480, cutTo: 1700, q: 1.8, pan })
+        return this.noise(0.04, { at: 0.55, vol: v(0.4), attack: 0.002, cut: 4000, q: 2, pan })
+      case 'frater': // plainsong, until the beer comes up
+        ;[50, 52, 53, 52].forEach((n, i) => [n, n + 7].forEach((q) => this.tone(hz(q), i === 3 ? 0.45 : 0.24, { wave: 'triangle', at: i * 0.2, vol: v(0.3), attack: 0.05, cut: 900, vibrato: 0.012, pan })))
+        return this.tone(260, 0.09, { wave: 'square', to: 620, at: 1.12, vol: v(0.22), cut: 1300, pan })
+      case 'oachkatzl': // chatters at you from a branch
+        for (let i = 0; i < 9; i++) this.tone(1500 - i * 45, 0.045, { wave: 'square', to: 950, at: i * 0.055 + (i > 4 ? 0.08 : 0), vol: v(0.14), cut: 3200, pan })
+        return
+      case 'oma': // tz, tz, tz. Naa.
+        for (const at of [0, 0.15, 0.3]) this.noise(0.05, { at, vol: v(0.5), attack: 0.002, cut: 5200, q: 2, pan })
+        return this.tone(430, 0.5, { wave: 'triangle', to: 300, at: 0.48, vol: v(0.4), attack: 0.03, cut: 1500, vibrato: 0.035, pan })
     }
   }
   yodel(vol = 1, pan = 0) {
@@ -209,6 +237,20 @@ export class Sound {
   }
   hop() {
     this.tone(190, 0.13, { wave: 'sine', to: 430, vol: 0.3 })
+  }
+  /** Springs under the hay. */
+  boing() {
+    this.tone(120, 0.5, { wave: 'triangle', to: 520, vol: 0.4, vibrato: 0.12 })
+    this.noise(0.12, { vol: 0.25, cut: 2400 })
+  }
+  /** Wood on wood, or a fist on the table. */
+  crack() {
+    this.noise(0.06, { vol: 0.8, attack: 0.002, cut: 3200, cutTo: 700 })
+    this.tone(150, 0.3, { wave: 'sine', to: 42, vol: 0.8 })
+  }
+  cheer() {
+    this.noise(1.6, { vol: 0.3, attack: 0.25, cut: 1300, q: 0.7 })
+    ;[72, 77, 81].forEach((m, i) => this.brass(m, 0.2, { at: i * 0.1, vol: 0.2 }))
   }
   land(vol = 1) {
     this.tone(130, 0.2, { wave: 'sine', to: 46, vol: 0.6 * vol })

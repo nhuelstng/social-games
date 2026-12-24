@@ -1,9 +1,9 @@
 // A night between the years: snow, torches, a bonfire, and the Perchten are out.
-import * as THREE from 'three'
-import { bake, canvasTex, clock, G, GLOW, L, M, S, smooth, sph, type Spot3 } from '../kit'
+import { bake, L, S, smooth, type Spot3 } from '../kit'
 import { C } from '../models'
 import { bandStand, bonfire, castle, church, folk, house, LIT, percht, snowman, spruce, torch } from '../props'
-import { FENCE, type MapLook, type Site } from '../world'
+import { halos, lights, moon, snowfall, stars } from '../sky'
+import { FENCE, type MapLook } from '../world'
 
 const FURS = ['#3d3430', '#6b5a4a', '#a9a097']
 
@@ -24,7 +24,9 @@ export const rauhnacht: MapLook = {
   decor(site) {
     const { rnd, many } = site
     const yaw = () => rnd() * 6
-    heavens(site)
+    stars(site)
+    moon(site)
+    snowfall(site)
     // Torches light the way; closer together where the road bends.
     const { track } = site, torches: Spot3[] = []
     for (let s = 6, side = 1; s < track.len; side = -side) {
@@ -43,13 +45,7 @@ export const rauhnacht: MapLook = {
     const stand = bandStand(() => percht(FURS[1]))
     site.place(stand.o, 0.01, 17, -Math.PI / 2)
     site.tick(stand.play)
-    // strings of lights over the road
-    for (const f of [0.96, 0.985, 0.03, 0.055, 0.41]) {
-      const g = G(), W = FENCE * 2 + 1.5
-      for (let i = 1; i < 16; i++) M(g, sph(0.17, 6, 5), GLOW(['#ffd97a', '#ff8a5c', '#9fd0ff'][i % 3]), [(i / 16 - 0.5) * W, 8.4 - Math.sin((i / 16) * Math.PI) * 1.4, 0])
-      for (const s of [-1, 1]) M(g, new THREE.CylinderGeometry(0.14, 0.18, 8.6, 7), C.dark, [(s * W) / 2, 4.2, 0])
-      site.place(g, f, 0)
-    }
+    for (const f of [0.96, 0.985, 0.03, 0.055, 0.41]) site.place(lights(FENCE * 2 + 1.5), f, 0)
 
     // the great fire on the hill, with everybody around it
     const fire = site.row([[0.74, 24]])[0], ring: Spot3[][] = [[], [], []]
@@ -72,6 +68,7 @@ export const rauhnacht: MapLook = {
     site.tunnel(0.17, 0.195, ['Kopf eiziagn!', 'Dachlawine', '#17417f'], C.dark, L('#5c3a24'))
     site.sign(0.11, 13.5, 'Pfiat eich!', 'Kemmts guad hoam')
     site.sign(0.27, 13.5, 'Eisschanze', 'Oabacht, glatt', '#17417f')
+    site.sign(0.505, 13.5, 'Gfrorner Weiher', 'Lenka huift da nix', '#17417f')
     site.sign(0.685, -13.5, 'Perchtenlauf', 'De schaugn ned', '#5b1420')
     site.sign(0.9, -13.5, 'Grüß Gott', 'Schneeketten waarn guad')
     site.crowd([folk(0), folk(1), folk(2), folk(3), percht(FURS[0]), percht(FURS[2])], [[0.955, 1.06, 10], [0.29, 0.33, 4], [0.4, 0.43, 3], [0.6, 0.64, 4]])
@@ -80,64 +77,4 @@ export const rauhnacht: MapLook = {
     site.scatter(spruce(), site.beside(many(420), FENCE + 6, 95, (x, z) => Math.hypot(x, z) < 290 && Math.cos(x * 0.03 + 1) + Math.sin(z * 0.04) > -0.5).map((p): Spot3 => [...p, 1.1 + rnd() * 1.3, yaw()]))
     site.scatter(snowman(), site.beside(22, FENCE + 2, FENCE + 9).map((p): Spot3 => [...p, 0.9 + rnd() * 0.5, yaw()]))
   },
-}
-
-/** Pools of warm light on the snow; far cheaper than real lamps. */
-function halos(site: Site, spots: [x: number, y: number, z: number, r: number][]) {
-  const tex = canvasTex(64, 64, (x) => {
-    const g = x.createRadialGradient(32, 32, 0, 32, 32, 32)
-    g.addColorStop(0, 'rgba(255,170,70,.85)')
-    g.addColorStop(0.4, 'rgba(255,130,40,.32)')
-    g.addColorStop(1, 'rgba(255,110,20,0)')
-    x.fillStyle = g
-    x.fillRect(0, 0, 64, 64)
-  })
-  const g = G()
-  M(g, new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ map: tex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }), [0, 0, 0], [-Math.PI / 2, 0, 0])
-  site.scatter(g, spots, { shadow: false })
-}
-
-/** Moon, stars and falling snow. The flakes live in a box around whichever camera is drawing. */
-function heavens(site: Site) {
-  const { rnd, many } = site
-  const points = (n: number, at: () => [number, number, number]) => new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(Array.from({ length: n }, at).flat(), 3))
-  const stars = new THREE.Points(
-    points(420, () => {
-      const a = rnd() * Math.PI * 2, up = 0.16 + rnd() * 0.84, r = Math.sqrt(1 - up * up)
-      return [Math.cos(a) * r * 1000, up * 1000, Math.sin(a) * r * 1000]
-    }),
-    new THREE.PointsMaterial({ color: '#dfe9ff', size: 2.2, sizeAttenuation: false, fog: false, transparent: true, opacity: 0.85 }),
-  )
-  const moon = new THREE.Mesh(new THREE.CircleGeometry(46, 40), new THREE.MeshBasicMaterial({ color: '#fdf6dc', fog: false }))
-  moon.position.set(-560, 390, 420)
-  moon.lookAt(0, 0, 0)
-
-  const BOX = 44
-  const snow = new THREE.Points(
-    points(many(900), () => [rnd() * BOX, rnd() * BOX, rnd() * BOX]),
-    new THREE.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      uniforms: { clock, px: { value: 1 } },
-      vertexShader: `uniform float clock; uniform float px; varying float a;
-        void main() {
-          vec3 fall = vec3(sin(clock * .7 + position.y) * 1.2 + clock * 1.6, -clock * 4.2, cos(clock * .5 + position.x));
-          vec3 p = mod(position + fall - cameraPosition, ${BOX}.) - ${BOX / 2}.;
-          vec4 v = viewMatrix * vec4(p + cameraPosition, 1.);
-          a = smoothstep(${BOX / 2}., 9., length(p)) * smoothstep(1.5, 4., -v.z);
-          gl_Position = projectionMatrix * v;
-          gl_PointSize = px * .11 / max(1., -v.z);
-        }`,
-      fragmentShader: `varying float a;
-        void main() { float d = length(gl_PointCoord - .5); if (d > .5) discard; gl_FragColor = vec4(1., 1., 1., a * .85); }`,
-    }),
-  )
-  snow.onBeforeRender = (r, _s, cam) => {
-    const v = r.getCurrentViewport(new THREE.Vector4())
-    ;(snow.material as THREE.ShaderMaterial).uniforms.px.value = v.w * (cam as THREE.PerspectiveCamera).projectionMatrix.elements[5] * 0.5
-  }
-  for (const o of [stars, moon, snow]) {
-    o.frustumCulled = false
-    site.root.add(o)
-  }
 }

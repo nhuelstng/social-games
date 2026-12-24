@@ -10,6 +10,14 @@ export const DRIVERS = [
   { id: 'mankei', name: 'Mankei', note: 'Marmot. Slept until Easter, now fully awake.', color: '#8a6200' },
   { id: 'sepp', name: 'Da Sepp', note: 'Lederhosn, Gamsbart, opinions.', color: '#4f5d1f' },
   { id: 'kini', name: 'Da Kini', note: 'The fairy-tale king. Built three castles, brakes for none.', color: '#17417f' },
+  { id: 'maggus', name: 'Maggus', note: 'Gottkaiser, by his own decree. Posts every Bratwurst.', color: '#6a2a8a' },
+  { id: 'sechzger', name: 'Sechzger', note: 'Lion for life. Knows how losing feels and turns up anyway.', color: '#3f8fc9' },
+  { id: 'justus', name: 'BWL Justus', note: 'Third semester. Does not overtake, he scales.', color: '#1b2a49' },
+  { id: 'bedienung', name: 'Bedienung', note: 'Twelve Maß in one go, straight through the crowd.', color: '#b0305c' },
+  { id: 'preiss', name: 'Da Preiß', note: 'Up from Hamburg, down in sandals. Says Moin to everyone.', color: '#c4501f' },
+  { id: 'frater', name: 'Frater Bock', note: 'Monk and brewer. Lives on strong beer all through Lent.', color: '#5b3a1e' },
+  { id: 'oachkatzl', name: 'Oachkatzl', note: 'Squirrel. If you can’t pronounce it, you can’t catch it.', color: '#a8441a' },
+  { id: 'oma', name: 'D’Oma', note: 'Licence since 1951. Still sees no reason for a second gear.', color: '#54467a' },
 ] as const
 export type DriverId = (typeof DRIVERS)[number]['id']
 
@@ -36,6 +44,14 @@ export const VEHICLES = [
   { id: 'cheese', name: 'Kaswagerl', note: 'Turns on a five-cent piece. Holds up badly in a shove.', stats: V(27.0, 1.3, 1.62, 0.7, 1.1) },
   { id: 'swan', name: 'Schwan', note: 'Royal and fast, with the turning circle of a castle.', stats: V(28.3, 1.05, 1.27, 1.1, 1.0) },
   { id: 'bulldog', name: 'Bulldog', note: 'A tractor. Nobody pushes it off the road.', stats: V(27.6, 1.0, 1.3, 1.7, 0.9) },
+  { id: 'haxn', name: 'Haxn', note: 'Pork knuckle with proper crackling. Heavy, and lies that way.', stats: V(28.0, 1.0, 1.32, 1.5, 1.0) },
+  { id: 'hendl', name: 'Hoibs Hendl', note: 'Half a chicken, so half the weight. On lemon wheels.', stats: V(26.9, 1.65, 1.54, 0.7, 1.05) },
+  { id: 'loewe', name: 'Löwe', note: 'The one from the coat of arms. Fast, proud, no reverse.', stats: V(28.1, 1.1, 1.3, 1.25, 1.05) },
+  { id: 'gondel', name: 'Skigondel', note: 'Came off its cable and kept going. Swings nicely into a drift.', stats: V(27.2, 1.2, 1.45, 0.95, 1.2) },
+  { id: 'leberkas', name: 'Leberkas', note: 'In a Semmel. Second breakfast. Soft in the middle, good at everything else.', stats: V(27.3, 1.35, 1.44, 0.95, 1.0) },
+  { id: 'scooter', name: 'Autoscooter', note: 'Straight from the Wiesn. Made for being pushed, and for pushing back.', stats: V(26.9, 1.45, 1.5, 1.55, 0.95) },
+  { id: 'ofen', name: 'Kachelofen', note: 'Already hot, so it’s off quickly. Weighs as much as the parlour.', stats: V(27.2, 1.5, 1.33, 1.6, 0.95) },
+  { id: 'sbahn', name: 'S-Bahn', note: 'Very fast, once it comes. It comes late.', stats: V(28.5, 0.9, 1.28, 1.3, 0.95) },
 ] as const
 export type VehicleId = (typeof VEHICLES)[number]['id']
 

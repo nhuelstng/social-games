@@ -15,6 +15,7 @@ from playwright.sync_api import expect, sync_playwright
 BASE = os.environ.get("SG_BASE", "http://localhost:5173/social-games/")
 SHOTS = os.environ.get("SHOTS")
 WEBRTC = os.environ.get("WEBRTC") == "1"
+COURSE = os.environ.get("COURSE")  # name on the card, e.g. Sudhaus
 QUERY = "?gfx=off" if WEBRTC else "?local&gfx=off"
 GL = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--disable-features=WebRtcHideLocalIpsWithMdns"]
 errors: list[str] = []
@@ -64,6 +65,8 @@ with sync_playwright() as p:
     host.wait_for_function("Object.values(__sg.snapshot().view.picks).some(p => p.driver === 'kini' && p.vehicle === 'bulldog')")
     shot(host, "garage")
 
+    if COURSE:
+        host.locator(".kt-maps button", has_text=COURSE).click()
     host.get_by_role("button", name="Start the race").click()
     for page in (host, guest):
         page.wait_for_function("window.__kart?.runtime.ms > 500", timeout=30_000)

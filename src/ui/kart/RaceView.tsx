@@ -3,6 +3,7 @@ import { LOCAL_MODE } from '../../app/store'
 import { driver, ITEMS, type ItemId, itemIndex } from '../../game/kart/catalog'
 import { type Happening, RaceRuntime } from '../../game/kart/race'
 import { SHOT_TYPES } from '../../game/kart/sim'
+import type { SpecialMoment } from '../../game/kart/special'
 import { type KartIntent, type KartView, ownerOf, type Race, seatOf } from '../../game/kart/types'
 import type { Session } from '../../net/session'
 import { sound } from './audio'
@@ -175,6 +176,7 @@ export function RaceView({ session, view, race, bindings, onMenu }: { session: S
         const t = setTimeout(() => (timers.delete(t), put(null)), big ? 1700 : 2300)
         timers.add(t)
       }
+      const tookOff = Array.from({ length: views }, () => -1), flew: number[] = []
       const name = (i: number) => raceRef.current.racers[i]?.name ?? 'Someone'
       const watched = (n: number) => scene?.eyes[n].target ?? Math.max(0, rt.drivers[n]?.racer ?? 0)
       /** How loud and from where: distance to the nearest kart we follow. */
@@ -204,14 +206,35 @@ export function RaceView({ session, view, race, bindings, onMenu }: { session: S
               sound.fence()
               ctl.rumble(35)
               scene?.kick(0.4, n)
+            } else if (h.m === 'air') {
+              // Off a real jump, the distance counts.
+              const { s } = rt.drivers[n].kart
+              tookOff[n] = rt.track.kickAt(s) > 5 ? s : -1
             } else if (h.m === 'land') {
               sound.land()
+              const far = Math.round(rt.track.gapS(tookOff[n], rt.drivers[n]?.kart.s ?? 0))
+              if (tookOff[n] >= 0) say(n, `${(flew[n] = far)} m!`, true)
+              tookOff[n] = -1
               ctl.rumble(30)
               scene?.kick(0.5, n)
             } else if (h.m === 'yodel') {
               const v = raceRef.current.racers[mine]?.driver
               if (v) v === 'sepp' ? sound.yodel() : (sound.yodel(0.7), setTimeout(() => sound.voice(v, 0.7), 900))
               say(n, 'Hollareidulijö!')
+            } else {
+              // What only this course has.
+              const fx: Record<SpecialMoment, () => void> = {
+                bounce: () => (sound.boing(), scene?.burst(mine, ['#f4d35e', '#e0b040'], 14)),
+                surf: () => (sound.whoosh(), scene?.burst(mine, ['#ffffff', '#8fd3e0'], 16), say(n, 'Surf’s up!')),
+                disc: () => (sound.whoosh(), say(n, 'Flung ahead!')),
+                telemark: () => (sound.cheer(), ctl.rumble(60), say(n, `${flew[n]} m, Telemark!`, true)),
+                cheese: () => (sound.splat(), ctl.rumble(50), scene?.kick(0.6, n), scene?.burst(mine, ['#f6d365', '#fbe9ae'], 14), say(n, 'Through the holes!')),
+                splash: () => (sound.splat(), sound.prost(), ctl.rumble(90, 0.8), scene?.burst(mine, ['#fffaf0', '#f2c14a'], 30), say(n, 'Into the beer!')),
+                fished: () => (sound.hop(), scene?.burst(mine, ['#fffaf0', '#f2c14a'], 18), say(n, 'Fished out')),
+                crunch: () => (sound.crack(), ctl.rumble(120, 1), scene?.kick(1, n), say(n, 'Cracked like a nut')),
+                thump: () => (sound.crack(), ctl.rumble(120, 1), scene?.kick(1, n), say(n, 'Trumpf!')),
+              }
+              fx[h.m]()
             }
             return
           case 'flower':

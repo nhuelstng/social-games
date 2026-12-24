@@ -326,7 +326,7 @@ body:has(.kt-screen) {
 }
 .kt-maps svg {
   width: 100%;
-  height: 104px;
+  height: 66px;
   margin-bottom: 5px;
   border-bottom: 2px solid var(--cobalt);
 }

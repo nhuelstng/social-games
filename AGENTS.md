@@ -44,12 +44,18 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
     einen vollständigen Schnappschuss (<1 kB, `codec.ts`) an alle. Verlorene
     Pakete, Reload und spätes Beitreten brauchen deshalb keinen Sonderfall. Wer
     2,5 s schweigt, wird vom Host gefahren (`epoch` regelt, wer am Steuer sitzt).
-    `catalog.ts` = Fahrer, Fahrzeuge, Items: neue einfach
-    anhängen (Reihenfolge der Items geht über die Leitung) und in
-    `ui/kart/models.ts` ein Modell bauen. Tests: `kart.test.ts`.
+    `catalog.ts` = 16 Fahrer, 16 Fahrzeuge, Items: neue einfach
+    anhängen (Reihenfolge der Items geht über die Leitung). Fahrer brauchen eine Figur in
+    `ui/kart/figures.ts` und eine Stimme in `audio.ts`, Fahrzeuge ein Modell in
+    `ui/kart/rides.ts` (nichts Hohes mittig hinten: da sitzt die Kamera), Items eins in
+    `models.ts`. Fahrzeuge unterscheiden sich über drei Runden um höchstens 5 % (Test). Tests: `kart.test.ts`.
     Strecken sind Daten (`maps/*.ts`, `MapDef`); `Track` (`track.ts`) macht daraus Straße,
     Kisten, Blumen, Schanzen. Es gibt keine globale Strecke: Physik, Bots und Host bekommen
     den `Track` übergeben. Der Host wählt in der Garage (`settings.map`, fürs Rennen `race.map`).
+    Jede Strecke hat genau eine Besonderheit (`MapDef.special`, `special.ts`): Heuballen, Eis,
+    Eisbachwelle, Teufelsrad, K-Punkt, Schweben, Käswände, Gärbottich, Nussknacker, Faust. Sie
+    rechnet in `step()` auf jedem Gerät nur aus der Rennzeit `ms`, es geht also nichts extra über
+    die Leitung; `aim` sagt den Bots, wo sie hinfahren sollen.
     Neue Strecke: siehe „Neue Kart-Strecke“.
     Splitscreen: bis zu 4 Fahrer pro Gerät. Zusätzliche Sitze sind normale Spieler mit
     der Id `<Gerät>#1…3` (`seatId`/`ownerOf`), nur das Gerät spricht mit dem Host und nur
@@ -76,6 +82,7 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
   Kart (`ui/kart/`): three.js, erst beim Öffnen eines Kart-Raums geladen. Welt,
   Modelle und alle Klänge entstehen im Code (keine Assets). `world.ts` = Karten-Engine
   (Land, Straße, Zäune, Start, Berge für jede Strecke), `props.ts` = Häuser, Bäume, Leute …,
+  `specials.ts` = Modelle der Besonderheiten, `room.ts` = Wände, Decke, Böden für Strecken im Haus,
   `maps/*.ts` = Aussehen je Strecke. Modelle werden zu einem Mesh mit Vertexfarben gebacken
   (`kit.ts`), Kopien liegen in Kacheln von 80 m, damit nur gezeichnet wird, was man sieht;
   ferne Karts und alle Kartschatten sind grobe Silhouetten. `adapt.ts` regelt die Auflösung.
@@ -94,7 +101,7 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
 - E2E (Playwright/Python, Dev-Server muss laufen):
   `uv run --with playwright python e2e/play_local.py` (Imposter, ganze Runde, 4 Tabs),
   `e2e/schafkopf_local.py` (Schafkopf, ein Spiel über die UI; `W=1440 H=860` für Desktop),
-  `e2e/kart_local.py` (Almabtrieb, ganzes Rennen; `WEBRTC=1` für zwei getrennte
+  `e2e/kart_local.py` (Almabtrieb, ganzes Rennen; `COURSE=Sudhaus` wählt die Strecke, `WEBRTC=1` für zwei getrennte
   Browser über echtes WebRTC), `e2e/kart_split.py` (3 Fahrer an einem Gerät gegen 2 an
   einem anderen, ebenso mit `WEBRTC=1`), `e2e/fastlane.py` (nur der schnelle Kanal) und
   `e2e/webrtc.py` (echtes WebRTC zwischen zwei isolierten Browsern; in VMs
@@ -103,13 +110,16 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
 ## Neue Kart-Strecke
 
 1. `src/game/kart/maps/<id>.ts`: `MapDef` mit Mittellinie (`points`, Ziel am ersten Punkt),
-   Schanzen, Kisten- und Blumenreihen, optional jemand, der die Straße quert. In
+   Schanzen (`kick` = Absprung nach oben, für echte Sprünge), Kisten- und Blumenreihen, optional jemand, der die Straße quert,
+   und `special`: etwas, das es nur hier gibt (neue Art: in `special.ts` Regel, `aim` und Test, in
+   `ui/kart/specials.ts` das Modell, in `RaceView.tsx` Klang und Ausruf für ihren Moment). In
    `maps/index.ts` an `MAPS` anhängen.
 2. `src/ui/kart/maps/<id>.ts`: `MapLook` mit Farben, Licht, Hügeln, Seen und `decor(site)`; in
    `LOOKS` eintragen (fehlt es, meckert `tsc`). `site` kennt `place` (ein Modell an der
-   Straße), `scatter` + `beside`/`row` (viele Kopien), `crowd`, `sign`, `tunnel`, `band`,
+   Straße), `street` (Häuserzeile, lässt aus, was nicht passt), `scatter` + `beside`/`row` (viele Kopien), `crowd`, `sign`, `tunnel`, `band`,
    `put`, `tick`. Alles in Streckenkoordinaten: `f` = Anteil der Runde, `lat` = Meter
-   rechts der Mitte. Großes zuerst, Bewuchs zuletzt. `frost` legt Schnee auf alles.
+   rechts der Mitte. Großes zuerst, Bewuchs zuletzt. `frost` legt Schnee auf alles,
+   `road.paint` malt einen eigenen Belag, `land.floor` einen Boden statt Wiese, `sky.ts` hat Sterne, Mond, Schneefall und Lichter.
 3. `npm test`: beide `maps.test.ts` prüfen jede Strecke in `MAPS` von selbst (Kurven weit genug,
    Bots kommen rum, jede Schanze trägt, nichts steht auf der Straße, leicht genug fürs
    Handy) und sagen, an welcher Stelle der Runde etwas nicht passt.

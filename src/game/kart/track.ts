@@ -2,6 +2,8 @@
 // Every map is a MapDef (see maps/); Track turns it into something to drive on.
 // Right-hand side is positive `lat`; a yaw of 0 looks along +z.
 
+import type { Special } from './special'
+
 /** Half the width of the road. The same everywhere, so karts and items feel the same on every map. */
 export const HALF = 8
 /** Grass between the road and the fence. */
@@ -16,14 +18,16 @@ export interface MapDef {
   points: [number, number, number][]
   scale?: number
   // Everything below is placed by `at`: how far round the lap, 0 … 1.
-  /** Wooden ramps: rise over `len` metres to `h`, then end in mid-air. */
-  ramps: { at: number; len: number; h: number }[]
+  /** Ramps: rise over `len` metres to `h`, then end in mid-air. `kick` throws you up at that speed (m/s, 3 without). */
+  ramps: { at: number; len: number; h: number; kick?: number }[]
   /** Rows of item boxes across the road. */
   boxes: number[]
   /** Trails of six flowers. */
   flowers: number[]
   /** Somebody who wanders across the road and has right of way. */
   crossing?: { from: number; every: number; count: number }
+  /** The one thing no other course has. */
+  special: Special
 }
 
 type P = [number, number, number]
@@ -134,6 +138,11 @@ export class Track {
       if (u > 0 && u < 1) return r.h * u * u * (3 - 2 * u) * (0.35 + 0.65 * u)
     }
     return 0
+  }
+  /** Upward speed for whoever has just left the ramp behind `s`. */
+  kickAt(s: number): number {
+    const r = this.def.ramps.find((r) => Math.abs(this.gapS(r.at * this.len + r.len, s)) < 4)
+    return r?.kick ?? 3
   }
   spotAt(s: number, lat = 0): Spot {
     const f = (this.wrapS(s) / this.len) * N, i = Math.floor(f) % N, j = (i + 1) % N, w = f - Math.floor(f), v = 1 - w
