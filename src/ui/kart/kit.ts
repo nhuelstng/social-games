@@ -126,23 +126,34 @@ export function bake<T extends THREE.Object3D>(root: T): T {
   for (const [mat, list] of by) {
     const painted = PAINT.includes(mat as THREE.MeshLambertMaterial)
     const parts = list.map((m) => {
-      const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()
-      const lam = m.material as THREE.MeshLambertMaterial
-      const mx = inv.clone().multiply(m.matrixWorld)
+      const lam = m.material as THREE.MeshLambertMaterial, facets = painted && lam.flatShading
+      // Shared corners stay shared; only facets need corners of their own.
+      const g = facets && m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()
+      const mx = inv.clone().multiply(m.matrixWorld), mirrored = mx.determinant() < 0, count = g.attributes.position.count
       g.applyMatrix4(mx)
-      if (mx.determinant() < 0) flip(g)
-      if (painted && lam.flatShading) g.computeVertexNormals()
-      return { g, color: lam.color }
+      const index = g.index ? g.index.array : Uint32Array.from({ length: count }, (_, i) => i)
+      if (mirrored) for (let t = 0; t < index.length; t += 3) [index[t + 1], index[t + 2]] = [index[t + 2], index[t + 1]]
+      if (facets) {
+        g.setIndex(new THREE.BufferAttribute(index as Uint32Array, 1))
+        g.computeVertexNormals()
+      }
+      return { g, index, count, color: lam.color }
     })
-    const n = parts.reduce((a, { g }) => a + g.attributes.position.count, 0)
+    const n = parts.reduce((a, p) => a + p.count, 0), idx = new (n > 65535 ? Uint32Array : Uint16Array)(parts.reduce((a, p) => a + p.index.length, 0))
+    let v0 = 0, i0 = 0
+    for (const { index, count } of parts) {
+      for (let q = 0; q < index.length; q++) idx[i0 + q] = index[q] + v0
+      v0 += count
+      i0 += index.length
+    }
     const out = new THREE.BufferGeometry()
+    out.setIndex(new THREE.BufferAttribute(idx, 1))
     for (const [k, d] of [['position', 3], ['normal', 3], painted ? ['color', 3] : ['uv', 2]] as [string, number][]) {
       const a = new Float32Array(n * d)
       let i = 0
-      for (const { g, color } of parts) {
-        const count = g.attributes.position.count
-        if (k === 'color') for (let v = 0; v < count; v++) a.set([color.r, color.g, color.b], i + v * 3)
-        else if (g.attributes[k]) a.set(g.attributes[k].array as Float32Array, i)
+      for (const { g, color, count } of parts) {
+        if (g.attributes[k]) a.set(g.attributes[k].array as Float32Array, i)
+        else if (k === 'color') for (let v = 0; v < count; v++) color.toArray(a, i + v * 3)
         i += count * d
       }
       out.setAttribute(k, new THREE.BufferAttribute(a, d))
@@ -152,36 +163,124 @@ export function bake<T extends THREE.Object3D>(root: T): T {
     root.add(m)
   }
   for (const list of by.values()) for (const m of list) m.removeFromParent(), m.geometry.dispose()
+  // Groups that only held baked parts have done their job.
+  const prune = (o: THREE.Object3D) => {
+    for (const c of [...o.children]) if (!c.userData.live) prune(c)
+    if (o !== root && !(o as THREE.Mesh).isMesh && !o.children.length) o.removeFromParent()
+  }
+  prune(root)
   return root
 }
-/** Mirrored parts come out inside-out; swap two corners of every triangle. */
-function flip(g: THREE.BufferGeometry) {
-  for (const a of Object.values(g.attributes)) {
-    const arr = a.array as Float32Array, d = a.itemSize
-    for (let t = 0; t < a.count; t += 3) for (let c = 0; c < d; c++) [arr[(t + 1) * d + c], arr[(t + 2) * d + c]] = [arr[(t + 2) * d + c], arr[(t + 1) * d + c]]
-  }
+/** Snow on everything that faces up. For models that are already baked. */
+export function frost(root: THREE.Object3D, color = '#eef4ff') {
+  const c = new THREE.Color(color)
+  root.traverse((o) => {
+    const { normal, color: paint } = (o as THREE.Mesh).geometry?.attributes ?? {}
+    if (!normal || !paint) return
+    const a = paint.array as Float32Array
+    for (let i = 0; i < normal.count; i++) {
+      const w = smooth(0.3, 0.62, normal.getY(i))
+      a[i * 3] += (c.r - a[i * 3]) * w
+      a[i * 3 + 1] += (c.g - a[i * 3 + 1]) * w
+      a[i * 3 + 2] += (c.b - a[i * 3 + 2]) * w
+    }
+  })
+}
+
+const NO_INK = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })
+/**
+ * One coarse mesh for a whole model: corners closer than `cell` become one. Stands in
+ * for the model far away, and close up (after `shadowOnly(true)`) casts its shadow.
+ */
+export function silhouette(root: THREE.Object3D, cell: number) {
+  root.updateMatrixWorld(true)
+  const inv = root.matrixWorld.clone().invert(), at = new Map<number, number>(), pos: number[] = [], col: number[] = [], n: number[] = [], idx: number[] = []
+  const v = new THREE.Vector3(), c = new THREE.Color()
+  root.traverse((o) => {
+    const m = o as THREE.Mesh
+    if (!m.isMesh || !m.visible) return
+    const { position: p, color } = m.geometry.attributes, mx = inv.clone().multiply(m.matrixWorld), index = m.geometry.index
+    const ids = Array.from({ length: p.count }, (_, i) => {
+      v.fromBufferAttribute(p, i).applyMatrix4(mx)
+      if (color) c.fromBufferAttribute(color, i)
+      else c.copy((m.material as THREE.MeshLambertMaterial).color)
+      const part = (Math.round(c.r * 3) * 4 + Math.round(c.g * 3)) * 4 + Math.round(c.b * 3)
+      const key = (((Math.round(v.x / cell) + 128) * 256 + Math.round(v.y / cell) + 128) * 256 + Math.round(v.z / cell) + 128) * 64 + part
+      let q = at.get(key)
+      if (q === undefined) {
+        at.set(key, (q = n.length))
+        n.push(0)
+        pos.push(0, 0, 0)
+        col.push(c.r, c.g, c.b)
+      }
+      n[q]++
+      pos[q * 3] += v.x
+      pos[q * 3 + 1] += v.y
+      pos[q * 3 + 2] += v.z
+      return q
+    })
+    for (let i = 0; i < (index?.count ?? p.count); i += 3) {
+      const [a, b, d] = [0, 1, 2].map((k) => ids[index ? index.getX(i + k) : i + k])
+      if (a !== b && b !== d && a !== d) idx.push(a, b, d)
+    }
+  })
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos.map((x, i) => x / n[Math.floor(i / 3)]), 3))
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3))
+  g.setIndex(idx)
+  g.computeVertexNormals()
+  const mesh = new THREE.Mesh<THREE.BufferGeometry, THREE.Material>(g, PAINT[1])
+  mesh.castShadow = true
+  return { mesh, shadowOnly: (on: boolean) => void (mesh.material = on ? NO_INK : PAINT[1]) }
+}
+
+/** Seconds, for everything that moves in the shader. */
+export const clock = { value: 0 }
+/** Paint for instances that hop on the spot, each in its own time. */
+const HOPPING = new THREE.MeshLambertMaterial({ vertexColors: true })
+HOPPING.onBeforeCompile = (s) => {
+  s.uniforms.clock = clock
+  s.vertexShader = 'uniform float clock;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\ntransformed.y += abs(sin(clock * 5. + instanceMatrix[3].x * 1.7 + instanceMatrix[3].z)) * .35;\n#endif')
 }
 
 export type Spot3 = [x: number, y: number, z: number, scale?: number, yaw?: number]
-/** Many copies of one baked model. */
-export function scatter(parent: THREE.Object3D, model: THREE.Object3D, spots: Spot3[], shadow = true) {
-  bake(model)
-  const o = new THREE.Object3D()
-  return model.children.map((c) => {
-    const m = c as THREE.Mesh
-    const im = new THREE.InstancedMesh(m.geometry, m.material, spots.length)
-    spots.forEach(([x, y, z, s = 1, yaw = 0], i) => {
-      o.position.set(x, y, z)
-      o.scale.setScalar(s)
-      o.rotation.set(0, yaw, 0)
-      o.updateMatrix()
-      im.setMatrixAt(i, o.matrix)
-    })
-    im.castShadow = im.receiveShadow = shadow
-    im.computeBoundingSphere()
-    parent.add(im)
-    return im
+export interface Scatter {
+  shadow?: boolean
+  /** Hop on the spot, like people at the fence. */
+  hop?: boolean
+  /** One colour per spot. */
+  colors?: THREE.Color[]
+}
+/**
+ * Many copies of one baked model, in tiles of `CELL` metres: what is behind the camera
+ * or out of the sun's reach is skipped a tile at a time.
+ */
+const CELL = 80
+export function scatter(parent: THREE.Object3D, model: THREE.Object3D, spots: Spot3[], { shadow = true, hop = false, colors }: Scatter = {}) {
+  const tiles = new Map<string, number[]>()
+  spots.forEach(([x, , z], i) => {
+    const k = `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`
+    tiles.set(k, [...(tiles.get(k) ?? []), i])
   })
+  const o = new THREE.Object3D()
+  return [...tiles.values()].flatMap((list) =>
+    model.children.map((c) => {
+      const m = c as THREE.Mesh, im = new THREE.InstancedMesh(m.geometry, hop && PAINT.includes(m.material as THREE.MeshLambertMaterial) ? HOPPING : m.material, list.length)
+      list.forEach((n, i) => {
+        const [x, y, z, s = 1, yaw = 0] = spots[n]
+        o.position.set(x, y, z)
+        o.scale.setScalar(s)
+        o.rotation.set(0, yaw, 0)
+        o.updateMatrix()
+        im.setMatrixAt(i, o.matrix)
+        if (colors) im.setColorAt(i, colors[n])
+      })
+      im.castShadow = im.receiveShadow = shadow
+      im.computeBoundingSphere()
+      parent.add(im)
+      return im
+    }),
+  )
 }
 
 /** Canvas textures need the web font before they are drawn; after 2.5 s the fallback has to do. */
@@ -201,9 +300,18 @@ export const loadFont = () => {
 }
 export const DISPLAY = '"Grenze Gotisch", Georgia, serif'
 
-export function disposeTree(root: THREE.Object3D) {
+/**
+ * Frees what the graphics card holds; the tree itself stays usable and is uploaded again
+ * when drawn. `all` includes materials, which models share: only when the renderer goes too.
+ */
+export function disposeTree(root: THREE.Object3D, all = false) {
   root.traverse((o) => {
-    const m = o as THREE.Mesh
+    const m = o as THREE.InstancedMesh
     m.geometry?.dispose()
+    if (m.isInstancedMesh) m.dispose()
+    for (const x of [m.material ?? []].flat() as THREE.MeshLambertMaterial[]) {
+      x.map?.dispose()
+      if (all) x.dispose()
+    }
   })
 }

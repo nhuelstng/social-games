@@ -1,16 +1,34 @@
 // Draws a running race: karts, camera, effects. Reads the RaceRuntime, never
 // writes to it.
 import * as THREE from 'three'
-import { type DriverId, DRIVERS, ITEMS, VEHICLES } from '../../game/kart/catalog'
+import type { MapId } from '../../game/kart/maps'
 import type { RaceRuntime, Shown } from '../../game/kart/race'
 import { SHOT_TYPES } from '../../game/kart/sim'
-import { COWS, cowAt, HALF, locate, spotAt } from '../../game/kart/track'
-import { clamp, disposeTree, G, GLOW, M, S, sph, TAU, bake } from './kit'
-import { buildCow, buildFlower, buildItem, buildKart, type KartModel, petals } from './models'
+import { HALF, type Track } from '../../game/kart/track'
+import { Adapt, LEVELS } from './adapt'
+import { bake, clamp, clock, disposeTree, G, GLOW, M, S, silhouette, sph, TAU } from './kit'
+import { buildFlower, buildItem, buildKart, type KartModel, petals } from './models'
 import { panes } from './hands'
-import { buildWorld, type World } from './world'
+import { LOOKS } from './maps'
+import { type MapLook, type World, worldOf } from './world'
 
 export type Quality = 'high' | 'low'
+
+const LEVEL_KEY = 'sg:kart:level'
+const remembered = (views: number) => {
+  try {
+    return Number(localStorage.getItem(LEVEL_KEY + views)) || 0
+  } catch {
+    return 0
+  }
+}
+const remember = (views: number, level: number) => {
+  try {
+    localStorage.setItem(LEVEL_KEY + views, String(level))
+  } catch {
+    // private window: finds out again next time
+  }
+}
 
 class Puffs {
   private im: THREE.InstancedMesh
@@ -60,6 +78,9 @@ interface View extends KartModel {
   roll: number
   squash: number
   wasAir: boolean
+  /** The kart itself, without effects. */
+  parts: THREE.Object3D[]
+  far: ReturnType<typeof silhouette>
 }
 const TIER_COLOR = ['#efe4c6', '#dfe7ee', '#ffc72e', '#ff4d3d']
 
@@ -84,61 +105,70 @@ export class RaceScene {
   readonly eyes: Eye[]
   private r: THREE.WebGLRenderer
   private scene = new THREE.Scene()
-  private sun = new THREE.DirectionalLight('#fff0cf', 3.1)
+  private sun: THREE.DirectionalLight
+  private look: MapLook
+  private track: Track
   private world: World
   private karts: View[] = []
-  private cows: THREE.Object3D[]
+  private crossers: THREE.Object3D[]
   private shots = new Map<string, { o: THREE.Object3D; seen: boolean }>()
   private shotModels: THREE.Object3D[]
   private puffs: Puffs
   private sparks: Puffs
   private rings: { m: THREE.Mesh; life: number }[] = []
   private t = 0
+  /** Pixels per CSS pixel at the sharpest. */
   private ratio: number
-  private slow = { n: 0, sum: 0 }
+  private adapt: Adapt
+  private camsAt: THREE.Vector3[]
   constructor(
     canvas: HTMLCanvasElement,
     private race: RaceRuntime,
     private quality: Quality,
-    private onQuality?: (q: Quality) => void,
   ) {
     const low = quality === 'low', views = Math.max(1, race.drivers.length)
     this.eyes = Array.from({ length: views }, (_, i) => new Eye(race.drivers[i]?.racer ?? 0))
     this.r = new THREE.WebGLRenderer({ canvas, antialias: !low, powerPreference: 'high-performance' })
+    this.r.debug.checkShaderErrors = import.meta.env.DEV // asking makes the page wait for the compiler
     this.r.toneMapping = THREE.NeutralToneMapping
     this.r.toneMappingExposure = 0.92
     // Shadows are drawn once more for every picture; three and four do without.
     this.r.shadowMap.enabled = !low && views < 3
     this.r.shadowMap.type = THREE.PCFShadowMap
     this.ratio = Math.min(devicePixelRatio, low ? 1.25 : views > 1 ? 1.5 : 2)
-    const { scene, sun } = this
+    // Start the way the last race ended.
+    this.adapt = new Adapt(remembered(views))
+    this.camsAt = this.eyes.map((e) => e.cam.position)
+    this.track = race.track
+    const look = (this.look = LOOKS[race.track.def.id as MapId]), { light } = look
+    const sun = (this.sun = new THREE.DirectionalLight(light.sun, light.power)), { scene } = this
     const sky = document.createElement('canvas')
     sky.width = 2
     sky.height = 256
     const x = sky.getContext('2d')!, g = x.createLinearGradient(0, 0, 0, 256)
-    g.addColorStop(0, '#2f86cf')
-    g.addColorStop(0.45, '#8fc6ea')
-    g.addColorStop(0.7, '#dff0f5')
-    g.addColorStop(1, '#dff0f5')
+    for (const [at, c] of look.sky) g.addColorStop(at, c)
     x.fillStyle = g
     x.fillRect(0, 0, 2, 256)
     const st = new THREE.CanvasTexture(sky)
     st.colorSpace = THREE.SRGBColorSpace
     scene.background = st
-    scene.fog = new THREE.Fog('#cfe6f3', 170, 820)
-    scene.add(new THREE.HemisphereLight('#dcefff', '#7da04a', 1.9), sun, sun.target)
+    scene.fog = new THREE.Fog(...look.fog)
+    scene.add(new THREE.HemisphereLight(light.sky, light.ground, light.ambient), sun, sun.target)
+    if (LEVELS[this.adapt.level] <= 0.5) this.r.shadowMap.enabled = false
     sun.castShadow = this.r.shadowMap.enabled
     sun.shadow.mapSize.set(1536, 1536)
     Object.assign(sun.shadow.camera, { left: -44, right: 44, top: 44, bottom: -44, near: 1, far: 190 })
     sun.shadow.bias = -0.0006
     sun.shadow.normalBias = 0.05
 
-    this.world = buildWorld(scene, low ? 0 : 1)
+    this.world = worldOf(this.track, look, low ? 0 : 1)
+    while (this.world.step());
+    scene.add(this.world.root)
     this.puffs = new Puffs(scene, new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ flatShading: true }), low ? 60 : 130)
     this.sparks = new Puffs(scene, new THREE.OctahedronGeometry(1, 0), new THREE.MeshBasicMaterial(), low ? 50 : 100)
-    const cow = buildCow()
-    this.cows = Array.from({ length: COWS }, () => {
-      const c = cow.clone()
+    const someone = look.crosser.build()
+    this.crossers = Array.from({ length: this.track.crossers }, () => {
+      const c = someone.clone()
       scene.add(c)
       return c
     })
@@ -149,16 +179,23 @@ export class RaceScene {
     this.shotModels = SHOT_TYPES.map((s) => (s === 'schmalz' ? lard : s === 'flower' ? buildFlower() : buildItem(s)))
     this.buildKarts()
     this.resize()
+    // Shaders are compiled in the background; until then the loading screen stays.
+    this.warm = Promise.race([this.r.compileAsync(scene, this.eyes[0].cam), new Promise((r) => setTimeout(r, 4000))]).then(() => void (this.ready = true), () => void (this.ready = true))
   }
+  readonly warm: Promise<void>
+  private ready = false
 
   private kartKey = ''
   /** Racers can change mid-race when a latecomer takes over a bot, but their karts stay. */
   private buildKarts() {
     const { racers } = this.race.race
     this.kartKey = racers.map((r) => r.driver + r.vehicle).join()
-    this.karts.forEach((k) => k.root.removeFromParent())
+    this.karts.forEach((k) => (k.root.removeFromParent(), disposeTree(k.root)))
     this.karts = racers.map((r, i) => {
-      const k = buildKart(r.driver, r.vehicle, i + 1)
+      const k = buildKart(r.driver, r.vehicle, i + 1), parts = [...k.root.children], far = silhouette(k.root, 0.16)
+      k.root.traverse((o) => (o.castShadow = false))
+      far.mesh.castShadow = true
+      k.root.add(far.mesh)
       const flame = G(k.root, [0, 0.55, -1.35])
       for (const x of [-0.35, 0.35]) {
         const f = M(flame, new THREE.ConeGeometry(0.2, 1.1, 7), GLOW('#ffb02e'), [x, 0, -0.4], [-Math.PI / 2, 0, 0])
@@ -183,7 +220,7 @@ export class RaceScene {
       wreath.count = 0
       k.body.add(wreath)
       this.scene.add(k.root)
-      return { ...k, flame, stars, glow, wreath, spin: 0, roll: 0, squash: 0, wasAir: false }
+      return { ...k, parts, far, flame, stars, glow, wreath, spin: 0, roll: 0, squash: 0, wasAir: false }
     })
   }
 
@@ -197,7 +234,7 @@ export class RaceScene {
 
   resize = () => {
     const w = innerWidth, h = innerHeight
-    this.r.setPixelRatio(this.ratio)
+    this.r.setPixelRatio(Math.max(Math.min(this.ratio, 0.75), this.ratio * LEVELS[this.adapt.level]))
     this.r.setSize(w, h, false)
     panes(this.eyes.length, w >= h).forEach((p, i) => {
       const e = this.eyes[i]
@@ -234,11 +271,10 @@ export class RaceScene {
     this.t += dt
     const { race, t } = this
     if (race.race.racers.map((r) => r.driver + r.vehicle).join() !== this.kartKey) this.buildKarts()
-    this.world.tick(race.ms, t)
-    race.boxesOut.forEach((out, i) => this.world.boxes[i] && (this.world.boxes[i].visible = !out))
-    this.world.flowers.forEach((f, i) => (f.visible = !race.flowerGone(i)))
-    this.cows.forEach((o, i) => {
-      const c = cowAt(i, Math.max(0, race.ms)), p = spotAt(c.s, c.lat)
+    clock.value = t % 3600
+    this.world.tick(t, race, this.camsAt)
+    this.crossers.forEach((o, i) => {
+      const c = this.track.crosser(i, Math.max(0, race.ms)), p = this.track.spotAt(c.s, c.lat)
       o.position.set(p.x, p.y + Math.abs(Math.sin(t * 4 + i)) * 0.06, p.z)
       o.rotation.y = Math.atan2(p.tx, p.tz) - (c.facing * Math.PI) / 2
     })
@@ -260,21 +296,29 @@ export class RaceScene {
       this.camera(e, dt)
       const s = race.shown[e.target]
       // The shadow map only covers the surroundings of one kart.
-      this.sun.position.set(s.x + 38, s.y + 62, s.z + 26)
+      const [sx, sy, sz] = this.look.light.from
+      this.sun.position.set(s.x + sx, s.y + sy, s.z + sz)
       this.sun.target.position.set(s.x, s.y, s.z)
       // Whoever sits right in front of the lens would hide the road.
-      this.karts.forEach((k, i) => (k.root.visible = i === e.target || e.cam.position.distanceToSquared(k.root.position) > 14))
+      const detailed = (this.eyes.length > 1 ? 24 : 32) ** 2
+      this.karts.forEach((k, i) => {
+        const d = e.cam.position.distanceToSquared(k.root.position), near = d < detailed
+        k.root.visible = i === e.target || d > 14
+        for (const p of k.parts) p.visible = near
+        k.far.shadowOnly(near)
+      })
+      this.world.see(e.cam.position)
       const y = innerHeight - e.y - e.h
       this.r.setViewport(e.x, y, e.w, e.h)
       this.r.setScissor(e.x, y, e.w, e.h)
-      this.r.render(this.scene, e.cam)
+      if (this.ready) this.r.render(this.scene, e.cam)
     }
-    this.adapt(dt)
+    if (race.ms > 0 && this.adapt.frame(dt)) this.sharpness()
   }
 
   private kart(k: View, s: Shown, i: number, dt: number) {
     const { t } = this
-    const here = spotAt(s.s), lean = s.drift ? -s.drift * 0.13 : -s.steer * 0.06
+    const here = this.track.spotAt(s.s), lean = s.drift ? -s.drift * 0.13 : -s.steer * 0.06
     k.root.position.set(s.x, s.y, s.z)
     if (s.spinning) k.spin += dt * 13
     else k.spin += (Math.round(k.spin / TAU) * TAU - k.spin) * Math.min(1, dt * 12)
@@ -304,9 +348,9 @@ export class RaceScene {
     const wheel = (x: number) => k.root.localToWorld(new THREE.Vector3(x, 0.15, -1))
     if (s.drift && !s.air) {
       const p = wheel(Math.random() < 0.5 ? 0.8 : -0.8), v = new THREE.Vector3((Math.random() - 0.5) * 3, 1.5 + Math.random() * 2, (Math.random() - 0.5) * 3)
-      this.puffs.emit(p, v, 0.14 + Math.random() * 0.2, 0.6, '#efe4c6')
+      this.puffs.emit(p, v, 0.14 + Math.random() * 0.2, 0.6, this.look.dust)
       if (s.tier) for (let q = 0; q < s.tier; q++) this.sparks.emit(p, new THREE.Vector3((Math.random() - 0.5) * 6, 2.5 + Math.random() * 3, (Math.random() - 0.5) * 6), 0.07 + s.tier * 0.02, 0.4, TIER_COLOR[s.tier], 9)
-    } else if (Math.abs(here.k) < 1 && s.v > 8 && Math.random() < 0.12) this.puffs.emit(wheel(0), new THREE.Vector3(0, 0.8, 0), 0.12, 0.5, '#efe4c6')
+    } else if (Math.abs(here.k) < 1 && s.v > 8 && Math.random() < 0.12) this.puffs.emit(wheel(0), new THREE.Vector3(0, 0.8, 0), 0.12, 0.5, this.look.dust)
     if (this.race.race.racers[i].vehicle === 'bulldog' && Math.random() < 0.18) this.puffs.emit(k.root.localToWorld(new THREE.Vector3(0.18, 2.15, 0.75)), new THREE.Vector3(0, 2.2, 0), 0.16, 0.9, '#5d5a60', -1)
   }
 
@@ -349,16 +393,16 @@ export class RaceScene {
     const want = new THREE.Vector3(s.x - Math.sin(drift) * back, s.y + up, s.z - Math.cos(drift) * back)
     const to = new THREE.Vector3(s.x + Math.sin(s.dir) * 5.5, s.y + 1.5, s.z + Math.cos(s.dir) * 5.5)
     // The lens stays between the fences, so no wall or tree gets in front of it.
-    const c = locate(want.x, want.z, s.s), edge = HALF + 1.4
+    const c = this.track.locate(want.x, want.z, s.s), edge = HALF + 1.4
     if (Math.abs(c.lat) > edge) {
-      const p = spotAt(c.s, Math.sign(c.lat) * edge)
+      const p = this.track.spotAt(c.s, Math.sign(c.lat) * edge)
       want.x = p.x
       want.z = p.z
     }
     if (intro > 0) {
       // Swing around the grid before the countdown.
       const a = s.dir + Math.PI + intro * 2.4, d = back + intro * 3
-      const c = locate(s.x + Math.sin(a) * d, s.z + Math.cos(a) * d, s.s), p = spotAt(c.s, clamp(c.lat, -HALF, HALF))
+      const c = this.track.locate(s.x + Math.sin(a) * d, s.z + Math.cos(a) * d, s.s), p = this.track.spotAt(c.s, clamp(c.lat, -HALF, HALF))
       want.set(p.x, s.y + up + intro * 1.5, p.z)
       to.set(s.x, s.y + 1.2, s.z)
     }
@@ -388,34 +432,25 @@ export class RaceScene {
     return { x: ((v.x + 1) / 2) * e.w, y: ((1 - v.y) / 2) * e.h, d }
   }
 
-  /** Drop resolution, then shadows, when a phone can't keep up. */
-  private adapt(dt: number) {
-    if (this.race.ms < 0 || dt <= 0 || dt > 0.2) return
-    this.slow.sum += dt
-    if (++this.slow.n < 50) return
-    const avg = this.slow.sum / this.slow.n
-    this.slow = { n: 0, sum: 0 }
-    if (avg < 1 / 42) return
-    if (this.ratio > 0.8) {
-      this.ratio = Math.max(0.75, this.ratio * 0.8)
-      this.resize()
-    } else if (this.r.shadowMap.enabled) {
-      this.r.shadowMap.enabled = false
-      this.sun.castShadow = false
-      this.scene.traverse((o) => {
-        const m = (o as THREE.Mesh).material
-        if (m) for (const x of Array.isArray(m) ? m : [m]) x.needsUpdate = true
-      })
-      this.onQuality?.('low')
-    }
+  private sharpness() {
+    const { level } = this.adapt
+    remember(this.eyes.length, level)
+    this.resize()
+    if (LEVELS[level] > 0.5 || !this.r.shadowMap.enabled) return
+    this.r.shadowMap.enabled = false
+    this.sun.castShadow = false
+    this.scene.traverse((o) => {
+      const m = (o as THREE.Mesh).material
+      if (m) for (const x of Array.isArray(m) ? m : [m]) x.needsUpdate = true
+    })
   }
 
   stats() {
-    return { calls: this.r.info.render.calls, triangles: this.r.info.render.triangles, ratio: this.ratio, quality: this.quality }
+    return { calls: this.r.info.render.calls, triangles: this.r.info.render.triangles, ratio: this.r.getPixelRatio(), level: this.adapt.level, quality: this.quality }
   }
 
   dispose() {
-    disposeTree(this.scene)
+    disposeTree(this.scene, true)
     this.r.dispose()
     this.r.forceContextLoss()
   }
@@ -429,19 +464,40 @@ export class Stage {
   private shown: THREE.Object3D | null = null
   constructor(canvas: HTMLCanvasElement) {
     this.r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true })
+    this.r.debug.checkShaderErrors = import.meta.env.DEV
     this.r.toneMapping = THREE.NeutralToneMapping
     this.r.toneMappingExposure = 0.92
     const d = new THREE.DirectionalLight('#fff3da', 2.6)
     d.position.set(3, 5, 5)
     this.scene.add(new THREE.HemisphereLight('#ffffff', '#a8b98a', 2.1), d)
   }
+  /** Resolves when the last drawing is really there; reading it earlier would stop the page until then. */
+  async drawn() {
+    const gl = this.r.getContext() as WebGL2RenderingContext, fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+    if (!fence) return
+    gl.flush()
+    for (let i = 0; i < 150 && gl.getSyncParameter(fence, gl.SYNC_STATUS) !== gl.SIGNALED; i++) await new Promise((r) => setTimeout(r, 12))
+    gl.deleteSync(fence)
+  }
+  /** Compiling, in whichever stage. A second renderer waits for it, or its first call would block. */
+  static turn: Promise<void> = Promise.resolve()
+  private ready = true
+  /** Shows a model once its shaders are compiled, without holding up the page. */
+  async showSoon(o: THREE.Object3D) {
+    this.ready = false
+    this.show(o)
+    const turn = this.r.compileAsync(this.scene, this.cam).then(() => {}, () => {})
+    Stage.turn = turn
+    await turn
+    if (this.shown === o) this.ready = true
+  }
   show(o: THREE.Object3D) {
-    this.shown?.removeFromParent()
+    if (this.shown) this.shown.removeFromParent(), disposeTree(this.shown)
     this.shown = o
     this.scene.add(o)
   }
   draw(w: number, h: number, yaw: number, kind: 'kart' | 'item' | 'face', dpr = Math.min(devicePixelRatio, 2)) {
-    if (!this.shown) return
+    if (!this.shown || !this.ready) return
     this.r.setPixelRatio(dpr)
     this.r.setSize(w, h, false)
     this.cam.aspect = w / h
@@ -454,46 +510,8 @@ export class Stage {
     this.r.render(this.scene, this.cam)
   }
   dispose() {
-    disposeTree(this.scene)
+    disposeTree(this.scene, true)
     this.r.dispose()
     this.r.forceContextLoss()
   }
-}
-
-let pics: { items: Record<string, string>; faces: Record<string, string> } | null = null
-/** Still pictures for buttons, drawn once per visit. */
-export function pictures() {
-  if (pics) return pics
-  const c = document.createElement('canvas'), s = new Stage(c), items: Record<string, string> = {}, faces: Record<string, string> = {}
-  for (const { id } of ITEMS) {
-    s.show(buildItem(id))
-    s.draw(128, 128, 0.35, 'item', 1)
-    items[id] = c.toDataURL()
-  }
-  for (const { id } of DRIVERS) {
-    const k = buildKart(id, 'cheese', 1), face = new THREE.Group()
-    face.add(k.head)
-    k.head.position.set(0, 2.05, 0)
-    s.show(face)
-    s.draw(128, 128, 0.4, 'face', 1)
-    faces[id] = c.toDataURL()
-  }
-  s.dispose()
-  return (pics = { items, faces })
-}
-
-const rides = new Map<DriverId, Record<string, string>>()
-/** This driver in each of the vehicles. */
-export function ridePictures(driver: DriverId) {
-  const old = rides.get(driver)
-  if (old) return old
-  const c = document.createElement('canvas'), s = new Stage(c), out: Record<string, string> = {}
-  for (const { id } of VEHICLES) {
-    s.show(buildKart(driver, id, 1).root)
-    s.draw(176, 150, 0.6, 'kart', 1)
-    out[id] = c.toDataURL()
-  }
-  s.dispose()
-  rides.set(driver, out)
-  return out
 }

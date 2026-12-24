@@ -1,0 +1,74 @@
+import { describe, expect, it } from 'vitest'
+import { newMind, think } from '../bot'
+import { VEHICLES } from '../catalog'
+import { DT, gridKart, type Input, step } from '../physics'
+import { HALF, VERGE } from '../track'
+import { MAPS, trackOf } from '.'
+
+const FENCE = HALF + VERGE
+
+// A new map only has to be listed in MAPS to be checked. The messages say what to change.
+describe.each(MAPS.map((m) => [m.id, m] as const))('map %s', (id, def) => {
+  const t = trackOf(id)
+  const where = (i: number) => `at ${(i / t.n).toFixed(3)}`
+
+  it('has a road that fits: length, bends, slopes, size', () => {
+    expect(t.len).toBeGreaterThan(700)
+    expect(t.len).toBeLessThan(2000)
+    for (let i = 0; i < t.n; i++) {
+      expect(Math.abs(t.k[i]), `bend too tight ${where(i)}`).toBeLessThan(1 / (FENCE + 1))
+      expect(Math.abs(t.slope[i]), `too steep ${where(i)}`).toBeLessThan(0.3)
+      expect(Math.max(Math.abs(t.x[i]), Math.abs(t.z[i])), `off the map ${where(i)}`).toBeLessThan(280)
+    }
+  })
+  it('never comes so close to itself that two fences overlap', () => {
+    for (let i = 0; i < t.n; i += 5)
+      for (let j = i + 5; j < t.n; j += 5) {
+        const along = Math.abs(t.gapS((i / t.n) * t.len, (j / t.n) * t.len))
+        if (along > 60) expect(Math.hypot(t.x[i] - t.x[j], t.z[i] - t.z[j]), `road meets itself ${where(i)} and ${where(j)}`).toBeGreaterThan(FENCE * 2 + 2)
+      }
+  })
+  it('starts on a straight long enough for the grid', () => {
+    for (let s = -42; s < 25; s += 3) expect(Math.abs(t.spotAt(s).k), `bend on the grid, ${s} m from the line`).toBeLessThan(0.018)
+  })
+  it('locates points in road coordinates, with and without a hint', () => {
+    for (let s = 3; s < t.len; s += 37) {
+      const p = t.spotAt(s, 4)
+      for (const hint of [undefined, s + 5]) {
+        const at = t.locate(p.x, p.z, hint)
+        expect(Math.abs(t.gapS(s, at.s))).toBeLessThan(0.6)
+        expect(at.lat).toBeCloseTo(4, 0)
+      }
+    }
+  })
+  it('keeps pickups on the road and off the ramps, and few enough for one packet', () => {
+    expect(t.boxes.length).toBeGreaterThanOrEqual(15)
+    expect(t.boxes.length).toBeLessThanOrEqual(40)
+    expect(t.flowers.length).toBeLessThanOrEqual(64)
+    for (const p of [...t.boxes, ...t.flowers]) {
+      expect(Math.abs(p.lat)).toBeLessThan(HALF - 1)
+      for (const r of def.ramps) expect(Math.abs(t.gapS(p.s, (r.at * t.len) + r.len / 2)), `pickup on the ramp at ${r.at}`).toBeGreaterThan(r.len / 2 + 3)
+    }
+  })
+  it.each(VEHICLES.map((v) => v.id))('%s gets round in good time and flies off every ramp', (v) => {
+    const k = gridKart(t, 0), mind = newMind(() => 0.5), { stats } = VEHICLES.find((x) => x.id === v)!, jumps: number[] = []
+    let secs = 0
+    for (; k.lap < 2 && secs < 120; secs += DT) for (const m of step(k, think(t, k, mind, secs * 1000, 'normal', () => 0.5), { track: t, stats, flowers: 0 })) if (m === 'air') jumps.push(k.s / t.len)
+    expect(secs).toBeGreaterThan(t.len / 32)
+    expect(secs).toBeLessThan(t.len / 22)
+    expect(jumps, 'one jump per ramp, none anywhere else').toHaveLength(def.ramps.length)
+    def.ramps.forEach((r, i) => expect(Math.abs(jumps[i] - (r.at + r.len / t.len))).toBeLessThan(0.01))
+  })
+  it('never lets anyone out, whatever they press', () => {
+    let seed = 5
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+    let i: Input = { steer: 0, drift: false, gas: true, brake: false }
+    const k = gridKart(t, 0)
+    for (let n = 0; n < 60 * 90; n++) {
+      if (n % 20 === 0) i = { steer: rnd() * 2 - 1, drift: rnd() > 0.5, gas: rnd() > 0.2, brake: rnd() > 0.9 }
+      step(k, i, { track: t, stats: VEHICLES[0].stats, flowers: 0 })
+      expect(Math.abs(k.lat)).toBeLessThanOrEqual(FENCE)
+      expect(Number.isFinite(k.x + k.y + k.z + k.v)).toBe(true)
+    }
+  })
+})

@@ -1,15 +1,17 @@
-import { type CSSProperties, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react'
 import { LOCAL_MODE } from '../../app/store'
 import { driver, ITEMS, type ItemId, itemIndex } from '../../game/kart/catalog'
 import { type Happening, RaceRuntime } from '../../game/kart/race'
 import { SHOT_TYPES } from '../../game/kart/sim'
-import { COURSE, spotAt } from '../../game/kart/track'
 import { type KartIntent, type KartView, ownerOf, type Race, seatOf } from '../../game/kart/types'
 import type { Session } from '../../net/session'
 import { sound } from './audio'
 import { Controls, type Device, type KeyHalf } from './input'
 import { loadFont, rng } from './kit'
-import { pictures, RaceScene } from './scene'
+import { outline } from './outline'
+import { Pic } from './Pic'
+import { RaceScene } from './scene'
+import { LOOKS } from './maps'
 import { type Bindings, panes, type Rect } from './hands'
 import { clock, HIT_BY, place } from './words'
 
@@ -147,6 +149,7 @@ export function RaceView({ session, view, race, bindings, onMenu }: { session: S
       })
 
       // A canvas whose context was given up can't be used again, so every run brings its own.
+      const look = LOOKS[race.map] ?? LOOKS.alm
       const canvas = document.createElement('canvas')
       canvas.className = 'kt-canvas'
       box.current!.prepend(canvas)
@@ -160,7 +163,8 @@ export function RaceView({ session, view, race, bindings, onMenu }: { session: S
       }
       const handle: KartHandle = { runtime: rt, scene, controls: ctls[0], all: ctls }
       ;(window as unknown as { __kart?: KartHandle }).__kart = handle
-      setReady(true)
+      if (scene) void scene.warm.then(() => !dead && setReady(true))
+      else setReady(true)
 
       let shoutId = 0
       const timers = new Set<ReturnType<typeof setTimeout>>()
@@ -214,10 +218,10 @@ export function RaceView({ session, view, race, bindings, onMenu }: { session: S
             sound.flower(me?.flowers ?? 0)
             return scene?.burst(mine, ['#f7a8c4', '#ffffff', '#f0b429'], 6)
           case 'cow':
-            sound.voice('zenzi')
+            sound.voice(look.crosser.voice)
             ctl.rumble(120, 1)
             scene?.kick(1, n)
-            return say(n, 'Cows have right of way')
+            return say(n, look.crosser.says)
           case 'bump':
             sound.bump()
             ctl.rumble(18)
@@ -257,7 +261,7 @@ export function RaceView({ session, view, race, bindings, onMenu }: { session: S
               return
             }
             // hit
-            if (e.kind === 'cow') sound.voice('zenzi', vol, pan)
+            if (e.kind === 'cow') sound.voice(look.crosser.voice, vol, pan)
             else if (e.kind !== 'glocke') sound.splat(vol, pan)
             sound.spin(vol * 0.9, pan)
             const v = raceRef.current.racers[e.r]?.driver
@@ -373,7 +377,7 @@ export function RaceView({ session, view, race, bindings, onMenu }: { session: S
               drift: me?.drift ? me.tier : -1,
               idle: !!d && d.finishedMs === null && !over && rt.ms - movedAt[n] > 2500,
               padGone: ctl.padGone,
-              wrongWay: !!me && me.v > 3 && Math.cos(me.dir - Math.atan2(spotAt(me.s).tx, spotAt(me.s).tz)) < -0.4,
+              wrongWay: !!me && me.v > 3 && Math.cos(me.dir - Math.atan2(rt.track.spotAt(me.s).tx, rt.track.spotAt(me.s).tz)) < -0.4,
             }
           }),
         )
@@ -473,12 +477,11 @@ export function RaceView({ session, view, race, bindings, onMenu }: { session: S
 }
 
 function Standings({ race, order, me }: { race: Race; order: number[]; me: string }) {
-  const pics = useMemo(pictures, [])
   return (
     <ol className="kt-order" aria-label="Standings">
       {order.map((i) => (
         <li key={i} className={ownerOf(race.racers[i]?.id ?? '') === me ? 'me' : ''}>
-          <img src={pics.faces[race.racers[i]?.driver]} alt="" />
+          {race.racers[i] && <Pic of={`face:${race.racers[i].driver}`} />}
           {race.racers[i]?.name}
         </li>
       ))}
@@ -502,7 +505,6 @@ interface PaneProps {
 }
 /** One driver's part of the screen: everything that is drawn over their picture. */
 function Pane({ rect, els, race, racer, split, hud, shout, device, half, ready, tools }: PaneProps) {
-  const pics = useMemo(pictures, [])
   const watching = racer < 0, me = race.racers[racer], over = race.results !== null
   const rollIcon = hud.item === 'rolling' ? ITEMS[Math.floor(hud.ms / 90 + 1e6) % ITEMS.length].id : hud.item
   const full = hud.item && hud.item !== 'rolling' ? ITEMS[itemIndex(hud.item)] : null
@@ -552,7 +554,7 @@ function Pane({ rect, els, race, racer, split, hud, shout, device, half, ready, 
       {!over && !watching && (
         <div className="kt-pads">
           <button data-act="item" className={`kt-item ${full ? 'full' : ''}`} aria-label={full ? `Use ${full.name}` : 'No item yet'}>
-            {rollIcon && <img src={pics.items[rollIcon]} alt="" draggable={false} />}
+            {rollIcon && <Pic of={`item:${rollIcon}`} />}
             {hud.uses > 1 && <span className="kt-uses">{hud.uses}</span>}
             {!rollIcon && <span className="kt-empty">Item</span>}
             {full && <span className="kt-itemname">{full.name}</span>}
@@ -652,35 +654,14 @@ const Speaker = ({ off }: { off: boolean }) => (
   </svg>
 )
 
-const OUTLINE = (() => {
-  const pts = Array.from({ length: 121 }, (_, i) => spotAt((i / 120) * COURSE.len)), xs = pts.map((p) => p.x), zs = pts.map((p) => p.z)
-  const x0 = Math.min(...xs), z0 = Math.min(...zs), k = 172 / Math.max(Math.max(...xs) - x0, Math.max(...zs) - z0)
-  const ox = (200 - (Math.max(...xs) - x0) * k) / 2, oz = (200 - (Math.max(...zs) - z0) * k) / 2
-  // Seen from above with +x to the left, so right turns bend right on the map too.
-  const at = (x: number, z: number): [number, number] => [200 - ((x - x0) * k + ox), 200 - ((z - z0) * k + oz)]
-  return { pts, at }
-})()
 function drawMap(c: HTMLCanvasElement | null, rt: RaceRuntime, ours: number[]) {
   const x = c?.getContext('2d')
   if (!x) return
+  const o = outline(rt.track)
   x.clearRect(0, 0, 200, 200)
-  x.lineJoin = 'round'
-  for (const [w, col] of [[17, '#12305c'], [10, '#fbfaf2']] as const) {
-    x.lineWidth = w
-    x.strokeStyle = col
-    x.beginPath()
-    OUTLINE.pts.forEach((p, i) => (i ? x.lineTo(...OUTLINE.at(p.x, p.z)) : x.moveTo(...OUTLINE.at(p.x, p.z))))
-    x.stroke()
-  }
-  const a = OUTLINE.at(spotAt(0, -9).x, spotAt(0, -9).z), b = OUTLINE.at(spotAt(0, 9).x, spotAt(0, 9).z)
-  x.strokeStyle = '#2b78c5'
-  x.lineWidth = 6
-  x.beginPath()
-  x.moveTo(...a)
-  x.lineTo(...b)
-  x.stroke()
+  x.drawImage(o.picture(), 0, 0)
   const dot = (i: number, r: number) => {
-    const s = rt.shown[i], [px, py] = OUTLINE.at(s.x, s.z)
+    const s = rt.shown[i], [px, py] = o.at(s.x, s.z)
     x.beginPath()
     x.arc(px, py, r, 0, 7)
     x.fillStyle = driver(rt.race.racers[i].driver).color

@@ -454,6 +454,15 @@ export function buildKart(d: DriverId, v: VehicleId, num: number): KartModel {
   return { root, body, head: h, wheels, front }
 }
 
+/** Just the head, for portraits. */
+export function buildHead(d: DriverId): THREE.Group {
+  const { h } = FIGURES[d](), g = new THREE.Group()
+  h.removeFromParent()
+  g.add(bake(h))
+  h.position.set(0, 2.05, 0)
+  return g
+}
+
 // ---------- items ----------
 const pretzelCurve: V[] = [[-0.45, -0.5, 0.1], [-0.15, -0.1, 0.12], [0.1, 0.15, 0.08], [0.45, 0.5, 0], [0.85, 0.35, 0], [0.8, -0.2, 0], [0.4, -0.62, 0], [0, -0.72, 0], [-0.4, -0.62, 0], [-0.8, -0.2, 0], [-0.85, 0.35, 0], [-0.45, 0.5, 0], [-0.1, 0.15, -0.08], [0.15, -0.1, 0], [0.45, -0.5, 0.1]]
 const ITEM_MODELS: Record<ItemId, (g: THREE.Group) => void> = {

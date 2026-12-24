@@ -239,7 +239,7 @@ body:has(.kt-screen) {
   min-height: 46px;
   border-bottom: 1.5px solid rgba(18, 48, 92, 0.18);
 }
-.kt-players img {
+.kt-players :is(img, .kt-nopic) {
   width: 42px;
   height: 42px;
 }
@@ -299,6 +299,72 @@ body:has(.kt-screen) {
 .kt-choice button:disabled:not([aria-checked='true']) {
   color: rgba(18, 48, 92, 0.55);
 }
+.kt-nopic {
+  display: inline-block;
+}
+.kt-maps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+}
+.kt-maps > .kt-label {
+  grid-column: 1 / -1;
+  margin-bottom: -3px;
+}
+.kt-maps button {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  padding: 0 0 9px;
+  border: 2px solid var(--cobalt);
+  background: var(--lime);
+  color: var(--ink);
+  text-align: left;
+  font-size: 15px;
+  line-height: 1.2;
+}
+.kt-maps svg {
+  width: 100%;
+  height: 104px;
+  margin-bottom: 5px;
+  border-bottom: 2px solid var(--cobalt);
+}
+.kt-maps path {
+  fill: none;
+  stroke: var(--lime);
+  stroke-width: 13;
+  stroke-linejoin: round;
+  paint-order: stroke;
+  filter: drop-shadow(0 0 3px rgba(18, 48, 92, 0.9));
+}
+.kt-maps path.finish {
+  stroke: var(--ox);
+  stroke-width: 8;
+}
+.kt-maps :is(b, small) {
+  padding-inline: 10px;
+}
+.kt-maps b {
+  font-family: var(--display);
+  font-size: 23px;
+  line-height: 1.1;
+}
+.kt-maps small {
+  font-size: 15px;
+}
+.kt-maps button[aria-checked='true'] {
+  background: var(--cobalt);
+  color: var(--lime);
+  border-color: var(--ochre);
+  box-shadow: 0 0 0 2px var(--cobalt);
+}
+.kt-maps button:disabled {
+  cursor: default;
+}
+.kt-maps button:disabled:not([aria-checked='true']) {
+  opacity: 0.55;
+}
 .kt-items summary {
   font-weight: 700;
   font-size: 19px;
@@ -317,7 +383,7 @@ body:has(.kt-screen) {
   align-items: center;
   padding: 5px 0;
 }
-.kt-items img {
+.kt-items :is(img, .kt-nopic) {
   width: 56px;
 }
 .kt-actions {
@@ -633,7 +699,7 @@ body:has(.kt-screen) {
 .kt-order li.me {
   background: var(--ox);
 }
-.kt-order img {
+.kt-order :is(img, .kt-nopic) {
   width: 34px;
 }
 .kt-pads {
@@ -667,7 +733,7 @@ body:has(.kt-screen) {
   border-color: var(--ochre);
   box-shadow: 0 0 0 4px var(--cobalt);
 }
-.kt-item img {
+.kt-item :is(img, .kt-nopic) {
   width: 80px;
   pointer-events: none;
 }
@@ -893,7 +959,7 @@ body:has(.kt-screen) {
   margin: 0 -10px;
   padding: 0 10px;
 }
-.kt-board img {
+.kt-board :is(img, .kt-nopic) {
   width: 38px;
 }
 .kt-rank {
