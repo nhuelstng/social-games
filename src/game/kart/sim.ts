@@ -5,7 +5,7 @@ import { newMind, pace, think, type Mind } from './bot'
 import { drawItem, ITEMS, itemIndex, usesOf, vehicle, type ItemId } from './catalog'
 import { MAX_SHOTS, type KartNet, type SlotNet, type Snapshot } from './codec'
 import { boost, bump, DT, gridKart, KART_R, type Kart, MAX_FLOWERS, spinOut, step, tierOf, wrapA } from './physics'
-import { FENCE, HALF, type Track } from './track'
+import { HALF, type Track } from './track'
 import type { BotLevel, Racer } from './types'
 
 export type HitKind = ItemId | 'cow'
@@ -233,12 +233,12 @@ export class HostRace {
   }
 
   private sticky(k: Kart) {
-    return this.shots.some((h) => h.type === 'senf' && Math.hypot(h.x - k.x, h.z - k.z) < PUDDLE)
+    return this.shots.some((h) => h.type === 'senf' && Math.hypot(h.x - k.x, h.z - k.z) < PUDDLE && Math.abs(h.y - k.y) < 3)
   }
 
   private collect(i: number) {
     const q = this.slots[i], k = q.kart
-    if (k.sunk > 0 || k.y > this.track.spotAt(k.s).y + 1.6) return
+    if (k.sunk > 0 || k.y > this.track.spotAt(k.s, k.lat).y + 1.6) return
     if (q.item < 0 && q.rolling <= 0)
       this.track.boxes.forEach((b, n) => {
         if (this.boxOut[n] <= 0 && q.rolling <= 0 && this.track.near(k, b, 1.9)) (this.boxOut[n] = BOX_BACK_S), (q.rolling = ROLL_S)
@@ -266,8 +266,17 @@ export class HostRace {
     return true
   }
 
+  /** The nearest place on the paving, on whichever road of a fork this is. */
+  private onRoad(s: number, lat: number, room = 0) {
+    const { branch: b } = this.track.laneAt(s, lat), wider = this.track.branchAt(s)
+    if (b) return b.fork.side * Math.max(b.mid - b.fork.w + room, Math.min(b.mid + b.fork.w - room, lat * b.fork.side))
+    // Where the side road has not parted yet, it is all one road.
+    const reach = (side: number) => (wider && !wider.island && wider.fork.side === side ? wider.mid + wider.fork.w : HALF) - room
+    return Math.max(-reach(-1), Math.min(reach(1), lat))
+  }
+
   private spawn(type: ShotType, by: number, s: number, lat: number, more: Partial<Shot> = {}): Shot {
-    lat = Math.max(-HALF, Math.min(HALF, lat))
+    lat = this.onRoad(s, lat)
     const p = this.track.spotAt(s, lat)
     const h: Shot = { id: (this.ids = (this.ids + 1) & 255), type, by, x: p.x, y: p.y, z: p.z, vx: 0, vz: 0, s: this.track.wrapS(s), lat, out: 0, age: 0, life: 10, returning: false, hit: [], again: false, fell: 0, ...more }
     this.shots.push(h)
@@ -382,29 +391,29 @@ export class HostRace {
         if ((h.fell += DT) > 0.8) h.life = 0
         h.x += h.vx * DT
         h.z += h.vz * DT
-        h.y = this.track.spotAt(h.s).y - 13 * h.fell ** 2
+        h.y = this.track.spotAt(h.s, h.lat).y - 13 * h.fell ** 2
         continue
       }
       if (h.type === 'knoedel' || h.type === 'filzl') {
         h.x += h.vx * DT
         h.z += h.vz * DT
         let at = this.track.locate(h.x, h.z, h.s)
-        const edge = this.track.edge(at.s, at.lat) - 0.7
-        if (Math.abs(at.lat) > FENCE && this.track.openAt(at.s, at.lat)) h.fell = DT
-        else if (Math.abs(at.lat) > edge && h.type === 'filzl') h.life = 0
-        else if (Math.abs(at.lat) > edge) {
-          const side = Math.sign(at.lat), p = this.track.spotAt(at.s, side * edge), out = (-h.vx * p.tz + h.vz * p.tx) * side
-          if (out > 0) (h.vx += 2 * out * side * p.tz), (h.vz -= 2 * out * side * p.tx)
+        const lane = this.track.laneAt(at.s, at.lat), side = at.lat > (lane.lo + lane.hi) / 2 ? 1 : -1, end = side > 0 ? lane.hi : lane.lo
+        if ((at.lat - end) * side > 0 && (side > 0 ? lane.right : lane.left)) h.fell = DT
+        else if ((at.lat - end) * side > -0.7 && h.type === 'filzl') h.life = 0
+        else if ((at.lat - end) * side > -0.7) {
+          const edge = end - side * 0.7, p = this.track.spotAt(at.s, edge), a = this.track.along(at.s, edge), tx = Math.sin(a), tz = Math.cos(a), out = (-h.vx * tz + h.vz * tx) * side
+          if (out > 0) (h.vx += 2 * out * side * tz), (h.vz -= 2 * out * side * tx)
           h.x = p.x
           h.z = p.z
-          at = { s: at.s, lat: side * edge }
+          at = { s: at.s, lat: edge }
         }
         h.s = at.s
         h.lat = at.lat
       } else if (h.type === 'hendl') {
         // Runs ahead in fits and starts, all over the road.
         h.s = this.track.wrapS(h.s + (5 + 5 * Math.sin(h.age * 1.7 + h.out)) * DT)
-        h.lat = Math.max(-7, Math.min(7, h.lat + Math.sin(h.age * 1.3 + h.out * 2.1) * 5 * DT))
+        h.lat = this.onRoad(h.s, h.lat + Math.sin(h.age * 1.3 + h.out * 2.1) * 5 * DT, 1)
       } else if (h.type === 'wurst' || h.type === 'blasmusi') {
         const chain = order.filter((r) => r !== h.by)
         const target = h.type === 'blasmusi' ? order[0] : (chain.filter((r) => this.track.gapS(h.s, this.slots[r].kart.s) > -1.5).sort((a, b) => this.track.gapS(h.s, this.slots[a].kart.s) - this.track.gapS(h.s, this.slots[b].kart.s))[0] ?? -1)
@@ -412,14 +421,14 @@ export class HostRace {
         const gap = target >= 0 ? this.track.gapS(h.s, this.slots[target].kart.s) : 99
         // The band slows down behind the leader so they can enjoy it for a moment.
         h.s = this.track.wrapS(h.s + (h.type === 'blasmusi' && gap > 0 && gap < 24 ? 32 : v) * DT)
-        const want = target >= 0 && gap < 45 ? this.slots[target].kart.lat : 0
-        h.lat += Math.max(-9 * DT, Math.min(9 * DT, want - h.lat))
+        const b = this.track.laneAt(h.s, h.lat).branch, want = target >= 0 && gap < 45 ? this.slots[target].kart.lat : b ? b.mid * b.fork.side : 0
+        h.lat = this.onRoad(h.s, h.lat + Math.max(-9 * DT, Math.min(9 * DT, want - h.lat)))
       } else if (h.type === 'brezn') {
         const o = this.slots[h.by].kart
         if (!h.returning) {
           h.out += 46 * DT
           h.s = this.track.wrapS(h.s + 46 * DT)
-          h.lat = Math.max(-HALF, Math.min(HALF, h.lat + Math.cos(h.age * 5) * 6 * DT))
+          h.lat = this.onRoad(h.s, h.lat + Math.cos(h.age * 5) * 6 * DT)
           if (h.out > 42) (h.returning = true), (h.hit = [])
         } else {
           h.s = this.track.wrapS(h.s - 8 * DT)
@@ -438,7 +447,7 @@ export class HostRace {
       }
       h.y = this.track.spotAt(h.s, h.lat).y
       this.slots.forEach((q, i) => {
-        if (h.life <= 0 || h.type === 'senf' || q.kart.sunk > 0 || (i === h.by && h.age < 0.6) || h.hit.includes(i) || q.kart.y > h.y + 1.7) return
+        if (h.life <= 0 || h.type === 'senf' || q.kart.sunk > 0 || (i === h.by && h.age < 0.6) || h.hit.includes(i) || q.kart.y > h.y + 1.7 || q.kart.y < h.y - 3) return
         const reach = h.type === 'blasmusi' ? 2.6 : h.type === 'schmalz' ? 1.7 : h.type === 'flower' ? 1.7 : 1.9
         if (Math.hypot(q.kart.x - h.x, q.kart.z - h.z) > reach) return
         if (h.type === 'flower') {
@@ -482,4 +491,5 @@ export class HostRace {
   }
 }
 
-const dist = (a: Kart, b: Kart) => Math.hypot(a.x - b.x, a.z - b.z)
+/** On the bridge above somebody is not next to them. */
+const dist = (a: Kart, b: Kart) => Math.hypot(a.x - b.x, a.z - b.z, Math.max(0, Math.abs(a.y - b.y) - 3) * 9)

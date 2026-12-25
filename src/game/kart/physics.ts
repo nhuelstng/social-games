@@ -3,7 +3,7 @@
 import type { Stats } from './catalog'
 import { fall, falling } from './fall'
 import { block, carry, gravity, onIce, type SpecialMoment, touch } from './special'
-import { FENCE, HALF, type Track } from './track'
+import type { Track } from './track'
 
 export const DT = 1 / 60
 export const G = 26
@@ -145,15 +145,15 @@ export function step(k: Kart, i: Input, r: Road, dt = DT): Moment[] {
   k.slip += (slip - k.slip) * Math.min(1, dt * 9)
 
   // ---- speed
-  const mire = !k.air && (r.sticky || track.softAt(k.s, k.lat)), grass = !k.air && (mire || Math.abs(k.lat) > HALF)
-  const rough = mire ? SOFT : Math.abs(k.lat) > FENCE ? WILD : GRASS
+  const mire = !k.air && (r.sticky || track.softAt(k.s, k.lat)), floor = track.groundAt(k.s, k.lat), grass = !k.air && (mire || floor !== 'road')
+  const rough = mire ? SOFT : floor === 'wild' ? WILD : GRASS
   let top = stats.top * (1 + FLOWER_TOP * Math.min(MAX_FLOWERS, r.flowers)) * (r.pace ?? 1)
   if (k.star > 0) top *= 1.16
   if (k.boost > 0) {
     top *= k.power
     k.boost -= dt
   } else if (grass && k.star <= 0) top *= rough
-  const here = track.spotAt(k.s)
+  const here = track.spotAt(k.s, k.lat)
   if (!k.air) top *= 1 - here.slope * (0.55 + 0.5 * stats.weight)
   if (spinning) k.v *= Math.exp(-dt * 2.6)
   else if (i.brake) k.v += ((k.v > 0.5 ? -26 : -9) * dt)
@@ -172,18 +172,19 @@ export function step(k: Kart, i: Input, r: Road, dt = DT): Moment[] {
   let at = track.locate(k.x, k.z, k.s)
 
   // ---- fence: slide along it, lose speed by how squarely you hit it
-  const edge = track.edge(at.s, at.lat) - KART_R * 0.6, gone = track.openAt(at.s, at.lat)
-  if (gone && Math.abs(at.lat) > FENCE) {
+  const lane = track.laneAt(at.s, at.lat), side = at.lat > (lane.lo + lane.hi) / 2 ? 1 : -1, end = side > 0 ? lane.hi : lane.lo, gone = side > 0 ? lane.right : lane.left
+  if (gone && (at.lat - end) * side > 0) {
     fall(k)
     out.push('fall')
     enter(k, track, at)
     return out
   }
-  if (!gone && Math.abs(at.lat) > edge) {
-    const side = Math.sign(at.lat), p = track.spotAt(at.s, side * edge)
+  const edge = end - side * KART_R * 0.6
+  if (!gone && (at.lat - edge) * side > 0) {
+    const p = track.spotAt(at.s, edge)
     k.x = p.x
     k.z = p.z
-    const along = Math.atan2(p.tx, p.tz), off = wrapA(k.dir - along), into = -Math.sin(off) * side * Math.sign(k.v || 1)
+    const along = track.along(at.s, edge), off = wrapA(k.dir - along), into = -Math.sin(off) * side * Math.sign(k.v || 1)
     if (into > 0) {
       // A real hit costs speed once, because it leaves the kart parallel to the fence …
       if (into > 0.08) k.v *= 1 - 0.55 * into
@@ -198,14 +199,14 @@ export function step(k: Kart, i: Input, r: Road, dt = DT): Moment[] {
     }
     k.kx *= 0.3
     k.kz *= 0.3
-    at = { s: at.s, lat: side * edge }
+    at = { s: at.s, lat: edge }
   }
   at = block(k, track, at, ms, out)
   if (mire !== (r.sticky || track.softAt(at.s, at.lat)) && !mire && !k.air && k.boost <= 0 && k.star <= 0 && k.v > 10) out.push('slow')
   enter(k, track, at)
 
   // ---- height
-  const ground = track.spotAt(k.s).y, wasAir = k.air
+  const ground = track.spotAt(k.s, k.lat).y, wasAir = k.air
   if (k.air) {
     k.vy -= G * gravity(track, k.s) * dt
     k.y += k.vy * dt
@@ -223,7 +224,7 @@ export function step(k: Kart, i: Input, r: Road, dt = DT): Moment[] {
     // must be a real edge: cutting a tight downhill bend can cost 15 cm in one tick.
     if (ground < k.y - 0.35 && rise < k.vy - G * dt * 4) {
       k.air = true
-      const kick = track.kickAt(k.s)
+      const kick = track.kickAt(k.s, k.lat)
       k.vy = Math.max(k.vy, kick)
       // Nobody drops down right behind the edge of a big one, out of their own sight.
       if (kick > 5) k.v = Math.max(k.v, 13)

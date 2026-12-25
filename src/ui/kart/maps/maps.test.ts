@@ -1,7 +1,6 @@
 import * as THREE from 'three'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { MAPS, trackOf } from '../../../game/kart/maps'
-import { FENCE, HALF } from '../../../game/kart/track'
 import { World } from '../world'
 import { LOOKS } from '.'
 
@@ -43,25 +42,35 @@ describe.each(MAPS.map((m) => [m.id] as const))('scenery of %s', (id) => {
   })
 
   it('leaves the road free', () => {
-    const inTheWay = new Set<string>()
+    const inTheWay = new Set<string>(), cells = new Map<number, boolean>(), seen = new Set<number>()
     const close = (c: THREE.Vector3, r: number) => {
       if (r > 60) return true
-      const n = track.locate(c.x, c.z), q = track.spotAt(n.s)
-      return Math.hypot(q.x - c.x, q.z - c.z) < track.edge(n.s, n.lat) + r
+      return track.around(c.x, c.z, 45 + r).some((n) => n.d < track.edge(n.s, n.lat) + r)
     }
     for (const [m, p] of points(world.site.root, close)) {
-      const near = track.locate(p.x, p.z)
-      // Where rough land tapers off in a bend, the fence itself is a few metres further on or back.
-      const edge = Math.min(...[-5, 0, 5].map((d) => track.edge(near.s + d, near.lat)))
-      if (Math.abs(near.lat) > edge - 0.8 || (m.material as THREE.Material).transparent) continue
-      const road = track.spotAt(near.s, near.lat)
-      if (Math.hypot(road.x - p.x, road.z - p.z) > 2) continue
-      // Up to the lens of the camera; flags, arches and roofs may hang above.
-      const deck = Math.max(...[-1, 0, 1].map((d) => track.rampAt(near.s + d))) - track.rampAt(near.s), up = p.y - road.y - deck
-      if (up > (Math.abs(near.lat) > HALF - 0.3 && Math.abs(near.lat) < FENCE ? 0.75 : 0.5) && up < 4.4) inTheWay.add(`lap ${(near.s / track.len).toFixed(2)}, lat ${near.lat.toFixed(0)}, ${up.toFixed(1)} m up, ${m.geometry.attributes.position.count} corners`)
+      if ((m.material as THREE.Material).transparent) continue
+      // Most points are nowhere near a road: ask once for every two metres.
+      const cx = Math.round(p.x / 2), cz = Math.round(p.z / 2), cell = cx * 100_000 + cz
+      if (!cells.has(cell)) cells.set(cell, track.around(cx * 2, cz * 2, 36).some((n) => n.d < track.edge(n.s, n.lat) + 6))
+      if (!cells.get(cell)) continue
+      // Triangles share their corners.
+      const spot = ((Math.round(p.x * 5) + 4000) * 8000 + Math.round(p.z * 5) + 4000) * 2000 + Math.round(p.y * 5) + 500
+      if (seen.has(spot)) continue
+      seen.add(spot)
+      // Where the course crosses itself, both roads have to be free.
+      for (const near of track.around(p.x, p.z, 34)) {
+        // Where rough land tapers off in a bend, the fence itself is a few metres further on or back.
+        const edges = [-5, 0, 5].map((d) => track.laneAt(near.s + d, near.lat)), lo = Math.max(...edges.map((e) => e.lo)), hi = Math.min(...edges.map((e) => e.hi))
+        if (near.lat < lo + 0.8 || near.lat > hi - 0.8) continue
+        const road = track.spotAt(near.s, near.lat)
+        if (Math.hypot(road.x - p.x, road.z - p.z) > 2) continue
+        // Up to the lens of the camera; flags, arches and roofs may hang above.
+        const deck = Math.max(...[-1, 0, 1].map((d) => track.rampAt(near.s + d, near.lat))) - track.rampAt(near.s, near.lat), up = p.y - road.y - deck, kerb = track.groundAt(near.s, near.lat * 1.04) === 'grass'
+        if (up > (kerb ? 0.75 : 0.5) && up < 4.4) inTheWay.add(`lap ${(near.s / track.len).toFixed(3)}, lat ${near.lat.toFixed(1)}, ${up.toFixed(1)} m up, ${m.geometry.attributes.position.count} corners`)
+      }
     }
     expect([...inTheWay].slice(0, 8), 'something stands on the road').toEqual([])
-  })
+  }, 30_000)
   it('stays light enough for a phone', () => {
     let triangles = 0, meshes = 0
     world.root.traverse((o) => {

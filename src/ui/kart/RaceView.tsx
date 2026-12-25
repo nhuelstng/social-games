@@ -242,6 +242,14 @@ export function RaceView({ session, view, race, bindings, onMenu }: { session: S
                 telemark: () => (sound.cheer(), ctl.rumble(60), say(n, `${flew[n]} m, Telemark!`, true)),
                 cheese: () => (sound.splat(), ctl.rumble(50), scene?.kick(0.6, n), scene?.burst(mine, ['#f6d365', '#fbe9ae'], 14), say(n, 'Through the holes!')),
                 crunch: () => (sound.crack(), ctl.rumble(120, 1), scene?.kick(1, n), say(n, 'Cracked like a nut')),
+                honk: () => (sound.honk(), sound.bump(), ctl.rumble(70, 0.8), scene?.kick(0.7, n), say(n, look.jam?.says ?? '')),
+                siren: () => (sound.siren(), say(n, look.jam?.opens ?? '')),
+                barrier: () => (sound.crack(), sound.bump(), ctl.rumble(90, 0.9), scene?.kick(0.8, n), scene?.burst(mine, ['#d8303c', '#ffffff', '#e0b040'], 14), say(n, look.toll?.says ?? '')),
+                rock: () => (sound.fence(), ctl.rumble(60, 0.8), scene?.kick(0.6, n), scene?.burst(mine, ['#8b8a90', '#5f5d64'], 10), say(n, look.blast?.shut ?? '')),
+                blast: () => (ctl.rumble(200, 1), scene?.burst(mine, ['#ffb52e', '#ff6a2a', '#6b6870', '#fff0c0'], 40), say(n, look.blast?.says ?? '', true)),
+                boom: () => (sound.boom(), ctl.rumble(60, 0.5), scene?.kick(0.5, n)),
+                slide: () => (sound.whoosh(true), say(n, 'Huiii!')),
+                train: () => (sound.honk(), sound.crack(), ctl.rumble(140, 1), scene?.kick(1, n), say(n, look.train?.says ?? '')),
                 thump: () => (sound.crack(), ctl.rumble(120, 1), scene?.kick(1, n), say(n, 'Trumpf!')),
               }
               fx[h.m]()

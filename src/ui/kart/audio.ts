@@ -284,6 +284,19 @@ export class Sound {
     this.noise(0.06, { vol: 0.8, attack: 0.002, cut: 3200, cutTo: 700 })
     this.tone(150, 0.3, { wave: 'sine', to: 42, vol: 0.8 })
   }
+  /** Car horns, none of them in tune. */
+  honk() {
+    for (const [f, at, d] of [[311, 0, 0.5], [392, 0.02, 0.5], [277, 0.3, 0.7], [370, 0.34, 0.6]]) this.tone(f, d, { wave: 'sawtooth', at, vol: 0.22, attack: 0.01, cut: 1500, q: 1 })
+  }
+  /** Tatü tata. */
+  siren() {
+    ;[69, 74, 69, 74].forEach((n, i) => this.tone(hz(n), 0.34, { wave: 'square', at: i * 0.36, vol: 0.13, attack: 0.02, cut: 1900, q: 0.8 }))
+  }
+  boom() {
+    this.noise(1.5, { vol: 1, attack: 0.004, cut: 1500, cutTo: 90 })
+    this.tone(95, 1.1, { wave: 'sine', to: 28, vol: 0.9 })
+    for (let i = 0; i < 6; i++) this.noise(0.08, { at: 0.35 + i * 0.13, vol: 0.25, cut: 900, cutTo: 300 })
+  }
   cheer() {
     this.noise(1.6, { vol: 0.3, attack: 0.25, cut: 1300, q: 0.7 })
     ;[72, 77, 81].forEach((m, i) => this.brass(m, 0.2, { at: i * 0.1, vol: 0.2 }))

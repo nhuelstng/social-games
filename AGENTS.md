@@ -54,8 +54,8 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
     den `Track` übergeben. Der Host wählt in der Garage (`settings.map`, fürs Rennen `race.map`).
     Was auf einer Strecke los ist, steht in `MapDef.specials` (`special.ts`). Das erste ist ihr
     Markenzeichen und kommt nur dort vor: Heuballen, Eis, Eisbachwelle, Teufelsrad, K-Punkt, Schweben,
-    Käswände, Gärbottich, Nussknacker, Faust. Dazu Bausteine für alle: `pads` (Schubpfeile), `roll`
-    (kommt entgegengerollt), `pendulum`, `wind`, `belt`. Alles rechnet in `step()` auf jedem Gerät nur
+    Käswände, Gärbottich, Nussknacker, Faust, Stau mit Rettungsgasse, Schwanenfähre, Holzrutsche, S-Bahn. Dazu Bausteine für alle: `pads` (Schubpfeile), `roll`
+    (kommt entgegengerollt), `pendulum`, `wind`, `belt`, `toll` (Mautschranken), `blast` (Fels, der gesprengt wird). Alles rechnet in `step()` auf jedem Gerät nur
     aus der Rennzeit `ms`, es geht also nichts extra über die Leitung; `aim` sagt den Bots, wo sie
     hinfahren sollen, `hazards`, was sie meiden.
     Rand und Boden: `open` = Stück ohne Zaun, wer drüberfährt, fällt; `holes` = Löcher in der Straße;
@@ -63,6 +63,12 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
     Schub lohnt sich die Abkürzung). Fallen und Heraufholen durch den Aloisius steht in `fall.ts`
     (`k.sunk` zählt herunter), kostet gut zwei Sekunden und zwei Blumen. Wo der Zaun steht, sagt immer
     `track.edge(s, lat)`, nie `FENCE` direkt. Boost und Edelweiß machen langsamen Boden unwirksam.
+    Lange Strecken (rund 2 km): `forks` = Nebenstraße, die sich abspaltet und wieder einmündet, auf Wunsch höher oder
+    tiefer (`rise`) oder mit Abgrund dazwischen (`gap`); `bridges` = Stück, unter dem die Strecke sich selbst kreuzen darf.
+    Auf einer Nebenstraße ist `lat` groß (etwa ±22): Wo man fährt und wo ihr Rand ist, sagt `track.laneAt(s, lat)`, wie hoch
+    sie liegt, `spotAt(s, lat)`, was dort Boden ist, `groundAt`. Was nur auf die Hauptstraße gehört, fragt `offMain`.
+    Zu einem Punkt im Raum kann es mehrere Straßenstücke geben (`around`); wer Abstände misst, muss auch die Höhe
+    vergleichen. Bots wählen über `fork.bots` und meiden, was `passable()` gerade für zu hält.
     Neue Strecke: siehe „Neue Kart-Strecke“.
     Splitscreen: bis zu 4 Fahrer pro Gerät. Zusätzliche Sitze sind normale Spieler mit
     der Id `<Gerät>#1…3` (`seatId`/`ownerOf`), nur das Gerät spricht mit dem Host und nur
@@ -77,6 +83,9 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
     `game.ts` = der Abend darum herum. Neue Karte: eine Zeile in `cards.ts` und eine in `ui/gwand/people.tsx`
     (Gwand, Haare, Hut, was sie tragen), dann ins `deck` eines Vereins. Der Test „is a fair match“ lässt alle Vereine
     gegeneinander spielen und meldet, wenn einer zu stark wird.
+  - Geheimrat (`geheimrat/`): versteckte Rollen im Gemeinderat nach den Regeln von Secret Hitler (CC BY-NC-SA), 5–10 Leute.
+    reveal → nominate → vote → mayor → clerk → decree (→ power) → … → over. Entscheidungen zu Abwesenden und
+    Hinausgeworfenen stehen oben in `game.ts`, die Beschlüsse in `decrees.ts`. Tests: `geheimrat.test.ts`.
 - `src/net/` – host-autoritative Sessions über ein `Transport`-Interface.
   Der Host (Ersteller des Raums) hält den vollen State, Clients senden nur
   Intents. Jede View trägt `(epoch, seq)`; ältere werden verworfen. Stabile
@@ -98,7 +107,7 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
   Modelle und alle Klänge entstehen im Code (keine Assets). `world.ts` = Karten-Engine
   (Land, Straße, Zäune, Start, Berge für jede Strecke), `props.ts` = Häuser, Bäume, Leute …,
   `specials.ts` = Modelle der Besonderheiten, `hazards.ts` = Abgründe, Löcher, Flecken, Gelände, `grounds.ts` = Beläge und
-  rollende Dinge, `aloisius.ts` = der Engel mit der Angel, `room.ts` = Wände, Decke, Böden für Strecken im Haus,
+  rollende Dinge, `roads.ts` = Nebenstraßen, Brücken, Tunnel, `aloisius.ts` = der Engel mit der Angel, `room.ts` = Wände, Decke, Böden für Strecken im Haus,
   `maps/*.ts` = Aussehen je Strecke. Modelle werden zu einem Mesh mit Vertexfarben gebacken
   (`kit.ts`), Kopien liegen in Kacheln von 80 m, damit nur gezeichnet wird, was man sieht;
   ferne Karts und alle Kartschatten sind grobe Silhouetten. `adapt.ts` regelt die Auflösung.
@@ -135,7 +144,8 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
    `LOOKS` eintragen (fehlt es, meckert `tsc`). `site` kennt `place` (ein Modell an der
    Straße), `street` (Häuserzeile, lässt aus, was nicht passt), `scatter` + `beside`/`row` (viele Kopien), `crowd`, `sign`, `tunnel`, `band`,
    `put`, `tick`. Alles in Streckenkoordinaten: `f` = Anteil der Runde, `lat` = Meter
-   rechts der Mitte. Großes zuerst, Bewuchs zuletzt. `frost` legt Schnee auf alles,
+   rechts der Mitte. `place` misst ab dem äußersten Zaun, `placeAt` von der Mitte (für Nebenstraßen und Inseln),
+   `tube` baut einen Tunnel über Haupt- oder Nebenstraße. Großes zuerst, Bewuchs zuletzt. `frost` legt Schnee auf alles,
    `road.paint` malt einen eigenen Belag, `land.floor` einen Boden statt Wiese, `sky.ts` hat Sterne, Mond, Schneefall und Lichter.
 3. `npm test`: beide `maps.test.ts` prüfen jede Strecke in `MAPS` von selbst (Kurven weit genug,
    Bots kommen rum und fallen kaum, es gibt immer einen Weg vorbei, jede Schanze trägt, nichts steht auf der Straße, leicht genug fürs

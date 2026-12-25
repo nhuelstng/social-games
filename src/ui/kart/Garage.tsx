@@ -149,7 +149,7 @@ export function Garage({ view, send, bindings, onBind }: { view: KartView; send:
             return (
               <button key={m.id} role="radio" aria-checked={map === m.id} disabled={!isHost} onClick={() => send({ type: 'settings', settings: { map: m.id } })}>
                 <svg viewBox="0 0 200 200" style={{ background: `linear-gradient(${LOOKS[m.id].sky.map(([, c]) => c).join()})` }} aria-hidden>
-                  <path d={o.path} />
+                  <path d={o.path} style={{ strokeWidth: 13 * o.thick }} />
                   <path className="finish" d={o.finish} />
                 </svg>
                 <b>{m.name}</b>

@@ -312,6 +312,7 @@ body:has(.kt-screen) {
   margin-bottom: -3px;
 }
 .kt-maps button {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -347,7 +348,8 @@ body:has(.kt-screen) {
 }
 .kt-maps b {
   font-family: var(--display);
-  font-size: 23px;
+  /* Neuschwanstein is a long word. */
+  font-size: min(23px, 13cqi);
   line-height: 1.1;
 }
 .kt-maps small {

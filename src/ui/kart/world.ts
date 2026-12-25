@@ -4,9 +4,10 @@
 import * as THREE from 'three'
 import type { DriverId } from '../../game/kart/catalog'
 import type { RaceRuntime } from '../../game/kart/race'
-import { FENCE, HALF, type Open, type Track } from '../../game/kart/track'
+import { type Drop, FENCE, HALF, type Track } from '../../game/kart/track'
 import { bake, box, canvasTex, clamp, cyl, frost, G, M, rbox, rng, S, type Scatter, scatter, shape, slab, smooth, type Spot3, TAU, TEX, type V } from './kit'
 import { hazards } from './hazards'
+import { roads, type Tube, tube } from './roads'
 import { buildFlower, C, wreath } from './models'
 import { rauten, signBoard, signTex } from './props'
 import { buildSpecials, type Moving } from './specials'
@@ -14,7 +15,7 @@ import { buildSpecials, type Moving } from './specials'
 export { FENCE }
 const SIZE = 640
 /** How wide the drop beside an open edge is before the land comes up again. */
-const pitWidth = (o: Open) => (o.wet || o.deep < 10 ? 14 : 28)
+const pitWidth = (o: Drop) => (o.wet || o.deep < 10 ? 14 : 28)
 
 type Paint = (x: CanvasRenderingContext2D, w: number, h: number) => void
 export interface MapLook {
@@ -58,11 +59,22 @@ export interface MapLook {
   roller?: { build(): THREE.Object3D; says: string }
   /** What swings, hanging `PENDULUM` metres below the origin. */
   pendulum?: { build(): THREE.Object3D; says: string }
+  /** The cars of a jam, 4.2 m long and 1.9 m wide, looking along +z. What you read when it opens, and after hitting one. */
+  jam?: { cars(): THREE.Object3D[]; opens: string; says: string }
+  toll?: { sign: [string, string]; says: string }
+  /** Rock in the way: after the bang, and after driving into it too early. */
+  blast?: { rock: string; says: string; shut: string }
+  /** One of the two carriages of the train, half as long as it all, looking along +z. */
+  train?: { car(front: boolean): THREE.Object3D; says: string }
+  /** What glides across the water: something flat to drive on, with its deck at the origin. */
+  boat?: { build(w: number, long: number): THREE.Object3D; water: string }
   /** Lays snow on every model. */
   frost?: string
   banner: { front: string; back: string; bg?: string; frame?: string }
   /** What the wheels throw up. */
   dust: string
+  /** Bridges: the deck, and what it stands on. Without `pillar` it doesn't need any. */
+  bridge?: { deck: string; pillar?: string; every?: number }
   /** Who wanders across the road, and what you read after hitting one. */
   crosser: { build(): THREE.Object3D; voice: DriverId; says: string }
   /** Everything that only this map has. */
@@ -101,10 +113,13 @@ export class Site {
   }
   /** Put one model beside (or over) the road, turned along it. Further out it stands on the land. */
   place<T extends THREE.Object3D>(o: T, f: number, lat: number, yaw = 0, y = 0): T {
-    lat = this.out(f, lat)
-    const p = this.at(f, lat), out = Math.abs(lat) - FENCE > 5
+    return this.placeAt(o, f, this.out(f, lat), yaw, y)
+  }
+  /** The same without looking for a fence: for the side road of a fork, and what stands between the two. */
+  placeAt<T extends THREE.Object3D>(o: T, f: number, lat: number, yaw = 0, y = 0): T {
+    const p = this.at(f, lat), out = Math.abs(lat) - this.track.edge(f * this.track.len, lat) > 5
     // The lowest corner decides, so nothing hovers on a slope.
-    const floor = out ? Math.min(...[[0, 0], [4, 4], [4, -4], [-4, 4], [-4, -4]].map(([a, b]) => this.ground(p.x + a, p.z + b))) : p.y - this.track.rampAt(f * this.track.len)
+    const floor = out ? Math.min(...[[0, 0], [4, 4], [4, -4], [-4, 4], [-4, -4]].map(([a, b]) => this.ground(p.x + a, p.z + b))) : p.y - this.track.rampAt(f * this.track.len, lat)
     o.position.set(p.x, floor + y, p.z)
     o.rotation.y = Math.atan2(p.tx, p.tz) + yaw
     return this.put(o)
@@ -115,10 +130,16 @@ export class Site {
   }
   /** Where there is nothing to stand on. */
   over(x: number, z: number) {
-    if (!this.track.def.open) return false
-    const n = this.track.locate(x, z)
-    const pit = Math.abs(n.lat) > FENCE - 0.5 && this.track.openAt(n.s, n.lat)
-    return !!pit && Math.abs(n.lat) < FENCE + pitWidth(pit) + 6
+    const { track } = this
+    if (!track.def.open) return false
+    return track.around(x, z, 70).some((n) => {
+      const pit = Math.abs(n.lat) > FENCE - 0.5 && !track.bridgeAt(n.s) && track.dropAt(n.s, n.lat)
+      return !!pit && Math.abs(n.lat) < track.edge(n.s, n.lat) + pitWidth(pit) + 6
+    })
+  }
+  /** On a road, or closer than `room` metres to the fence of one, whether it runs above or below. */
+  private onRoad(x: number, z: number, room: number) {
+    return this.track.around(x, z, 70).some((n) => Math.abs(n.lat) < this.track.edge(n.s, n.lat) + room)
   }
   /** Keep the ground around a point free. */
   reserve(x: number, z: number, r: number) {
@@ -147,8 +168,7 @@ export class Site {
     const { track, rnd } = this, out: V[] = []
     for (let q = 0; q < count * 30 && out.length < count; q++) {
       const s = track.spotAt(rnd() * track.len), a = rnd() * TAU, d = min + rnd() * (max - min), x = s.x + Math.cos(a) * d, z = s.z + Math.sin(a) * d
-      const n = track.locate(x, z), r = track.spotAt(n.s)
-      if (Math.hypot(r.x - x, r.z - z) >= min + track.edge(n.s, n.lat) - FENCE && this.free(x, z) && ok(x, z)) out.push([x, this.ground(x, z), z])
+      if (track.around(x, z, 70).every((n) => n.d >= min + track.edge(n.s, n.lat) - FENCE) && this.free(x, z) && ok(x, z)) out.push([x, this.ground(x, z), z])
     }
     return out
   }
@@ -175,11 +195,7 @@ export class Site {
       for (let f = from; f < to; ) {
         const { w, d } = models[n % models.length], mid = f + w / 2 / track.len, q = this.at(mid, side * (track.edge(mid * track.len, side) + back + d / 2))
         const corners = [-1, 0, 1].flatMap((a) => [-1, 1].map((b): [number, number] => [q.x + (q.tx * a * w - q.tz * b * d) / 2, q.z + (q.tz * a * w + q.tx * b * d) / 2]))
-        const clear = ([x, z]: number[]) => {
-          const n = track.locate(x, z)
-          return Math.abs(n.lat) > track.edge(n.s, n.lat) + 0.8
-        }
-        const fits = corners.every(clear) && !corners.some(([x, z]) => this.over(x, z)) && this.free(q.x, q.z, Math.min(w, d) / 2 - 1.5)
+        const fits = corners.every(([x, z]) => !this.onRoad(x, z, 0.8)) && !track.bridgeAt(mid * track.len) && !corners.some(([x, z]) => this.over(x, z)) && this.free(q.x, q.z, Math.min(w, d) / 2 - 1.5)
         if (!fits) {
           f += 4 / track.len
           continue
@@ -230,16 +246,18 @@ export class Site {
     }
     this.put(shed)
   }
+  /** A tube along the road with an arched ceiling, for real tunnels. `lat` picks the side road of a fork. */
+  tube(from: number, to: number, look: Tube) {
+    tube(this, from, to, look)
+  }
   /** Something that moves by itself; gets the time in seconds. */
   tick(fn: (t: number) => void) {
     this.movers.push(fn)
   }
 
   free(x: number, z: number, room = 1.5) {
-    if (this.track.def.wide) {
-      const n = this.track.locate(x, z), e = this.track.edge(n.s, n.lat)
-      if (e > FENCE && Math.abs(n.lat) < e + 1 + Math.max(0, room)) return false
-    }
+    const { track } = this
+    if (track.around(x, z, 70).some((n, i) => (i || track.bridgeAt(n.s) || track.edge(n.s, n.lat) > FENCE) && Math.abs(n.lat) < track.edge(n.s, n.lat) + 1 + Math.max(0, room))) return false
     return !this.over(x, z) && !this.look.lakes?.some((l) => Math.hypot((x - l.x) / l.rx, (z - l.z) / l.rz) < 1.15) && !this.taken.some((t) => Math.hypot(x - t.x, z - t.z) < t.r + room)
   }
   /** Height of the land. */
@@ -255,10 +273,10 @@ export class Site {
     const { track } = this, n = track.n, pos: number[] = [], uv: number[] = [], idx: number[] = []
     const i0 = Math.round(from * n), i1 = Math.round(to * n), reps = Math.round(track.len / vLen)
     for (let i = i0, row = 0; i <= i1; i += every, row++) {
-      const s = (i / n) * track.len, up = track.rampAt(s)
+      const s = (i / n) * track.len
       for (const [u, l] of [[0, a], [1, b]] as const) {
-        const p = track.spotAt(s, typeof l === 'function' ? l(i % n) : l)
-        pos.push(p.x, p.y - up + (typeof y === 'function' ? y(u) : y), p.z)
+        const lat = typeof l === 'function' ? l(i % n) : l, p = track.spotAt(s, lat)
+        pos.push(p.x, p.y - track.rampAt(s, lat) + (typeof y === 'function' ? y(u) : y), p.z)
         uv.push(u, (i / n) * reps)
       }
       // Seen from above, `lat` grows to the right: wind the triangles to face up.
@@ -302,17 +320,34 @@ export class Site {
   }
 
   // ---------- what every map has ----------
+  /** Metres from a place on a bridge to its nearer end. */
+  private ashore(s: number) {
+    const { track } = this, b = track.def.bridges!.find((b) => track.wrapS(s - b.from * track.len) < (b.to - b.from) * track.len)!
+    return Math.min(track.wrapS(s - b.from * track.len), track.wrapS(b.to * track.len - s))
+  }
   land() {
     const { track, look, detail } = this, seg = (this.seg = detail ? 150 : 110), n = seg + 1
     const pos = new Float32Array(n * n * 3), col = new Float32Array(n * n * 3), H = (this.heights = new Float32Array(n * n))
     const [g1, g2] = look.land.stripes.map((c) => new THREE.Color(c)), { floor } = look.land, deep = new THREE.Color(look.pit.wall).multiplyScalar(0.4), dry = new THREE.Color(look.land.dry), rock = new THREE.Color(look.land.rock), c = new THREE.Color()
     for (let j = 0, i = 0; j < n; j++)
       for (let q = 0; q < n; q++, i++) {
-        const x = (q / seg - 0.5) * SIZE, z = (j / seg - 0.5) * SIZE, near = track.locate(x, z), road = track.spotAt(near.s), y0 = road.y - track.rampAt(near.s), d = Math.hypot(road.x - x, road.z - z)
-        const edge = track.edge(near.s, near.lat), w = smooth(edge + 1.5, edge + (look.shore ?? 34), d), pit = Math.abs(near.lat) > HALF - 2 ? track.openAt(near.s, near.lat) : undefined
+        const x = (q / seg - 0.5) * SIZE, z = (j / seg - 0.5) * SIZE, roads = track.around(x, z, 95), firm = roads.filter((n) => !track.bridgeAt(n.s)), height = (n: { s: number; lat: number }) => track.spotAt(n.s, n.lat).y - track.rampAt(n.s, n.lat)
+        // Under a road that winds up over itself, the lowest turn counts.
+        const near = firm[0] ?? (roads.length ? roads.reduce((a, b) => (height(b) < height(a) ? b : a)) : track.locate(x, z)), y0 = height(near), road = track.spotAt(near.s), d = Math.hypot(road.x - x, road.z - z), air = !firm.length && track.bridgeAt(near.s)
+        const edge = track.edge(near.s, near.lat), w = air ? 1 : smooth(edge + 1.5, edge + (look.shore ?? 34), d), pit = Math.abs(near.lat) > HALF - 2 && !air ? track.dropAt(near.s, near.lat) : undefined
         // Rough land has a skin of its own; the coarse land stays well below it.
-        let y = (y0 - (Math.abs(near.lat) > HALF && edge > FENCE ? 0.9 : 0.16)) * (1 - w) + (y0 * 0.9 + look.hills(x, z)) * w
-        if (pit) y = Math.min(y, y + (y0 - pit.deep - (pit.wet ? 1.2 : 0) - y) * (1 - smooth(FENCE + pitWidth(pit), FENCE + pitWidth(pit) + 14, d)))
+        // Between a high road and a low one the land slopes; it doesn't jump halfway.
+        let base = y0
+        if (track.def.bridges && firm.length > 1) {
+          const pull = firm.map((n) => (1 / Math.max(1, n.d) - 1 / 96) ** 2)
+          base = firm.reduce((a, n, i) => a + height(n) * pull[i], 0) / pull.reduce((a, b) => a + b)
+        }
+        let y = (y0 - (Math.abs(near.lat) > HALF && edge > FENCE ? 0.9 : 0.16)) * (1 - w) + (base * 0.9 + look.hills(x, z)) * w
+        if (pit) y = Math.min(y, y + (y0 - pit.deep - (pit.wet ? 1.2 : 0) - y) * (1 - smooth(edge + pitWidth(pit), edge + pitWidth(pit) + 14, d)))
+        // A bank of earth at both ends of a bridge, and a cutting where a road runs lower than the one next to it.
+        for (const n of roads) if (track.bridgeAt(n.s)) y = Math.max(y, height(n) - 1.6 - 0.8 * Math.hypot(this.ashore(n.s), Math.max(0, n.d - track.edge(n.s, n.lat))))
+        for (const n of roads) if (track.bridgeAt(n.s)) y = Math.min(y, height(n) - 1.2 + 0.9 * Math.max(0, n.d - track.edge(n.s, n.lat) - 1.5))
+        for (const n of firm.slice(1)) y = Math.min(y, height(n) - 0.2 + 0.9 * Math.max(0, n.d - track.edge(n.s, n.lat) - 1.5))
         H[i] = y
         pos.set([x, y, z], i * 3)
         c.copy(Math.sin(d * 0.55) > 0 ? g1 : g2).lerp(dry, 0.35 + 0.35 * Math.sin(x * 0.043) * Math.sin(z * 0.05)) // mown stripes
@@ -365,7 +400,12 @@ export class Site {
     this.strip(this.ribbon(-HALF, HALF, 0.03, 10), TEX(top, road.glow ? { emissive: '#ffffff', emissiveMap: top, emissiveIntensity: 0.5 } : {}))
     const verge = S(road.verge), step = track.len / track.n
     for (const side of [-1, 1]) {
-      const rim = (i: number) => side * (track.edge(i * step, side) + (track.openAt(i * step, side) ? 0 : 0.8 + Math.sin(i * 0.9) * 0.3)), kerb = side * (HALF - 0.1)
+      const rim = (i: number) => {
+        const b = track.branchAt(i * step)
+        if (b?.fork.side === side) return side * (b.island ? b.island[0] + 0.3 : HALF)
+        return side * (track.edge(i * step, side) + (track.openAt(i * step, side) ? 0 : 0.8 + Math.sin(i * 0.9) * 0.3))
+      }
+      const kerb = side * (HALF - 0.1)
       this.strip(side < 0 ? this.ribbon(rim, kerb, (u) => (u ? 0.05 : -0.05), 10) : this.ribbon(kerb, rim, (u) => (u ? -0.05 : 0.05), 10), verge)
     }
     const kerbs: [Spot3[], Spot3[]] = [[], []], posts: Spot3[] = []
@@ -378,7 +418,7 @@ export class Site {
         }
         if (i % 5 === 0 && !track.openAt(s, side)) {
           const q = track.spotAt(s, side * (track.edge(s, side) + 0.15))
-          posts.push([q.x, q.y - track.rampAt(s) - 0.1, q.z, 1, yaw])
+          posts.push([q.x, q.y - track.rampAt(s, side * FENCE) - 0.1, q.z, 1, yaw])
         }
       }
     }
@@ -389,23 +429,25 @@ export class Site {
     })
     const post = G()
     M(post, cyl(0.13, 0.15, 1.5, 5), road.post ? S(road.post) : C.wood, [0, 0.6, 0])
-    this.scatter(post, posts)
     const rail = S(road.rail, true)
     for (const side of [-1, 1]) {
       const at = (i: number) => side * (track.edge(i * step, side) + 0.12), gaps = (track.def.open ?? []).filter((o) => o.side !== -side).sort((a, b) => a.from - b.from)
       for (const [from, to] of [...gaps.map((o, i) => [i ? gaps[i - 1].to : 0, o.from]), [gaps.at(-1)?.to ?? 0, 1]]) for (const y of [0.5, 1.02]) this.strip(this.ribbon(at, at, (u) => y + u * 0.2, 10, from, to, 2), rail, true)
     }
     hazards(this)
+    roads(this, TEX(top, road.glow ? { emissive: '#ffffff', emissiveMap: top, emissiveIntensity: 0.5 } : {}), verge, rail, posts)
+    this.scatter(post, posts)
 
     const planks = road.planks?.map((c) => S(c)) ?? [C.wood, C.pale]
     for (const r of track.def.ramps) {
+      const b = r.fork && track.branchAt(r.at * track.len), lat = b ? b.mid * b.fork.side : 0, half = b ? b.fork.w : HALF
       const n = 10, s0 = r.at * track.len, g = new THREE.Group()
       for (let i = 0; i < n; i++) {
-        const s = s0 + ((i + 0.5) / n) * r.len, q = track.spotAt(s), slope = (track.rampAt(s + 0.4) - track.rampAt(s - 0.4)) / 0.8 + q.slope
-        const plank = M(g, box(HALF * 2 - 0.4, 0.14, r.len / n + 0.05), planks[i % 2], [q.x, q.y - 0.02, q.z])
+        const s = s0 + ((i + 0.5) / n) * r.len, q = track.spotAt(s, lat), slope = (track.rampAt(s + 0.4, lat) - track.rampAt(s - 0.4, lat)) / 0.8 + q.slope
+        const plank = M(g, box(half * 2 - 0.4, 0.14, r.len / n + 0.05), planks[i % 2], [q.x, q.y - 0.02, q.z])
         plank.rotation.set(-Math.atan(slope), Math.atan2(q.tx, q.tz), 0, 'YXZ')
       }
-      const e = track.spotAt(s0 + r.len - 0.05), lip = M(g, box(HALF * 2 - 0.4, r.h, 0.12), C.dark, [e.x, e.y - r.h * 0.5, e.z])
+      const e = track.spotAt(s0 + r.len - 0.05, lat), lip = M(g, box(half * 2 - 0.4, r.h, 0.12), C.dark, [e.x, e.y - r.h * 0.5, e.z])
       lip.rotation.y = Math.atan2(e.tx, e.tz)
       this.put(g, false)
     }

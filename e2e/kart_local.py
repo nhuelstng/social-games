@@ -19,9 +19,11 @@ COURSE = os.environ.get("COURSE")  # name on the card, e.g. Sudhaus
 QUERY = "?gfx=off" if WEBRTC else "?local&gfx=off"
 GL = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--disable-features=WebRtcHideLocalIpsWithMdns"]
 errors: list[str] = []
+expect.set_options(timeout=20_000)
 
 
 def watch(page, who):
+    page.set_default_timeout(90_000)  # software rendering takes its time
     page.on("pageerror", lambda e: errors.append(f"{who}: {e}"))
     page.on("console", lambda m: errors.append(f"{who}: {m.text}") if m.type == "error" and "ERR_" not in m.text and "WebSocket" not in m.text else None)
     return page
@@ -74,7 +76,7 @@ with sync_playwright() as p:
     # Nobody touches anything: the kart stays on the line, and the game says how to go.
     speed = "Math.abs(__kart.runtime.kart.v)"
     host.wait_for_function("__kart.runtime.ms > 3000")
-    assert host.evaluate(speed) < 1, "the kart drives without gas"
+    assert host.evaluate(speed) < 1, "the kart drives without gas: " + host.evaluate("JSON.stringify([__kart.runtime.ms, __kart.runtime.kart, __kart.runtime.slots[0]])")
     expect(host.get_by_text("Push your left thumb forward to drive")).to_be_visible()
 
     # Touch: left thumb forward drives, sideways steers, letting go rolls out.
@@ -104,13 +106,13 @@ with sync_playwright() as p:
         page.evaluate("__kart.runtime.autopilot = true")
     host.wait_for_timeout(6000)
     # Both screens show the same race.
-    look = "({ms: __kart.runtime.ms, s: __kart.runtime.shown.map(k => Math.round((k.lap - 1) * 1030 + k.s))})"
+    look = "({ms: __kart.runtime.ms, s: __kart.runtime.shown.map(k => Math.round((k.lap - 1) * __kart.runtime.track.len + k.s))})"
     a, c = host.evaluate(look), guest.evaluate(look)
     drift = [abs(x - y) for x, y in zip(a["s"], c["s"])]
     print("clock apart by", round(abs(a["ms"] - c["ms"])), "ms; karts apart by at most", max(drift), "m")
     assert max(drift) < 15, (a, c)
 
-    host.wait_for_function("__sg.snapshot().view.race.results !== null", timeout=90_000)
+    host.wait_for_function("__sg.snapshot().view.race.results !== null", timeout=180_000)
     for page in (host, guest):
         expect(page.locator(".kt-board li")).to_have_count(8)
     shot(guest, "results")

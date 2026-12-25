@@ -16,7 +16,7 @@ const nearest = (list: number[], to: number) => list.reduce((a, b) => (Math.abs(
 
 /** What is down there where this kart left the road. */
 export function pit(track: Track, s: number, lat: number): { deep: number; wet: boolean } {
-  const o = Math.abs(lat) > 8 ? track.openAt(s, lat) : undefined
+  const o = track.dropAt(s, lat)
   return o ? { deep: o.deep, wet: !!o.wet } : { deep: 1.6, wet: true }
 }
 
@@ -28,13 +28,17 @@ export function fall(k: Kart, keep = 1) {
 
 /** A little before the place where it went wrong, with firm ground underneath and ahead. */
 export function rescue(track: Track, s: number, lat: number): { s: number; lat: number } {
-  const vat = track.def.specials.find((x) => x.kind === 'vat')
+  // Each basin of beer or water, with the ways across it.
+  const vat = track.def.specials.flatMap((x) => (x.kind === 'vat' ? [{ at: x.at, len: x.len, lats: x.planks.map((p) => p.lat) }] : x.kind === 'ferry' ? [{ at: x.at, len: x.len, lats: x.boats.map((b) => b.lat) }] : [])).find((x) => Math.abs(track.gapS(x.at * track.len, s)) < 120)
   const bad = (q: number) =>
-    track.rampAt(q) > 0 || track.rampAt(q + 2) > 0 || (vat && track.wrapS(q + 7 - vat.at * track.len) < vat.len + 7) || track.def.holes?.some((h) => Math.abs(track.gapS(q, h.at * track.len)) < 9)
+    track.rampAt(q, lat) > 0 || track.rampAt(q + 2, lat) > 0 || (vat && track.wrapS(q + 7 - vat.at * track.len) < vat.len + 7) || track.def.holes?.some((h) => Math.abs(track.gapS(q, h.at * track.len)) < 9)
   let back = 5
   while (back < 90 && bad(track.wrapS(s - back))) back++
   const at = track.wrapS(s - back)
-  if (vat && Math.abs(track.gapS(at, vat.at * track.len)) < 12) return { s: at, lat: nearest(vat.planks.map((p) => p.lat), lat) }
+  if (vat && Math.abs(track.gapS(at, vat.at * track.len)) < 12) return { s: at, lat: nearest(vat.lats, lat) }
+  // On the side road, or beside where it will part: back to where you came from.
+  const { branch } = track.laneAt(s, lat), here = track.branchAt(at)
+  if (branch) return { s: at, lat: here && here.fork === branch.fork ? here.mid * here.fork.side : branch.fork.side * 3 }
   const lanes = [-4, 0, 4].filter((l) => [2, 8, 14, 20].every((d) => !track.holeAt(at + d, l, -1.2) && !track.softAt(at + d, l)))
   return { s: at, lat: nearest(lanes.length ? lanes : [0], lat * 0.5) }
 }
@@ -42,7 +46,7 @@ export function rescue(track: Track, s: number, lat: number): { s: number; lat: 
 /** True while the kart is falling or on the hook; nothing else happens to it then. */
 export function falling(k: Kart, track: Track, dt: number, out: Moment[]): boolean {
   if (k.sunk <= 0) return false
-  const before = k.sunk, road = track.spotAt(k.s).y
+  const before = k.sunk, road = track.spotAt(k.s, k.lat).y
   k.sunk -= dt
   if (k.sunk > LIFT_S) {
     const { deep, wet } = pit(track, k.s, k.lat), floor = road - deep, above = k.y > floor

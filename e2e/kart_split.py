@@ -20,9 +20,11 @@ PAD = """() => {
   navigator.getGamepads = () => [null, null, PAD]
 }"""
 errors: list[str] = []
+expect.set_options(timeout=20_000)
 
 
 def watch(page, who):
+    page.set_default_timeout(90_000)  # software rendering takes its time
     page.on("pageerror", lambda e: errors.append(f"{who}: {e}"))
     page.on("console", lambda m: errors.append(f"{who}: {m.text}") if m.type == "error" and "ERR_" not in m.text and "WebSocket" not in m.text else None)
     return page
@@ -140,7 +142,7 @@ with sync_playwright() as p:
     print("karts apart by at most, in m:", looks)
     assert sorted(looks)[3] < 10, looks
 
-    host.wait_for_function("__sg.snapshot().view.race.results !== null", timeout=90_000)
+    host.wait_for_function("__sg.snapshot().view.race.results !== null", timeout=180_000)
     for page, n in ((host, 3), (guest, 2)):
         expect(page.locator(".kt-board li")).to_have_count(8)
         expect(page.locator(".kt-board li.me")).to_have_count(n)

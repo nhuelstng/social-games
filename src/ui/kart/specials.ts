@@ -1,17 +1,19 @@
 // How the special things of each course look (rules: game/kart/special.ts).
 // Moving parts follow the race time, so that what you see is what hits you.
 import * as THREE from 'three'
-import { bite, blow, crest, PAD, rollers, type Special, swing, swingAt } from '../../game/kart/special'
+import { bite, blow, boatAt, BOOTH, booths, crest, fuse, gateUp, jam as carsOf, PAD, rollers, type Special, swing, swingAt, TRAIN_W, trainAt } from '../../game/kart/special'
 import { FENCE, HALF, type Track } from '../../game/kart/track'
 import { bake, box, canvasTex, clamp, cone, cyl, G, L, live, M, rbox, rng, S, slab, smooth, sph, type Spot3, TAU, TEX, tube, type V } from './kit'
 import { C } from './models'
+import { ripples } from './hazards'
+import { signTex } from './props'
 import type { Site } from './world'
 
 export type Moving = (ms: number, t: number) => void
 
 /** A group standing on the road, looking along it. */
 function on(track: Track, root: THREE.Object3D, s: number, lat = 0, y = 0) {
-  const p = track.spotAt(s, lat), g = G(root, [p.x, p.y - track.rampAt(s) + y, p.z])
+  const p = track.spotAt(s, lat), g = G(root, [p.x, p.y - track.rampAt(s, lat) + y, p.z])
   g.rotation.set(-Math.atan(p.slope), Math.atan2(p.tx, p.tz), 0, 'YXZ')
   return g
 }
@@ -407,6 +409,206 @@ function belt(site: Site, x: Extract<Special, { kind: 'belt' }>, root: THREE.Obj
   return (ms) => moves.forEach((f) => f(ms / 1000))
 }
 
+/** Models that move about in numbers, one draw call for each part of each kind. */
+function fleet(root: THREE.Object3D, models: THREE.Object3D[], n: number) {
+  const o = new THREE.Object3D(), kinds = models.map((m, i) => bake(m).children.map((c) => {
+    const { geometry, material } = c as THREE.Mesh, im = new THREE.InstancedMesh(geometry, material, Math.ceil((n - i) / models.length))
+    im.frustumCulled = false
+    im.castShadow = im.receiveShadow = true
+    root.add(im)
+    return im
+  }))
+  return {
+    put(i: number, x: number, y: number, z: number, yaw: number) {
+      o.position.set(x, y, z)
+      o.rotation.set(0, yaw, 0)
+      o.updateMatrix()
+      for (const im of kinds[i % models.length]) im.setMatrixAt(Math.floor(i / models.length), o.matrix)
+    },
+    done: () => kinds.flat().forEach((im) => (im.instanceMatrix.needsUpdate = true)),
+  }
+}
+
+function jam(site: Site, x: Extract<Special, { kind: 'jam' }>, root: THREE.Object3D): Moving {
+  const { track, look } = site, all = carsOf(track, x, 0), cars = fleet(root, look.jam!.cars(), all.length)
+  return (ms) => {
+    carsOf(track, x, Math.max(0, ms)).forEach((c, i) => {
+      const p = track.spotAt(c.s, c.lat)
+      cars.put(i, p.x, p.y, p.z, Math.atan2(p.tx, p.tz) + Math.sin(i * 2.7) * 0.05)
+    })
+    cars.done()
+  }
+}
+
+function toll(site: Site, x: Extract<Special, { kind: 'toll' }>, root: THREE.Object3D): Moving {
+  const g = on(site.track, root, x.at * site.track.len), grey = S('#d5d8da'), W = FENCE + 1.4
+  M(g, box(W * 2 + 2, 0.7, 11), grey, [0, 7.4, 0])
+  M(g, box(W * 2 + 2.2, 0.35, 11.2), C.red, [0, 7.85, 0])
+  for (const s of [-1, 1]) for (const z of [-4.4, 4.4]) M(g, cyl(0.28, 0.28, 7.2, 8), C.iron, [s * W, 3.6, z])
+  M(g, box(13, 2.4, 0.3), C.iron, [0, 9.2, -5.4])
+  M(g, new THREE.PlaneGeometry(12.6, 2.1), TEX(signTex(...site.look.toll!.sign, '#1c6b3a', 1024, 172)), [0, 9.2, -5.6], [0, Math.PI, 0])
+  for (const lat of booths(x)) {
+    // Lanes count to the right, models to the left.
+    const b = G(g, [-lat, 0, 0])
+    M(b, box(BOOTH.w * 2, 0.3, BOOTH.l * 2), C.stone, [0, 0.15, 0])
+    M(b, box(1.3, 2.7, 2.4), S('#f2d23c'), [0, 1.6, 0.4])
+    M(b, box(1.36, 1, 1.9), S('#35506e'), [0, 2.1, 0.4])
+    M(b, box(1.5, 0.2, 2.7), C.iron, [0, 3.05, 0.4])
+    M(b, cyl(0.12, 0.12, 4.4, 6), grey, [0, 5, 0.4])
+    for (let q = 0; q < 4; q++) M(b, box(BOOTH.w * 2 + 0.02, 0.26, 0.4), q % 2 ? C.white : C.black, [0, 0.42, -BOOTH.l + 0.2 + q * 0.42])
+  }
+  const go = new THREE.MeshBasicMaterial({ color: '#57e07a' }), stop = new THREE.MeshBasicMaterial({ color: '#ff3b30' })
+  const gates = x.lats.map((lat, i) => {
+    const mid = booths(x), left = i ? mid[i - 1] + BOOTH.w : -HALF + 0.1, right = i < mid.length ? mid[i] - BOOTH.w : HALF - 0.1, long = right - left
+    const arm = live(G(g, [-right, 1.15, 0]))
+    for (let q = 0; q < 6; q++) M(arm, box(long / 6, 0.22, 0.16), q % 2 ? C.white : C.red, [((q + 0.5) * long) / 6, 0, 0])
+    if (i === mid.length) M(g, box(0.4, 1.3, 0.5), C.iron, [-right - 0.2, 0.65, 0])
+    const lamp = live(new THREE.Mesh(sph(0.42, 12, 8), go))
+    M(g, box(1.3, 1.3, 0.2), C.black, [-lat, 6.3, -5.35])
+    lamp.position.set(-lat, 6.3, -5.5)
+    g.add(lamp)
+    return { arm, lamp, up: 0 }
+  })
+  let before = 0
+  return (ms, t) => {
+    const dt = Math.min(0.1, Math.max(0, t - before))
+    before = t
+    gates.forEach((a, i) => {
+      const open = gateUp(x, i, Math.max(0, ms))
+      a.up += ((open ? 1 : 0) - a.up) * Math.min(1, dt * 14)
+      a.arm.rotation.z = a.up * 1.45
+      a.lamp.material = open ? go : stop
+    })
+  }
+}
+
+function blast(site: Site, x: Extract<Special, { kind: 'blast' }>, root: THREE.Object3D): Moving {
+  const { track, look } = site, g = on(track, root, x.at * track.len, x.lat), r = rng(21), paint = ['', '#ffffff', '#000000'].map((c, i) => L(new THREE.Color(look.blast!.rock).lerp(new THREE.Color(c || look.blast!.rock), i * 0.09).getStyle()))
+  const bits = Array.from({ length: 26 }, (_, i) => {
+    const home: V = [((i % 6) / 5 - 0.5) * (x.w * 2 - 2.4) + (r() - 0.5), 0.6 + Math.floor(i / 6) * 1.45 + r() * 0.5, (r() - 0.5) * 2], o = live(G(g, home, [r() * 3, r() * 3, r() * 3]))
+    M(o, new THREE.DodecahedronGeometry(1.25 + r() * 0.5), paint[i % 3])
+    return { o, home, v: [(r() - 0.5) * 9, 5 + r() * 13, (r() - 0.2) * 26] as V }
+  })
+  // Dynamite, and a wire along the wall to the man with the box.
+  const sticks = live(G(g, [0, 1.6, -2.1]))
+  for (const n of [-1, 0, 1]) M(sticks, cyl(0.19, 0.19, 1.3, 8), C.red, [n * 0.4, 0, 0]), M(sticks, cyl(0.03, 0.03, 0.4, 4), C.black, [n * 0.4, 0.8, 0])
+  M(sticks, box(1.3, 0.2, 0.44), C.black)
+  const flash = live(new THREE.Mesh(sph(1, 16, 12), new THREE.MeshBasicMaterial({ color: '#ffd98a', transparent: true, depthWrite: false })))
+  flash.position.y = 2.5
+  g.add(flash)
+  // A row of lamps where the fork begins: red until the bang, green while the way is free.
+  const fork = track.def.forks!.find((f) => f.from < x.at && f.to > x.at)!, board = on(track, root, fork.from * track.len + 4, fork.side * (FENCE + 1.7)), on1 = new THREE.MeshBasicMaterial({ color: '#ff3b30' }), off = new THREE.MeshBasicMaterial({ color: '#4a1512' }), free = new THREE.MeshBasicMaterial({ color: '#57e07a' })
+  M(board, box(5.6, 1.5, 0.2), C.black, [0, 4.4, 0.1])
+  for (const s of [-1, 1]) M(board, cyl(0.12, 0.12, 4, 6), C.iron, [s * 2, 2, 0.1])
+  const lamps = Array.from({ length: 6 }, (_, i) => {
+    const m = live(new THREE.Mesh(sph(0.33, 10, 8), on1))
+    m.position.set(2.2 - i * 0.88, 4.4, -0.05)
+    board.add(m)
+    return m
+  })
+  return (at, t) => {
+    const ms = Math.max(0, at), { shut, secs } = fuse(x, ms), since = shut ? 99 : x.every - secs, back = shut ? 1 : smooth(1.1, 0.1, secs - x.shut * x.every)
+    for (const b of bits) {
+      const [hx, hy, hz] = b.home, fly = since < 1.4
+      b.o.visible = shut || fly || back > 0
+      if (fly) b.o.position.set(hx + b.v[0] * since, Math.max(0.4, hy + b.v[1] * since - 13 * since * since), hz + b.v[2] * since), b.o.scale.setScalar(Math.max(0.01, 1 - since / 1.4))
+      else b.o.position.set(hx, hy + (1 - back) * 9, hz), b.o.scale.setScalar(1)
+    }
+    sticks.visible = shut
+    sticks.scale.setScalar(shut && secs < 3 ? 1 + Math.abs(Math.sin(t * 11)) * 0.18 : 1)
+    flash.visible = since < 0.5
+    flash.scale.setScalar(1 + since * 22)
+    flash.material.opacity = Math.max(0, 0.9 - since * 1.8)
+    lamps.forEach((l, i) => (l.material = !shut ? free : i / 6 < secs / (x.shut * x.every) ? on1 : off))
+  }
+}
+
+/** Boats in a row, so that they follow the bend. */
+function ferry(site: Site, x: Extract<Special, { kind: 'ferry' }>, root: THREE.Object3D): Moving {
+  const { track, look } = site, { build, water } = look.boat!, n = 3, long = x.len / n, from = x.at * track.len, to = x.at + x.len / track.len, stone = S('#d9d2c4')
+  site.lay(-FENCE - 0.6, FENCE + 0.6, 0.1, x.at, to, ripples(water), 11)
+  for (const f of [x.at, to]) M(on(track, root, f * track.len, 0, 0.06), box(FENCE * 2 + 1.4, 0.16, 0.7), stone)
+  const model = bake(build(x.w, long))
+  const boats = x.boats.map(() => Array.from({ length: n }, () => {
+    const o = live(G(root))
+    o.add(live(model.clone()))
+    return o
+  }))
+  return (ms, t) => boats.forEach((row, b) => row.forEach((o, i) => {
+    const p = track.spotAt(from + (i + 0.5) * long, boatAt(x.boats[b], Math.max(0, ms)))
+    o.position.set(p.x, p.y + Math.sin(t * 1.4 + i + b * 2) * 0.03, p.z)
+    o.rotation.y = Math.atan2(p.tx, p.tz)
+  }))
+}
+
+function slide(site: Site, x: Extract<Special, { kind: 'slide' }>, root: THREE.Object3D): Moving {
+  const { track } = site, shine = canvasTex(256, 256, (c, w, h) => {
+    for (let i = 0; i < 8; i++) {
+      c.fillStyle = ['#b98145', '#a8713a', '#c48d50'][i % 3]
+      c.fillRect((i * w) / 8, 0, w / 8 + 1, h)
+      c.fillStyle = 'rgba(60,30,8,.55)'
+      c.fillRect((i * w) / 8, 0, 3, h)
+    }
+    // Polished by two hundred years of leather trousers.
+    const g = c.createLinearGradient(0, 0, w, 0)
+    g.addColorStop(0.15, 'rgba(255,240,205,0)')
+    g.addColorStop(0.5, 'rgba(255,240,205,.5)')
+    g.addColorStop(0.85, 'rgba(255,240,205,0)')
+    c.fillStyle = g
+    c.fillRect(0, 0, w, h)
+    c.strokeStyle = 'rgba(255,214,120,.75)'
+    c.lineWidth = 12
+    for (const y of [0.35, 0.85]) c.beginPath(), c.moveTo(w * 0.36, h * y), c.lineTo(w * 0.5, h * (y - 0.14)), c.lineTo(w * 0.64, h * y), c.stroke()
+  }, [1, 1])
+  root.add(new THREE.Mesh(site.ribbon(-HALF, HALF, 0.07, 12, x.from, x.to), new THREE.MeshPhongMaterial({ map: shine, shininess: 70, specular: '#8a6a40' })))
+  const wood = S('#8a5a2e', true)
+  for (const s of [-1, 1]) {
+    const a = s * HALF, b = s * (FENCE - 0.35)
+    root.add(new THREE.Mesh(site.ribbon(Math.min(a, b), Math.max(a, b), (u) => (u === (s > 0 ? 1 : 0) ? 0.62 : 0.07), 10, x.from, x.to), wood))
+  }
+  for (const f of [x.from, x.to]) M(on(track, root, f * track.len, 0, 0.04), box(HALF * 2, 0.14, 0.5), C.dark)
+  return () => {}
+}
+
+function train(site: Site, x: Extract<Special, { kind: 'train' }>, root: THREE.Object3D): Moving {
+  const { track, look } = site, n = 2, long = x.long / n, steel = S('#aeb4ba'), bed = S('#4a4744')
+  root.add(new THREE.Mesh(site.ribbon(x.lat - TRAIN_W - 0.2, x.lat + TRAIN_W + 0.2, 0.05, 10, x.from, x.to), bed))
+  for (const s of [-0.75, 0.75]) root.add(new THREE.Mesh(site.ribbon(x.lat + s - 0.09, x.lat + s + 0.09, 0.12, 10, x.from, x.to), steel))
+  // A white line you had better stay behind.
+  for (const s of [-1, 1]) root.add(new THREE.Mesh(site.ribbon(x.lat + s * (TRAIN_W + 0.75) - 0.12, x.lat + s * (TRAIN_W + 0.75) + 0.12, 0.09, 10, x.from, x.to), S('#fbf7ea')))
+  const cars = Array.from({ length: n }, (_, i) => {
+    const o = live(G(root))
+    o.add(live(bake(look.train!.car(i === 0))))
+    return o
+  })
+  const red = new THREE.MeshBasicMaterial({ color: '#ff3b30' }), green = new THREE.MeshBasicMaterial({ color: '#57e07a' }), off = new THREE.MeshBasicMaterial({ color: '#26262b' })
+  const lamps = [x.from - 6 / track.len, (x.from + x.to) / 2].map((f) => {
+    const g = on(track, root, f * track.len, Math.sign(x.lat) * (FENCE + 0.9))
+    M(g, cyl(0.12, 0.14, 4.4, 6), C.iron, [0, 2.2, 0])
+    M(g, box(0.95, 1.9, 0.4), C.black, [0, 4.6, 0])
+    return [5.05, 4.15].map((y) => {
+      const m = live(new THREE.Mesh(sph(0.31, 10, 8), off))
+      m.position.set(0, y, -0.24)
+      g.add(m)
+      return m
+    })
+  })
+  return (ms, t) => {
+    const at = trainAt(track, x, Math.max(0, ms)), len = (x.to - x.from) * track.len
+    cars.forEach((o, i) => {
+      // It comes out of the wall at one end and goes into it at the other.
+      const a = Math.max(0, Math.min(len, (at?.gone ?? 0) - i * long)), b = Math.max(0, Math.min(len, (at?.gone ?? 0) - (i + 1) * long)), here = a - b
+      o.visible = !!at && here > 0.4
+      if (!o.visible) return
+      const p = track.spotAt(x.to * track.len - (a + b) / 2, x.lat)
+      o.position.set(p.x, p.y + 0.1, p.z)
+      o.rotation.y = Math.atan2(p.tx, p.tz) + Math.PI
+      o.scale.z = here / long
+    })
+    for (const [top, low] of lamps) (top.material = at && (!at.stands || t % 1 < 0.5) ? red : off), (low.material = at ? off : green)
+  }
+}
+
 function one(site: Site, x: Special, root: THREE.Object3D): Moving | void {
   switch (x.kind) {
     case 'hay':
@@ -439,6 +641,18 @@ function one(site: Site, x: Special, root: THREE.Object3D): Moving | void {
       return wind(site, x, root)
     case 'belt':
       return belt(site, x, root)
+    case 'ferry':
+      return ferry(site, x, root)
+    case 'slide':
+      return slide(site, x, root)
+    case 'train':
+      return train(site, x, root)
+    case 'jam':
+      return jam(site, x, root)
+    case 'toll':
+      return toll(site, x, root)
+    case 'blast':
+      return blast(site, x, root)
   }
 }
 export function buildSpecials(site: Site, root: THREE.Object3D): Moving {

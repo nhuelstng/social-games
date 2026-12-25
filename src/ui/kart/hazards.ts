@@ -7,7 +7,7 @@ import { box, G, M, S, type Spot3, sph, TAU } from './kit'
 import type { Site } from './world'
 
 /** Still liquid with a little light on it. */
-const ripples = (color: string) => (x: CanvasRenderingContext2D, w: number, h: number) => {
+export const ripples = (color: string) => (x: CanvasRenderingContext2D, w: number, h: number) => {
   x.fillStyle = color
   x.fillRect(0, 0, w, h)
   x.lineCap = 'round'
@@ -28,17 +28,20 @@ export function hazards(site: Site) {
   const wall = S(look.pit.wall, true), foot = S(new THREE.Color(look.pit.wall).multiplyScalar(0.72).getStyle(), true), marks: [Spot3[], Spot3[]] = [[], []]
   for (const o of def.open ?? [])
     for (const side of o.side ? [o.side] : [-1, 1]) {
-      const lat = side * FENCE, more = 7 / len, from = Math.max(0, o.from - more), to = Math.min(1, o.to + more)
-      site.strip(site.ribbon(lat, lat, (u) => (u ? 0 : -1.6), 10, from, to), wall)
-      site.strip(site.ribbon(lat - side * 0.3, lat - side * 0.3, (u) => (u ? -1.6 : -o.deep - 2), 10, from, to), foot)
-      site.strip(site.ribbon(Math.min(lat, lat - side * 0.3), Math.max(lat, lat - side * 0.3), -1.6, 10, from, to), foot)
+      const at = (i: number) => side * track.edge(i * step, side), lat = (i: number) => at(i), more = 7 / len, from = Math.max(0, o.from - more), to = Math.min(1, o.to + more)
+      if (!track.bridgeAt(((o.from + o.to) / 2) * len)) {
+        site.strip(site.ribbon(lat, lat, (u) => (u ? 0 : -1.6), 10, from, to), wall)
+        const back = (i: number) => at(i) - side * 0.3
+        site.strip(site.ribbon(back, back, (u) => (u ? -1.6 : -o.deep - 2), 10, from, to), foot)
+        site.strip(side > 0 ? site.ribbon(back, at, -1.6, 10, from, to) : site.ribbon(at, back, -1.6, 10, from, to), foot)
+      }
       if (o.wet) {
         const far = side * (FENCE + 30)
-        site.lay(Math.min(lat - side, far), Math.max(lat - side, far), -o.deep + 0.1, from, to, ripples(look.pit.water ?? '#3f9ec9'), 11)
+        site.lay(Math.min(side * (FENCE - 1), far), Math.max(side * (FENCE - 1), far), -o.deep + 0.1, from, to, ripples(look.pit.water ?? '#3f9ec9'), 11)
       }
       // Red and white along the edge, so that nobody misses that the fence is gone.
       for (let s = o.from * len, i = 0; s < o.to * len; s += 2.2, i++) {
-        const q = track.spotAt(s, side * (FENCE - 0.25))
+        const q = track.spotAt(s, side * (track.edge(s, side) - 0.25))
         marks[i % 2].push([q.x, q.y + 0.09, q.z, 1, Math.atan2(q.tx, q.tz)])
       }
     }

@@ -29,7 +29,7 @@ function townHouse(w: number, h: number, d: number, wall: string, round = false)
   M(g, box(1.2, 2.1, 0.14), C.dark, [0, 1.05, d / 2 + 0.06])
   return g
 }
-function frauenkirche() {
+export function frauenkirche() {
   const g = G()
   M(g, box(13, 13, 34), brick, [0, 6.5, -19])
   M(g, slab(shape([[-7, 0], [7, 0], [0, 9]]), 35), tiles, [0, 13, -36.5])
