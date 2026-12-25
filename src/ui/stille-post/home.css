@@ -1,0 +1,207 @@
+/* Stille Post by daylight: post yellow, letter paper, red and blue from the edge of
+   an airmail envelope. This file travels with the menu, so it only has the name screen
+   and the few pieces it shares with the room. */
+.sp-home,
+.sp-room {
+  --night: #f4c22b;
+  --l1: #e9b01d;
+  --l2: #d8980c;
+  --l3: #1d5592;
+  --moon: #23262f;
+  --ember: #a8201a;
+  --ember-d: #7f1511;
+  --paper: #fffaf0;
+  --paper-ink: #23262f;
+  --muted: #4d3a0c;
+  --soft: #3b2e10;
+  --shadow: 2px 4px 0 rgba(110, 70, 0, 0.32);
+  --hand: Kalam, 'Bradley Hand', 'Segoe Print', 'Noteworthy', cursive;
+  color-scheme: light;
+  background: var(--night);
+  color: var(--paper-ink);
+}
+.sp-home .btn,
+.sp-room .btn {
+  box-shadow: 3px 5px 0 rgba(110, 70, 0, 0.4);
+}
+.sp-home .btn.primary,
+.sp-room .btn.primary,
+.sp-home .btn.secondary,
+.sp-room .btn.secondary {
+  color: #fffaf0;
+}
+.sp-home .btn.ghost,
+.sp-room .btn.ghost {
+  box-shadow: none;
+  color: var(--soft);
+  text-decoration-color: currentColor;
+}
+.sp-home .paper-input::placeholder {
+  color: #7d7259;
+}
+.sp-home {
+  background: #fdf3d6;
+}
+
+/* ---------- pieces ---------- */
+
+.sp-stamp {
+  --r: 5px;
+  display: inline-block;
+  filter: drop-shadow(1px 3px 0 rgba(90, 60, 0, 0.3));
+}
+.sp-stamp-in {
+  position: relative;
+  display: block;
+  padding: calc(var(--r) * 2);
+  background: #fffdf7;
+  /* holes along the rim, solid paper inside */
+  -webkit-mask:
+    linear-gradient(#000 0 0) center / calc(100% - 2 * var(--r)) calc(100% - 2 * var(--r)) no-repeat,
+    radial-gradient(50% 50%, #0000 62%, #000 66%) round calc(var(--r) * -1) calc(var(--r) * -1) / calc(var(--r) * 2) calc(var(--r) * 2);
+  mask:
+    linear-gradient(#000 0 0) center / calc(100% - 2 * var(--r)) calc(100% - 2 * var(--r)) no-repeat,
+    radial-gradient(50% 50%, #0000 62%, #000 66%) round calc(var(--r) * -1) calc(var(--r) * -1) / calc(var(--r) * 2) calc(var(--r) * 2);
+}
+.sp-stamp-in > svg {
+  display: block;
+  width: 100%;
+}
+
+.sp-mark {
+  position: relative;
+  display: inline-block;
+  width: 118px;
+  aspect-ratio: 150 / 90;
+  color: #a8201a;
+}
+.sp-mark > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.sp-mark > b {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 60%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  font: 700 17px var(--sans);
+  font-variant-numeric: tabular-nums;
+}
+.sp-mark > i {
+  position: absolute;
+  left: 0;
+  width: 60%;
+  top: 23%;
+  text-align: center;
+  font: 700 8px var(--sans);
+  letter-spacing: 0.04em;
+}
+
+/* ---------- name screen: the front of an envelope ---------- */
+
+.sp-envelope {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+.sp-envelope-paper {
+  position: absolute;
+  inset: 0;
+  --bars: repeating-linear-gradient(-45deg, #a8201a 0 11px, #fdf3d6 11px 20px, #2467b0 20px 31px, #fdf3d6 31px 40px);
+  background: var(--bars);
+}
+.sp-envelope-paper::after {
+  content: '';
+  position: absolute;
+  inset: 9px;
+  background:
+    linear-gradient(115deg, transparent 49.8%, rgba(140, 95, 10, 0.12) 50%, transparent 50.6%),
+    linear-gradient(-115deg, transparent 49.8%, rgba(140, 95, 10, 0.12) 50%, transparent 50.6%), #fdf3d6;
+}
+.sp-bigstamp {
+  position: absolute;
+  right: 26px;
+  top: calc(30px + var(--safe-t));
+  width: 124px;
+  transform: rotate(3deg);
+}
+.sp-bigstamp em {
+  position: absolute;
+  left: 14px;
+  top: 11px;
+  font: 700 12px/1 var(--serif);
+  color: #23262f;
+}
+.sp-bigstamp u {
+  position: absolute;
+  right: 14px;
+  bottom: 12px;
+  font: 700 17px/1 var(--serif);
+  color: #fffaf0;
+  text-decoration: none;
+  text-shadow: 0 1px 2px #23262f;
+}
+.sp-bigmark {
+  position: absolute;
+  right: 104px;
+  top: calc(46px + var(--safe-t));
+  opacity: 0.85;
+  transform: rotate(-12deg);
+}
+.sp-bigmark .sp-horn {
+  margin-top: 6px;
+}
+.sp-home .content {
+  padding-top: calc(28px + var(--safe-t));
+  padding-inline: 30px;
+}
+.sp-home .title {
+  margin-top: 62px;
+  margin-bottom: 8px;
+}
+@media (min-width: 900px) {
+  .sp-bigstamp {
+    width: 300px;
+    right: max(60px, calc(50% - 590px));
+    top: 80px;
+    --r: 9px;
+  }
+  .sp-bigstamp em {
+    font-size: 26px;
+    left: 30px;
+    top: 28px;
+  }
+  .sp-bigstamp u {
+    font-size: 34px;
+    right: 30px;
+    bottom: 26px;
+  }
+  .sp-bigmark {
+    width: 230px;
+    right: max(270px, calc(50% - 370px));
+    top: 210px;
+  }
+  .sp-bigmark i {
+    font-size: 15px;
+  }
+  .sp-bigmark .sp-horn {
+    width: 66px;
+    height: 60px;
+    margin-top: 10px;
+  }
+  .sp-home .content {
+    margin-inline: max(60px, calc(50% - 560px));
+    max-width: 520px;
+    padding-top: 8vh;
+  }
+  .sp-home .title {
+    margin-top: 0;
+  }
+}
