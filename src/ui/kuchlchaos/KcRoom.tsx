@@ -4,6 +4,7 @@ import { COUNTDOWN_MS, MIN, shiftPlan } from '../../game/kuchlchaos/game'
 import type { AwardKey, Best, KcIntent, KcView, Pace, RunView } from '../../game/kuchlchaos/types'
 import { Choice, isHost, nameOf, PartyLobby } from '../party/kit'
 import { PartyRoom } from '../party/PartyRoom'
+import { useSettled } from '../party/settled'
 import type { GameRoomProps } from '../Room'
 import { Mass, Wall } from './art'
 import { HAPPENINGS } from './Events'
@@ -328,6 +329,7 @@ const AWARDS: Record<AwardKey, { title: string; pic: string; why: (n: number) =>
 }
 
 function Report({ view, run, send }: { view: KcView; run: RunView; send: (i: KcIntent) => void }) {
+  const settled = useSettled()
   const { pace } = view.settings
   const mine: Best = { shift: run.shift, orders: run.total }
   // Looked up before this run goes in, and only once.
@@ -389,10 +391,10 @@ function Report({ view, run, send }: { view: KcView; run: RunView; send: (i: KcI
       <div className="actions">
         {isHost(view) ? (
           <>
-            <button className="btn primary" onClick={() => send({ type: 'start' })}>
+            <button className="btn primary" disabled={!settled} onClick={() => send({ type: 'start' })}>
               Open again
             </button>
-            <button className="btn ghost" onClick={() => send({ type: 'lobby' })}>
+            <button className="btn ghost" disabled={!settled} onClick={() => send({ type: 'lobby' })}>
               Back to the lobby
             </button>
           </>
