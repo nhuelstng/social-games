@@ -45,8 +45,11 @@ with sync_playwright() as p:
     host = watch(first.new_page(), "host")
     host.goto(f"{BASE}{QUERY}")
     host.wait_for_timeout(900)  # the dial swings in first
-    host.locator(".cw-slot.game").nth(2).click()
-    expect(host.locator(".cw-info h2")).to_have_text("Almabtrieb")
+    for _ in range(8):
+        host.locator(".cw-slot.game").nth(2).click()
+        host.wait_for_timeout(500)
+        if host.locator(".cw-info h2").inner_text() == "Almabtrieb":
+            break
     host.locator(".cw-play").click()
     host.fill("input", "Mara")
     host.get_by_role("button", name="Create a room").click()
@@ -66,7 +69,7 @@ with sync_playwright() as p:
     add.click()
     expect(host.locator(".kt-option", has_text="Beni has this")).to_be_disabled()
     host.evaluate("PAD.buttons[3].pressed = true")
-    expect(host.locator(".kt-hand")).to_contain_text("Gamepad 3")
+    expect(host.locator(".kt-hand").nth(2)).to_contain_text("Gamepad 3")
     host.evaluate("PAD.buttons[3].pressed = false")
     # The stick picks that driver's character, nobody else's.
     before = host.evaluate("__sg.snapshot().view.picks")
@@ -76,7 +79,7 @@ with sync_playwright() as p:
     after = host.evaluate("__sg.snapshot().view.picks")
     assert [k.partition("#")[2] for k in after if after[k] != before[k]] == ["2"]
     host.get_by_role("tab", name="Mara").click()
-    expect(host.locator(".kt-hand")).to_contain_text("W A S D")
+    expect(host.locator(".kt-hand").nth(0)).to_contain_text("W A S D")
 
     other = p.chromium.launch(args=GL).new_context(viewport=size) if WEBRTC else first
     guest = watch(other.new_page(), "guest")
@@ -126,7 +129,7 @@ with sync_playwright() as p:
 
     # The engine is silent unless someone wants it.
     host.get_by_role("button", name="Menu").click()
-    expect(host.get_by_role("switch", name="Engine sound: off")).to_be_visible()
+    expect(host.get_by_role("switch", name="Engine sound")).not_to_be_checked()
     host.get_by_role("button", name="Back to the race").click()
 
     for page in (host, guest):

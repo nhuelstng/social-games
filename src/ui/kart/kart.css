@@ -1179,8 +1179,7 @@ body:has(.kt-screen) {
   color: var(--soft);
   font-weight: 500;
 }
-.kt-field,
-.kt-hand {
+.kt-field {
   flex: 1;
   min-width: 0;
   min-height: 52px;
@@ -1204,8 +1203,145 @@ body:has(.kt-screen) {
   color: inherit;
   font: 700 17px var(--text);
 }
+.kt-hands {
+  display: grid;
+  gap: 8px;
+}
+.kt-hands ul {
+  display: grid;
+  gap: 6px;
+  list-style: none;
+  padding: 0;
+}
+.kt-hands p {
+  font-size: 16px;
+  color: var(--soft);
+}
 .kt-hand {
+  width: 100%;
+  min-height: 56px;
+  display: grid;
+  grid-template-columns: 40px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 12px 4px 6px;
+  background: var(--lime);
+  border: 2px solid rgba(18, 48, 92, 0.35);
+  color: var(--ink);
   font-weight: 700;
+  font-size: 18px;
+  line-height: 1.2;
+  text-align: left;
+}
+.kt-hand span {
+  grid-column: 2;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.kt-hand small {
+  display: block;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--soft);
+}
+.kt-hand :is(img, .kt-nopic) {
+  width: 40px;
+}
+/* A tiny steering lane: the dot goes where the kart would. */
+.kt-live {
+  position: relative;
+  width: 58px;
+  height: 22px;
+  border-radius: 11px;
+  background: rgba(18, 48, 92, 0.14);
+}
+.kt-live::after {
+  content: '';
+  position: absolute;
+  left: 20px;
+  top: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: rgba(18, 48, 92, 0.4);
+  transform: translateX(calc(var(--x, 0) * 18px));
+}
+.kt-live[data-is='steer']::after {
+  background: var(--cobalt);
+}
+.kt-live[data-is='gas']::after {
+  background: var(--leaf);
+}
+.kt-live[data-is='brake']::after {
+  background: var(--ox);
+}
+.kt-live:is([data-is='drift'], [data-is='item'])::after {
+  background: var(--ochre);
+  box-shadow: 0 0 0 2px var(--ink);
+}
+.kt-sound {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+  padding: 4px 12px 8px;
+  border: 2px solid rgba(18, 48, 92, 0.35);
+}
+.kt-sound legend {
+  padding: 0 6px;
+  margin-left: -6px;
+  font-size: 16px;
+  color: var(--soft);
+}
+.kt-vol {
+  display: grid;
+  grid-template-columns: 4em 1fr 3em;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-weight: 700;
+}
+.kt-vol output {
+  text-align: right;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.kt-vol input {
+  appearance: none;
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  margin: 0;
+  background: linear-gradient(var(--cobalt), var(--cobalt)) left / var(--v) 8px no-repeat, linear-gradient(rgba(18, 48, 92, 0.2), rgba(18, 48, 92, 0.2)) center / 100% 8px no-repeat;
+  cursor: pointer;
+}
+.kt-vol input::-webkit-slider-thumb {
+  appearance: none;
+  width: 26px;
+  height: 26px;
+  border: 3px solid var(--cobalt);
+  border-radius: 50%;
+  background: var(--ochre);
+}
+.kt-vol input::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 26px;
+  height: 26px;
+  border: 3px solid var(--cobalt);
+  border-radius: 50%;
+  background: var(--ochre);
+}
+.kt-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-weight: 700;
+}
+.kt-check input {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--cobalt);
 }
 .kt-add {
   min-height: 44px;
@@ -1227,6 +1363,10 @@ body:has(.kt-screen) {
 }
 .kt-option b {
   font-size: 19px;
+}
+.kt-option[aria-pressed='true'] {
+  border-color: var(--cobalt);
+  box-shadow: inset 5px 0 var(--ochre);
 }
 .kt-option:disabled {
   opacity: 0.5;

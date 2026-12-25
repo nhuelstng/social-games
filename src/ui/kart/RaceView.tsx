@@ -8,13 +8,14 @@ import type { SpecialMoment } from '../../game/kart/special'
 import { type KartIntent, type KartView, ownerOf, type Race, seatOf } from '../../game/kart/types'
 import type { Session } from '../../net/session'
 import { sound } from './audio'
-import { Controls, type Device, type KeyHalf } from './input'
+import { Controls, type Device } from './input'
+import { useSound } from './Volume'
 import { loadFont, rng } from './kit'
 import { outline } from './outline'
 import { Pic } from './Pic'
 import { RaceScene } from './scene'
 import { LOOKS } from './maps'
-import { type Bindings, panes, type Rect } from './hands'
+import { type Bindings, type KeyHalf, LAYOUTS, panes, type Rect } from './hands'
 import { clock, HIT_BY, place } from './words'
 
 const store: Storage = LOCAL_MODE ? sessionStorage : localStorage
@@ -98,11 +99,15 @@ export function RaceView({ session, view, race, bindings, onMenu }: { session: S
   const [broken, setBroken] = useState(false)
   const [hands, setHands] = useState<{ device: Device; half: KeyHalf }[]>([])
   const [shouts, setShouts] = useState<(Shout | null)[]>([])
-  const [muted, setMuted] = useState(sound.muted)
+  const { muted } = useSound()
+  const bindingsRef = useRef(bindings)
+  bindingsRef.current = bindings
+  const rebind = useRef(() => {})
   const raceRef = useRef(race)
   raceRef.current = race
 
   useEffect(() => runtime.current?.setRace(race), [race])
+  useEffect(() => rebind.current(), [bindings])
   useEffect(() => {
     let dead = false
     const stops: (() => void)[] = []
@@ -137,8 +142,13 @@ export function RaceView({ session, view, race, bindings, onMenu }: { session: S
       })
       runtime.current = rt
       const views = Math.max(1, rt.drivers.length)
-      const mine = rt.drivers.map((d) => bindings[seatOf(race.racers[d.racer].id)] ?? 'auto')
-      const ctls = Array.from({ length: views }, (_, n) => new Controls(els.current[n].box!, mine[n], mine.filter((_, m) => m !== n)))
+      const hands = () => rt.drivers.map((d) => bindingsRef.current[seatOf(race.racers[d.racer].id)] ?? 'auto')
+      const ctls = Array.from({ length: views }, (_, n) => new Controls(els.current[n].box!, hands()[n], hands().filter((_, m) => m !== n)))
+      rebind.current = () => {
+        const mine = hands()
+        ctls.forEach((c, n) => c.rebind(mine[n] ?? 'auto', mine.filter((_, m) => m !== n)))
+        showHands()
+      }
       const showHands = () => setHands(ctls.map((c) => ({ device: c.device, half: c.half })))
       showHands()
       ctls.forEach((c, n) => {
@@ -475,6 +485,7 @@ export function RaceView({ session, view, race, bindings, onMenu }: { session: S
         labels.flat().forEach((l) => l.remove())
         setShouts([])
         runtime.current = null
+        rebind.current = () => {}
         delete (window as unknown as { __kart?: KartHandle }).__kart
       }
     }
@@ -497,7 +508,6 @@ export function RaceView({ session, view, race, bindings, onMenu }: { session: S
         onClick={() => {
           sound.unlock()
           sound.setMuted(!muted)
-          setMuted(!muted)
         }}
       >
         <Speaker off={muted} />
@@ -645,9 +655,9 @@ function Pane({ rect, els, race, racer, split, hud, shout, device, half, ready, 
         </div>
       )}
       {hud.padGone && !over && !hud.finished ? (
-        <div className="kt-shout">Gamepad lost. Press a button on it.</div>
+        <div className="kt-shout">Gamepad lost. Press a button on it, or choose something else in the menu.</div>
       ) : (
-        hud.idle && !hud.count && <div className="kt-shout">{device === 'keys' && half === 'wasd' ? 'Hold W to drive' : GO[device]}</div>
+        hud.idle && !hud.count && <div className="kt-shout">{device === 'keys' && half && half !== 'all' ? `Hold ${LAYOUTS[half].up} to drive` : GO[device]}</div>
       )}
       {hud.wrongWay && !hud.finished && <div className="kt-shout big">Umdrehn!</div>}
       {hud.finished && !over && <div className="kt-note">You came in {place(hud.place)}. Waiting for the others to get home.</div>}
@@ -659,14 +669,13 @@ function Pane({ rect, els, race, racer, split, hud, shout, device, half, ready, 
 const GO: Record<Device, string> = { touch: 'Push your left thumb forward to drive', keys: 'Hold ↑ to drive', pad: 'Hold the right trigger to drive' }
 
 export function Briefing({ device, half }: { device: Device; half: KeyHalf }) {
+  const keys = half && half !== 'all' ? LAYOUTS[half] : { ...LAYOUTS.arrows, drift: 'Shift', item: 'Space' }
   const rows =
     device === 'touch'
       ? [['Left thumb', 'push forward to drive, sideways to steer'], ['Right thumb', 'hold to drift, let go to boost'], ['Item button', 'throw; swipe it down to throw backwards'], ['Pull left thumb back', 'brake, then reverse']]
       : device === 'pad'
         ? [['Right trigger or A', 'accelerate'], ['Stick', 'steer'], ['Shoulder buttons', 'hold to drift, let go to boost'], ['X, Y or B', 'throw item; with stick down, backwards'], ['Left trigger', 'brake, then reverse']]
-        : half === 'wasd'
-          ? [['W', 'accelerate'], ['A D', 'steer'], ['Left Shift', 'hold to drift, let go to boost'], ['Space', 'throw item'], ['S', 'brake, or throw backwards']]
-          : [['↑', 'accelerate'], ['← →', 'steer'], [half === 'arrows' ? 'Right Shift' : 'Shift', 'hold to drift, let go to boost'], [half === 'arrows' ? 'Enter' : 'Space', 'throw item'], ['↓', 'brake, or throw backwards']]
+        : [[keys.up, 'accelerate'], [keys.steer, 'steer'], [keys.drift, 'hold to drift, let go to boost'], [keys.item, 'throw item'], [keys.down, 'brake, or throw backwards']]
   return (
     <dl className="kt-brief">
       {rows.map(([k, v]) => (

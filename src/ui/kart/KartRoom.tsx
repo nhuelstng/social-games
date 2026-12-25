@@ -9,8 +9,10 @@ import { Garage } from './Garage'
 import { loadFont } from './kit'
 import { RaceView } from './RaceView'
 import { Pic } from './Pic'
-import { type Binding, loadBindings, pads, saveBindings, settle } from './hands'
+import { assign, type Binding, loadBindings, pads, saveBindings, settle } from './hands'
+import { HandsList } from './Hands'
 import { seatsOf } from './Seats'
+import { Volume } from './Volume'
 import { clock } from './words'
 import './kart.css'
 
@@ -24,18 +26,18 @@ interface Props {
 export default function KartRoom({ code, session, snap, onLeave }: Props) {
   const { status } = snap
   const view = snap.view?.game === 'kart' ? (snap.view as unknown as KartView) : null
-  const [menu, setMenu] = useState(false)
+  const [menu, setMenu] = useState<false | 'main' | 'hands'>(false)
   useWakeLock(true)
   const send = (i: KartIntent) => session.send(i)
   const race = view?.race ?? null
   const gone = status === 'closed' || status === 'full'
   const isHost = session.isHost
-  const [engine, setEngine] = useState(sound.engine)
   const [saved, setSaved] = useState(() => loadBindings(code))
-  const bindings = useMemo(() => settle(view ? seatsOf(view) : [0], saved), [view?.players, saved])
+  const seats = view ? seatsOf(view) : [0]
+  const bindings = useMemo(() => settle(seats, saved), [seats.join(), saved])
   const bind = (n: number, b: Binding | null) => {
-    const { [n]: _, ...rest } = saved
-    const next = b ? { ...rest, [n]: b } : rest
+    const { [n]: _, ...rest } = bindings
+    const next = b ? assign(seats, bindings, n, b) : rest
     setSaved(next)
     saveBindings(code, next)
   }
@@ -72,7 +74,7 @@ export default function KartRoom({ code, session, snap, onLeave }: Props) {
   return (
     <main className={`kt-screen ${race && !gone ? 'racing' : ''}`}>
       {view && race && !gone ? (
-        <RaceView session={session} view={view} race={race} bindings={bindings} onMenu={() => setMenu(true)} />
+        <RaceView session={session} view={view} race={race} bindings={bindings} onMenu={() => setMenu('main')} />
       ) : (
         <>
           <header className="kt-bar">
@@ -80,16 +82,27 @@ export default function KartRoom({ code, session, snap, onLeave }: Props) {
               <Bell /> Almabtrieb
             </span>
             <Status status={status} />
-            <button className="kt-link" onClick={() => setMenu(true)}>
-              Leave
+            <button className="kt-link" onClick={() => setMenu('main')}>
+              Menu
             </button>
           </header>
           {view && !gone ? <Garage view={view} send={send} bindings={bindings} onBind={bind} /> : <Connecting code={code} status={status} onLeave={onLeave} art={<Bell size={110} />} />}
         </>
       )}
-      {view && race?.results && !gone && <Results view={view} race={race} send={send} onLeave={() => setMenu(true)} />}
+      {view && race?.results && !gone && <Results view={view} race={race} send={send} onLeave={() => setMenu('main')} />}
 
-      {menu && (
+      {menu === 'hands' && view && (
+        <div className="kt-veil" onClick={() => setMenu(false)}>
+          <div className="kt-sheet" role="dialog" aria-modal="true" aria-label="Controls" onClick={(e) => e.stopPropagation()}>
+            <h3>Who steers with what</h3>
+            <HandsList view={view} seats={seats} bindings={bindings} onBind={bind} />
+            <button className="kt-btn" onClick={() => setMenu(false)}>
+              {race && !race.results ? 'Back to the race' : 'Done'}
+            </button>
+          </div>
+        </div>
+      )}
+      {menu === 'main' && (
         <div className="kt-veil" onClick={() => setMenu(false)}>
           <div className="kt-sheet" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
             <h3>Room {code}</h3>
@@ -106,9 +119,12 @@ export default function KartRoom({ code, session, snap, onLeave }: Props) {
                 Full screen
               </button>
             )}
-            <button className="kt-btn quiet" role="switch" aria-checked={engine} onClick={() => (sound.setEngine(!engine), setEngine(!engine))}>
-              Engine sound: {engine ? 'on' : 'off'}
-            </button>
+            {view && !gone && (
+              <button className="kt-btn quiet" onClick={() => setMenu('hands')}>
+                Controls
+              </button>
+            )}
+            <Volume />
             <button className="kt-btn quiet" onClick={onLeave}>
               {isHost ? 'Close the room' : 'Leave the room'}
             </button>
