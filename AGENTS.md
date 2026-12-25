@@ -72,6 +72,11 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
   - Partyspiele (`party/` + je ein Ordner): Sitzplätze, Beitreten, Rauswurf und Rejoin kommen aus
     `defineParty` (`party/party.ts`), das Spiel liefert nur seine Regeln. `party/index.ts` findet
     sie selbst; was ein Spiel ausmacht, steht im Kopf seiner `game.ts`. Siehe „Neues Partyspiel“.
+  - Gwand (`gwand/`): Kartenduell nach Art von Gwent, 1–8 Leute, alle spielen gleichzeitig zu zweit an Tischen,
+    der Wirt (`bot.ts`) füllt auf und springt für Abwesende ein. `rules.ts` = ein Duell (kennt keinen Raum),
+    `game.ts` = der Abend darum herum. Neue Karte: eine Zeile in `cards.ts` und eine in `ui/gwand/people.tsx`
+    (Gwand, Haare, Hut, was sie tragen), dann ins `deck` eines Vereins. Der Test „is a fair match“ lässt alle Vereine
+    gegeneinander spielen und meldet, wenn einer zu stark wird.
 - `src/net/` – host-autoritative Sessions über ein `Transport`-Interface.
   Der Host (Ersteller des Raums) hält den vollen State, Clients senden nur
   Intents. Jede View trägt `(epoch, seq)`; ältere werden verworfen. Stabile
