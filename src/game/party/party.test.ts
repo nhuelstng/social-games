@@ -117,11 +117,12 @@ describe.each([[toy as unknown as PartyGame, toySample] as const, ...PARTY_GAMES
       expect(r.s.seq).toBe(before)
       r.intent('p0', { type: 'start' })
       expect(r.s.seq).toBe(before + 1)
-      expect(busy(g, r.s, `p${g.min - 1}`)).toBe(g.min > 1)
+      // Everybody who was there is in, the host of a game for one included.
+      expect(busy(g, r.s, `p${g.min - 1}`)).toBe(true)
     })
 
     it('keeps the seat of someone who drops out mid-round, and shows late guests something', () => {
-      const r = room(g, g.min)
+      const r = room(g, Math.max(2, g.min))
       r.intent('p0', { type: 'start' })
       const mine = JSON.stringify({ ...r.view('p1'), seq: 0 })
       r.intent('p1', { type: 'leave' })
@@ -161,9 +162,9 @@ describe.each([[toy as unknown as PartyGame, toySample] as const, ...PARTY_GAMES
     })
 
     it('comes to an end even if nobody does anything but the host', () => {
-      const r = room(g, g.min)
+      const r = room(g, Math.max(2, g.min))
       r.intent('p0', { type: 'start' })
-      for (let i = 1; i < g.min; i++) r.act({ type: 'connection', playerId: `p${i}`, connected: false })
+      for (let i = 1; i < r.s.players.length; i++) r.act({ type: 'connection', playerId: `p${i}`, connected: false })
       for (let step = 0; step < 4000 && busy(g, r.s, 'p1'); step++) {
         const i = sample(r.view('p0'), r.rng)
         if (i) r.intent('p0', i)
