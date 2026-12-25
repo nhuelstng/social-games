@@ -60,7 +60,7 @@ function ImposterRoom({ code, session, snap, onLeave }: GameRoomProps) {
   const phase = round?.phase ?? 'lobby'
 
   return (
-    <main className={`screen room phase-${phase}`}>
+    <main className={`screen room zg-room phase-${phase}`}>
       <Scenery moon={phase === 'lobby' ? 'small' : 'none'} hills={phase === 'lobby'} />
       <header className="topbar">
         {round && (

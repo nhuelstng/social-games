@@ -1,4 +1,5 @@
 import type { GameId } from '../game/registry'
+import { MASK_BADGE } from './art'
 import type { DialGame } from './clockwork'
 import { COW_BADGE } from './kart/art'
 import { PARTY_UI } from './party'
@@ -15,10 +16,11 @@ export interface GameInfo extends DialGame {
 export const GAMES: GameInfo[] = [
   {
     id: 'imposter',
-    name: 'Imposter',
-    desc: 'A word game for 3 to 12 people in one room. All but one of you know the secret word. Find the one who is bluffing.',
-    lede: 'A word game for 3 to 12 people in the same room. Everyone gets the same secret word except one player, and the rest of you have to work out who it is. Each person plays on their own phone.',
-    facts: 'Each player uses their own phone.',
+    name: 'Zuagroast',
+    icon: MASK_BADGE,
+    desc: 'An imposter game for 3 to 12 people in one room. The whole Stammtisch knows the secret word. One of you only just moved here and is bluffing.',
+    lede: 'For 3 to 12 people in the same room. Everyone at the Stammtisch gets the same secret word, except the Zuagroaste. They only just moved here and act as if they had always been one of you. Find them.',
+    facts: '3 to 12 players, each on their own phone.',
   },
   {
     id: 'schafkopf',

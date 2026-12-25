@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { tally } from '../game/imposter'
 import type { Intent, PlayerView, RoundView } from '../game/types'
-import { Dial, Mask, Token } from './art'
+import { about, gloss } from '../game/words'
+import { Mass, Mask, Token } from './art'
 import { formatClock } from './hooks'
 
 interface Props {
@@ -51,15 +52,15 @@ function HoldToReveal({ round, compact = false }: { round: RoundView; compact?: 
       {open ? (
         <span className="secret" aria-live="polite">
           <span className="label">{round.role === 'imposter' ? 'You are the' : 'You are'}</span>
-          <span className={`role ${round.role}`}>{round.role === 'imposter' ? 'Imposter' : 'Crew'}</span>
+          <span className={`role ${round.role}`}>{round.role === 'imposter' ? 'Zuagroaste' : 'Vo do'}</span>
           {round.role === 'imposter' ? (
             <span className="hint">
-              Everyone else knows a secret word from <b>{round.category}</b>. Listen to their clues and try not to get
-              caught.
+              You only just moved here. The others know a secret word from <b>{round.category}</b>
+              {about(round.category) && ` (${about(round.category)})`}. Listen to their clues and act like a local.
             </span>
           ) : (
             <span className="hint">
-              You're not the imposter. The word is <b className="word">{round.word}</b>
+              That means from here. The word is <Word round={round} />
             </span>
           )}
         </span>
@@ -70,6 +71,17 @@ function HoldToReveal({ round, compact = false }: { round: RoundView; compact?: 
         </span>
       )}
     </button>
+  )
+}
+
+/** The secret word, with a translation for those who need one. */
+function Word({ round }: { round: RoundView }) {
+  const means = gloss(round.word)
+  return (
+    <>
+      <b className="word">{round.word}</b>
+      {means && <span className="gloss">{means}</span>}
+    </>
   )
 }
 
@@ -88,7 +100,7 @@ function Timer({ round, now, total }: { round: RoundView; now: number; total: nu
   const left = round.endsAt - now
   return (
     <div className={`timer ${left < 10_000 ? 'urgent' : ''}`} role="timer" aria-label={`${Math.ceil(left / 1000)} seconds left`}>
-      <Dial fraction={left / total} />
+      <Mass fraction={left / total} />
       <b>{formatClock(left)}</b>
     </div>
   )
@@ -135,10 +147,10 @@ function Discuss({ view, round, now, send }: Props) {
           <Token index={seat(view, round.starterId)} />
           <p>
             <b>{round.starterId === view.me ? 'You go first.' : `${name(view, round.starterId)} goes first.`}</b>{' '}
-            The category is {round.category}.{' '}
+            The category is {round.category}{about(round.category) && `, ${about(round.category)}`}.{' '}
             {round.role === 'imposter'
-              ? "Take turns around the table. You don't know the word, so listen to the others' clues and give one that fits in."
-              : "Take turns around the table. Each player gives one short clue about the word. Keep it vague so the imposter can't work out the word, but clear enough that the others believe you know it."}
+              ? "Take turns around the table. You don't know the word, so listen to the others and give a clue that sounds as if you did."
+              : "Take turns around the table. Each player gives one short clue about the word. Keep it vague so the Zuagroaste can't work out the word, but clear enough that the others believe you're from here."}
           </p>
         </div>
         {round.role !== 'spectator' && <HoldToReveal round={round} compact />}
@@ -162,7 +174,7 @@ function Vote({ view, round, now, send }: Props) {
   return (
     <>
       <div className="content">
-        <h2>Who is the imposter?</h2>
+        <h2>Who isn't from here?</h2>
         <Timer round={round} now={now} total={view.settings.voteSeconds * 1000} />
         <ul className="slips" role="radiogroup" aria-label="Vote">
           {candidates.map((id) => (
@@ -197,11 +209,11 @@ function Guess({ view, round, now, send }: Props) {
   return (
     <>
       <div className="content center">
-        <h2>{isImp ? 'You were caught' : `${name(view, round.imposterId)} was caught`}</h2>
+        <h2>{isImp ? 'Dawischt!' : `${name(view, round.imposterId)} was caught`}</h2>
         <Timer round={round} now={now} total={30_000} />
         {isImp ? (
           <>
-            <p className="lede">Guess the secret word. If you're right, you still win.</p>
+            <p className="lede">They caught you. Guess the secret word: if you're right, you still win.</p>
             <div className="chips words">
               {round.guessOptions.map((w) => (
                 <button key={w} className="chip big" onClick={() => send({ type: 'guess', word: w })}>
@@ -235,18 +247,18 @@ function Result({ view, round, send }: Props) {
   return (
     <>
       <div className="content">
-        <h2 className={`verdict ${crewWon ? 'crew' : 'imposter'}`}>{crewWon ? 'The crew wins' : 'The imposter wins'}</h2>
+        <h2 className={`verdict ${crewWon ? 'crew' : 'imposter'}`}>{crewWon ? 'The Stammtisch wins' : 'The Zuagroaste wins'}</h2>
         {round.role !== 'spectator' && <p className="lede">{iWon ? 'You won this round.' : 'You lost this round.'}</p>}
         <div className="note">
           <Token index={seat(view, round.imposterId!)} />
           <p>
-            {round.imposterId === view.me ? <b>You were the imposter.</b> : <><b>{name(view, round.imposterId)}</b> was the imposter.</>} The word was <b className="word">{round.word}</b>.{' '}
+            {round.imposterId === view.me ? <b>You were the Zuagroaste.</b> : <><b>{name(view, round.imposterId)}</b> was the Zuagroaste.</>} The word was <b className="word">{round.word}</b>{gloss(round.word) && ` (${gloss(round.word)!.replace(/\.$/, '')})`}.{' '}
             {o.accusedId === null
               ? Object.keys(round.votes ?? {}).length === 0
-                ? 'Nobody voted in time, so the imposter got away.'
-                : 'The vote was a tie, so nobody was voted out and the imposter wins.'
+                ? 'Nobody voted in time, so nobody noticed.'
+                : 'The vote was a tie, so nobody was sent home and the Zuagroaste wins.'
               : !o.imposterCaught
-                ? `${name(view, o.accusedId)} got the most votes (${counts[o.accusedId]} of ${Object.keys(round.votes ?? {}).length}) and was voted out, but was not the imposter.`
+                ? `${name(view, o.accusedId)} got the most votes (${counts[o.accusedId]} of ${Object.keys(round.votes ?? {}).length}) and was sent home, but has lived here for ever.`
                 : o.winner === 'imposter'
                   ? `They were caught, but guessed the word correctly.`
                   : o.guess

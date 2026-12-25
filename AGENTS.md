@@ -30,7 +30,9 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
   einer pro Spiel. `viewFor()` erzeugt pro Spieler eine Sicht ohne fremde
   Geheimnisse. `registry.ts` wählt den Reducer über `state.game`; jede View trägt
   `game`, damit Clients den passenden Screen zeigen.
-  - Imposter: Lobby → reveal → discuss → vote → guess → result (`imposter.test.ts`).
+  - Zuagroast (`imposter.ts`, Id bleibt `imposter`): Lobby → reveal → discuss → vote → guess → result (`imposter.test.ts`).
+    Alle am Stammtisch kennen das Wort, nur der Zuagroaste nicht. Wörter in `words.ts`: jedes bairische mit einer
+    kurzen englischen Erklärung, `CHOICES` = was der Host wählen kann („Auswärts“ = gewöhnliche Wörter).
   - Schafkopf (`schafkopf/`): genau 4 Spieler, lobby → [knock] → bid → play →
     result. Sauspiel, Wenz, Solo, Tout, Sie, optional Geier/Farbwenz, Ramsch oder
     Zusammenwerfen (Hausregel), Klopfen/Kontra/Re, Laufende/Schneider/Schwarz.
@@ -100,9 +102,10 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
 - Transports: `trystero.ts` (WebRTC, Signaling über öffentliche Nostr-Relays,
   verschlüsselt mit dem Raumcode), `broadcast.ts` (BroadcastChannel, `?local`
   im URL ⇒ jeder Tab ist ein eigener Spieler), `memory.ts` (Tests).
-- `src/ui/` – „Papercut Night“-Design, mobile first. Raumcode und Spiel stehen
-  im Hash (`#/ABCD/schafkopf`; alte `#/ABCD`-Links gehen weiter), damit Links
-  einladen und Reloads automatisch rejoinen. Schafkopf (`ui/schafkopf/`):
+- `src/ui/` – „Papercut Night“-Design, mobile first. Wohin ein Link führt,
+  steht im Hash (`app/route.ts`): leer = Menü, `#/kart` = Seite des Spiels, `#/ABCD/kart` = Raum (alte
+  `#/ABCD`-Links gehen weiter). Codes sind groß geschrieben, Spiele klein. Was zu sehen ist, folgt aus der
+  Adresse, darum stimmen Reload, Einladung und Zurück-Taste überein. Schafkopf (`ui/schafkopf/`):
   Wirtsstube-Look (Entwurf B1 + Wirtshausschild „Eisenring mit Sau“, siehe
   `proposals/schafkopf/`), ab 900px Desktop-Layout mit Tafel und Spielzettel.
   Kart (`ui/kart/`): three.js, erst beim Öffnen eines Kart-Raums geladen. Welt,
@@ -127,7 +130,8 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
 - Node 22 via `mise` (`mise.toml`). `npm run dev`, `npm test`, `npm run build`.
 - Lokal mehrspielern: `http://localhost:5173/social-games/?local` in mehreren Tabs.
 - E2E (Playwright/Python, Dev-Server muss laufen):
-  `uv run --with playwright python e2e/play_local.py` (Imposter, ganze Runde, 4 Tabs),
+  `uv run --with playwright python e2e/play_local.py` (Zuagroast, ganze Runde, 4 Tabs),
+  `e2e/links.py` (Links auf Menü, Spiele und Räume, Zurück-Taste),
   `e2e/schafkopf_local.py` (Schafkopf, ein Spiel über die UI; `W=1440 H=860` für Desktop),
   `e2e/kart_local.py` (Almabtrieb, ganzes Rennen; `COURSE=Sudhaus` wählt die Strecke, `WEBRTC=1` für zwei getrennte
   Browser über echtes WebRTC), `e2e/kart_split.py` (3 Fahrer an einem Gerät gegen 2 an
