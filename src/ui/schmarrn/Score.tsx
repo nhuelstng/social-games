@@ -2,6 +2,7 @@
 import type { Award, MatchView } from '../../game/schmarrn/game'
 import { Token } from '../art'
 import { isHost, nameOf, seatOf } from '../party/kit'
+import { useSettled } from '../party/settled'
 import { Plum, Zenzi } from './art'
 import { Careful, listed, Plums, Question } from './bits'
 import { seen } from './memory'
@@ -78,6 +79,7 @@ const HEART: Record<Award['id'], { title: string; why: (n: number) => string }> 
 }
 
 export function Podium({ view, m, send }: Props) {
+  const settled = useSettled()
   const { awards, best } = m.podium!
   const ranking = [...m.ids].sort((x, y) => (m.scores[y] ?? 0) - (m.scores[x] ?? 0))
   const place = (id: string) => 1 + ranking.filter((x) => (m.scores[x] ?? 0) > (m.scores[id] ?? 0)).length
@@ -150,10 +152,10 @@ export function Podium({ view, m, send }: Props) {
       <div className="actions">
         {isHost(view) ? (
           <>
-            <button className="btn primary" onClick={() => send({ type: 'start', seen: seen() })}>
+            <button className="btn primary" disabled={!settled} onClick={() => send({ type: 'start', seen: seen() })}>
               Another pan
             </button>
-            <button className="btn ghost small" onClick={() => send({ type: 'lobby' })}>
+            <button className="btn ghost small" disabled={!settled} onClick={() => send({ type: 'lobby' })}>
               Back to the lobby
             </button>
           </>
