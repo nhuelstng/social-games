@@ -1,6 +1,7 @@
 import type { GameId } from '../game/registry'
 import type { DialGame } from './clockwork'
 import { COW_BADGE } from './kart/art'
+import { PARTY_UI } from './party'
 import { SIGN_BADGE } from './schafkopf/art'
 
 export interface GameInfo extends DialGame {
@@ -35,6 +36,7 @@ export const GAMES: GameInfo[] = [
     lede: 'A kart race for 1 to 8 players. Pick who drives and in what, collect flowers for your wreath, and mind the cows. Everyone plays on their own phone or computer.',
     facts: 'Up to 8 players. Locals fill the empty places.',
   },
+  ...PARTY_UI,
 ]
 
 export const gameInfo = (id: GameId | null | undefined) => GAMES.find((g) => g.id === id) ?? null

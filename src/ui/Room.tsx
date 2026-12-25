@@ -6,6 +6,7 @@ import type { Session, Snapshot } from '../net/session'
 import { Mask, Scenery } from './art'
 import { useHostNow, useOnline, useSnapshot, useWakeLock } from './hooks'
 import { Lobby } from './Lobby'
+import { partyUi } from './party'
 import { Round } from './Round'
 import { SkRoom } from './schafkopf/SkRoom'
 
@@ -30,10 +31,17 @@ export function Room({ code, game, session, onLeave }: Props) {
         <KartRoom code={code} session={session} snap={snap} onLeave={onLeave} />
       </Suspense>
     )
+  const party = partyUi(g)
+  if (party)
+    return (
+      <Suspense fallback={<main className={`screen ${party.homeClass}`} />}>
+        <party.Room code={code} session={session} snap={snap} onLeave={onLeave} />
+      </Suspense>
+    )
   return <ImposterRoom code={code} session={session} snap={snap} onLeave={onLeave} />
 }
 
-interface GameRoomProps {
+export interface GameRoomProps {
   code: string
   session: Session
   snap: Snapshot
@@ -78,24 +86,28 @@ function ImposterRoom({ code, session, snap, onLeave }: GameRoomProps) {
       )}
 
       {confirmLeave && (
-        <div className="sheet-backdrop" onClick={() => setConfirmLeave(false)}>
-          <div className="sheet" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
-            <h3>Leave room {code}?</h3>
-            <p>
-              {session.isHost
-                ? 'You are the host. If you leave, the game ends for everyone.'
-                : 'You can come back with the same code.'}
-            </p>
-            <button className="btn primary" onClick={onLeave}>
-              {session.isHost ? 'Close the room' : 'Leave the room'}
-            </button>
-            <button className="btn ghost" onClick={() => setConfirmLeave(false)}>
-              Stay
-            </button>
-          </div>
-        </div>
+        <LeaveSheet code={code} isHost={session.isHost} onLeave={onLeave} onStay={() => setConfirmLeave(false)} />
       )}
     </main>
+  )
+}
+
+export function LeaveSheet({ code, isHost, onLeave, onStay }: { code: string; isHost: boolean; onLeave: () => void; onStay: () => void }) {
+  return (
+    <div className="sheet-backdrop" onClick={onStay}>
+      <div className="sheet" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+        <h3>Leave room {code}?</h3>
+        <p>
+          {isHost ? 'You are the host. If you leave, the game ends for everyone.' : 'You can come back with the same code.'}
+        </p>
+        <button className="btn primary" onClick={onLeave}>
+          {isHost ? 'Close the room' : 'Leave the room'}
+        </button>
+        <button className="btn ghost" onClick={onStay}>
+          Stay
+        </button>
+      </div>
+    </div>
   )
 }
 

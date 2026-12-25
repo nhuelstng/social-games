@@ -5,6 +5,7 @@ import { Scenery } from './art'
 import type { GameInfo } from './games'
 import { Alps } from './kart/art'
 import './kart/home.css'
+import { partyUi } from './party'
 import { Sign } from './schafkopf/art'
 
 interface Props {
@@ -20,6 +21,7 @@ export function Home({ invitedCode, game, onCreate, onJoin, onBack }: Props) {
   const [name, setName] = useState(savedName)
   const [code, setCode] = useState(invitedCode ?? '')
   const [nudge, setNudge] = useState<'name' | 'code' | null>(null)
+  const party = partyUi(game?.id)
   const nameRef = useRef<HTMLInputElement>(null)
   const codeRef = useRef<HTMLInputElement>(null)
 
@@ -41,13 +43,15 @@ export function Home({ invitedCode, game, onCreate, onJoin, onBack }: Props) {
   }
 
   return (
-    <main className={`screen home ${game?.id === 'schafkopf' ? 'sk-home' : game?.id === 'kart' ? 'kt-home' : ''}`}>
+    <main className={`screen home ${game?.id === 'schafkopf' ? 'sk-home' : game?.id === 'kart' ? 'kt-home' : (party?.homeClass ?? '')}`}>
       {game?.id === 'schafkopf' ? (
         <div className="sk-home-wall" aria-hidden>
           <Sign className="sk-home-sign" />
         </div>
       ) : game?.id === 'kart' ? (
         <Alps />
+      ) : party ? (
+        <party.Backdrop />
       ) : (
         <Scenery moon="top" />
       )}
