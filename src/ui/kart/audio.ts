@@ -20,6 +20,10 @@ interface Tone {
 
 const KEY = 'sg:kart:muted'
 const ENGINE = 'sg:kart:engine'
+const VOLUME = { music: 'sg:kart:music', fx: 'sg:kart:fx' }
+/** Slider position to loudness: ears count in ratios, so the lower half has to do more than half the work. */
+const LOUD = { music: 0.9, fx: 1 }
+export type Bus = keyof typeof VOLUME
 const flag = (key: string) => {
   try {
     return localStorage.getItem(key) === '1'
@@ -27,9 +31,17 @@ const flag = (key: string) => {
     return false
   }
 }
-const keep = (key: string, on: boolean) => {
+const level = (key: string, usual: number) => {
   try {
-    localStorage.setItem(key, on ? '1' : '0')
+    const v = parseFloat(localStorage.getItem(key) ?? '')
+    return v >= 0 && v <= 1 ? v : usual
+  } catch {
+    return usual
+  }
+}
+const keep = (key: string, v: number) => {
+  try {
+    localStorage.setItem(key, String(v))
   } catch {
     /* private window */
   }
@@ -58,6 +70,17 @@ export class Sound {
   muted = flag(KEY)
   /** The putt-putt of my own engine. Off unless someone asks for it: it runs all race long. */
   engine = flag(ENGINE)
+  /** 0 … 1, as set by whoever holds this device. */
+  readonly volume: Record<Bus, number> = { music: level(VOLUME.music, 0.6), fx: level(VOLUME.fx, 1) }
+  private tasteTill = 0
+  /** Counts up with every change of a setting, for `useSound`. */
+  changes = 0
+  private listeners = new Set<() => void>()
+  subscribe = (f: () => void) => (this.listeners.add(f), () => void this.listeners.delete(f))
+  private changed() {
+    this.changes++
+    this.listeners.forEach((f) => f())
+  }
 
   /** Browsers only allow sound after a tap: call this from tap and key handlers. */
   unlock = () => {
@@ -70,7 +93,7 @@ export class Sound {
       this.out.gain.value = this.muted ? 0 : 0.8
       this.fx = c.createGain()
       this.music = c.createGain()
-      this.music.gain.value = 0.32
+      for (const b of ['music', 'fx'] as const) this[b].gain.value = this.loud(b)
       this.fx.connect(this.out)
       this.music.connect(this.out)
       this.out.connect(press).connect(c.destination)
@@ -85,12 +108,38 @@ export class Sound {
   }
   setMuted(m: boolean) {
     this.muted = m
-    keep(KEY, m)
+    keep(KEY, +m)
     if (this.ctx) this.out.gain.setTargetAtTime(m ? 0 : 0.8, this.ctx.currentTime, 0.03)
+    this.changed()
+  }
+  private loud(b: Bus) {
+    return LOUD[b] * this.volume[b] ** 2
+  }
+  /** Turning a slider also ends the silence, or it would seem broken. */
+  setVolume(b: Bus, v: number) {
+    this.volume[b] = Math.max(0, Math.min(1, v))
+    keep(VOLUME[b], this.volume[b])
+    if (this.ctx) this[b].gain.setTargetAtTime(this.loud(b), this.ctx.currentTime, 0.03)
+    if (this.muted && v > 0) this.setMuted(false)
+    this.changed()
+    this.taste(b)
+  }
+  /** Something to judge the volume by when nothing is playing. */
+  private taste(b: Bus) {
+    const t = this.ctx?.currentTime ?? 0
+    if (!this.ready || t < this.tasteTill || !this.volume[b] || (b === 'music' && this.playing)) return
+    this.tasteTill = t + (b === 'music' ? 1.9 : 0.4)
+    if (b === 'fx') return this.bell(1)
+    this.nextAt = 0
+    this.beat = 0
+    this.oompah(t, 1.9)
+    this.beat = 0
+    this.nextAt = 0
   }
   setEngine(on: boolean) {
     this.engine = on
-    keep(ENGINE, on)
+    keep(ENGINE, +on)
+    this.changed()
   }
   sleep(on: boolean) {
     if (this.ctx) void (on ? this.ctx.suspend() : this.ctx.resume()).catch(() => {})
@@ -413,13 +462,13 @@ export class Sound {
       if (n % 2 === 0) this.brass(n ? 36 : 41, 0.17, { vol: 0.75 * o.band })
       else for (const q of [60, 65, 69]) this.brass(q, 0.09, { vol: 0.2 * o.band })
     }
-    if (this.playing) this.oompah(t)
+    if (this.playing && this.volume.music) this.oompah(t)
   }
 
   /** Schedules the next stretch of the polka a little ahead of time. */
-  private oompah(t: number) {
+  private oompah(t: number, ahead = 0.25) {
     if (this.nextAt < t - 0.5) this.nextAt = t + 0.05
-    while (this.nextAt < t + 0.25) {
+    while (this.nextAt < t + ahead) {
       const q = 60 / (this.hurry ? 148 : 122) / 2, bar = Math.floor(this.beat / 4) % 16, n = this.beat % 4, at = this.nextAt - t, up = this.hurry ? 2 : 0
       const root = CHORDS[bar] + 36 + up
       const o = { at, bus: 'music' as const }

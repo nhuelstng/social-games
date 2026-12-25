@@ -73,7 +73,9 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
     Splitscreen: bis zu 4 Fahrer pro Gerät. Zusätzliche Sitze sind normale Spieler mit
     der Id `<Gerät>#1…3` (`seatId`/`ownerOf`), nur das Gerät spricht mit dem Host und nur
     für seine eigenen Karts. `RaceRuntime.drivers` = alle am Steuer dieses Geräts; wer
-    womit lenkt (`ui/kart/hands.ts`) bleibt lokal. Eine Szene, eine Kamera pro Fahrer,
+    womit lenkt (`ui/kart/hands.ts`: Touch, vier Tastenbelegungen, Gamepads, `auto` = was übrig ist) bleibt
+    lokal, wird in der Garage oder im Menü gewählt (`Hands.tsx`) und gilt auch mitten im Rennen
+    sofort (`Controls.rebind`). Wer etwas Vergebenes nimmt, tauscht (`assign`). Eine Szene, eine Kamera pro Fahrer,
     das HUD misst sich per Container-Query an seinem Bildteil.
   - Partyspiele (`party/` + je ein Ordner): Sitzplätze, Beitreten, Rauswurf und Rejoin kommen aus
     `defineParty` (`party/party.ts`), das Spiel liefert nur seine Regeln. `party/index.ts` findet
@@ -112,8 +114,9 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
   (`kit.ts`), Kopien liegen in Kacheln von 80 m, damit nur gezeichnet wird, was man sieht;
   ferne Karts und alle Kartschatten sind grobe Silhouetten. `adapt.ts` regelt die Auflösung.
   Die Welt wird schon in der Garage gebaut, Bilder für Knöpfe (`Pic.tsx`) eins nach dem
-  anderen: nichts davon darf die Seite spürbar anhalten. `input.ts`: Touch, Tastatur (ganz oder je Hälfte), Gamepads.
-  Motorgeräusch ist aus, bis man es im Menü einschaltet.
+  anderen: nichts davon darf die Seite spürbar anhalten. `input.ts`: Touch, Tastatur (vier Belegungen), Gamepads.
+  Lautstärke von Musik und Effekten stellt jeder im Menü für sein Gerät ein (`Volume.tsx`, `audio.ts`,
+  localStorage; 0 = aus). Motorgeräusch ist aus, bis man es dort einschaltet.
   `?gfx=low|off` für schwache Geräte bzw. Tests ohne GPU; `window.__kart` =
   laufendes Rennen (`runtime.autopilot = true` fährt selbst).
 - `window.__sg` – Automations-Hook (`snapshot()`, `send(intent)`) für E2E und
@@ -128,7 +131,9 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
   `e2e/schafkopf_local.py` (Schafkopf, ein Spiel über die UI; `W=1440 H=860` für Desktop),
   `e2e/kart_local.py` (Almabtrieb, ganzes Rennen; `COURSE=Sudhaus` wählt die Strecke, `WEBRTC=1` für zwei getrennte
   Browser über echtes WebRTC), `e2e/kart_split.py` (3 Fahrer an einem Gerät gegen 2 an
-  einem anderen, ebenso mit `WEBRTC=1`), `e2e/fastlane.py` (nur der schnelle Kanal) und
+  einem anderen, ebenso mit `WEBRTC=1`), `e2e/kart_controls.py` (4 Fahrer an einem Gerät, Steuerung
+  zuweisen und tauschen, Lautstärke am Ausgang gemessen; `PADS=real` nimmt ein virtuelles Gamepad des Systems aus
+  `vpad.py`, braucht sudo ohne Passwort), `e2e/fastlane.py` (nur der schnelle Kanal) und
   `e2e/webrtc.py` (echtes WebRTC zwischen zwei isolierten Browsern; in VMs
   Chromium mit `--disable-features=WebRtcHideLocalIpsWithMdns`).
 
