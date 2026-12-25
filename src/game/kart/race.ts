@@ -263,7 +263,7 @@ export class RaceRuntime {
     const i = auto ? think(this.track, kart, d.mind, t, 'wild', this.rng, this.track.allCrossers(t)) : input
     const lap = kart.lap
     d.before = { ...kart }
-    for (const m of step(kart, i, { track: this.track, stats, ms: t, flowers: this.slots[d.racer]?.flowers ?? 0, sticky: this.shots.some((h) => SHOT_TYPES[h.type] === 'senf' && Math.hypot(h.x - kart.x, h.z - kart.z) < PUDDLE) })) this.tell({ kind: 'moment', m }, m, d, n, t)
+    for (const m of step(kart, i, { track: this.track, stats, ms: t, flowers: this.slots[d.racer]?.flowers ?? 0, sticky: this.shots.some((h) => SHOT_TYPES[h.type] === 'senf' && Math.hypot(h.x - kart.x, h.z - kart.z) < PUDDLE && Math.abs(h.y - kart.y) < 3) })) this.tell({ kind: 'moment', m }, m, d, n, t)
     if (kart.lap > lap && kart.lap > 1 && kart.lap <= race.laps) this.onHappening({ kind: 'lap', lap: kart.lap }, n)
     if (kart.lap > race.laps && d.finishedMs === null) {
       d.finishedMs = race.finished[d.racer] ?? t
@@ -290,7 +290,7 @@ export class RaceRuntime {
     if (t > d.cowSafe && k.star <= 0)
       for (let c = 0; c < this.track.crossers; c++) {
         const cow = this.track.crosser(c, t)
-        if (!this.track.near(k, cow, 1.8) || k.y > this.track.spotAt(k.s).y + 1.5) continue
+        if (!this.track.near(k, cow, 1.8) || k.y > this.track.spotAt(k.s, k.lat).y + 1.5) continue
         d.cowSafe = t + 1500
         k.v *= 0.25
         spinOut(k, 0.7)
@@ -329,7 +329,7 @@ export class RaceRuntime {
         x += Math.sin(dir) * n.v * h
         z += Math.cos(dir) * n.v * h
       }
-      const at = this.track.locate(x, z, n.s), y = n.air ? n.y : this.track.spotAt(at.s).y
+      const at = this.track.locate(x, z, n.s), y = n.air ? n.y : this.track.spotAt(at.s, at.lat).y
       const far = Math.hypot(o.x - x, o.z - z) > 9, e = far ? 1 : 1 - Math.exp(-dt * 13)
       const move = far ? 0 : n.v * dt
       const px = o.x + Math.sin(o.dir) * move, pz = o.z + Math.cos(o.dir) * move, d = o.dir + wrapA(dir - o.dir) * e

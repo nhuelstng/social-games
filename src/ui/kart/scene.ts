@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import type { MapId } from '../../game/kart/maps'
 import type { RaceRuntime, Shown } from '../../game/kart/race'
 import { PUDDLE, SHOT_TYPES } from '../../game/kart/sim'
-import { FENCE, HALF, type Track } from '../../game/kart/track'
+import { HALF, type Track } from '../../game/kart/track'
 import { Adapt, LEVELS } from './adapt'
 import { angler, ROD } from './aloisius'
 import { bake, clamp, clock, disposeTree, G, GLOW, M, S, silhouette, smooth, sph, TAU } from './kit'
@@ -357,13 +357,13 @@ export class RaceScene {
 
   /** Mud, snow or mustard flies while the wheels are in it. */
   private inSoft(s: Shown) {
-    const lat = this.track.locate(s.x, s.z, s.s).lat
-    return this.track.softAt(s.s, lat) || Math.abs(lat) > FENCE
+    const { lat } = this.track.locate(s.x, s.z, s.s)
+    return this.track.softAt(s.s, lat) || this.track.groundAt(s.s, lat) === 'wild'
   }
 
   private kart(k: View, s: Shown, i: number, dt: number) {
     const { t } = this
-    const here = this.track.spotAt(s.s), lean = s.drift ? -s.drift * 0.13 : -s.steer * 0.06
+    const here = this.track.spotAt(s.s, this.track.locate(s.x, s.z, s.s).lat), lean = s.drift ? -s.drift * 0.13 : -s.steer * 0.06
     k.root.position.set(s.x, s.y, s.z)
     this.hook(k, s, dt)
     k.dog.visible = s.guard
@@ -409,7 +409,7 @@ export class RaceScene {
     k.hook = clamp(k.hook + (s.hung ? dt * 2.2 : -dt * 1.4), 0, 1)
     if (k.hook === 0) return void (k.angler && (k.angler.root.visible = false))
     if (!k.angler) this.scene.add((k.angler = angler()).root)
-    const { root, line, hook } = k.angler, first = !root.visible, road = this.track.spotAt(s.s).y, u = smooth(0, 1, k.hook)
+    const { root, line, hook } = k.angler, first = !root.visible, road = this.track.spotAt(s.s, this.track.locate(s.x, s.z, s.s).lat).y, u = smooth(0, 1, k.hook)
     root.visible = true
     const to = new THREE.Vector3(s.x, Math.max(s.y, road + 0.5) + ROD + (1 - u) * 16, s.z)
     if (first) root.rotation.y = s.dir + Math.PI + 0.5
@@ -462,9 +462,9 @@ export class RaceScene {
     const want = new THREE.Vector3(s.x - Math.sin(drift) * back, s.y + up, s.z - Math.cos(drift) * back)
     const to = new THREE.Vector3(s.x + Math.sin(s.dir) * 5.5, s.y + 1.5, s.z + Math.cos(s.dir) * 5.5)
     // The lens stays between the fences, so no wall or tree gets in front of it.
-    const c = this.track.locate(want.x, want.z, s.s), edge = this.track.edge(c.s, c.lat) - 1
-    if (Math.abs(c.lat) > edge) {
-      const p = this.track.spotAt(c.s, Math.sign(c.lat) * edge)
+    const c = this.track.locate(want.x, want.z, s.s), { lo, hi } = this.track.laneAt(c.s, c.lat), lat = clamp(c.lat, lo + 1, hi - 1)
+    if (lat !== c.lat) {
+      const p = this.track.spotAt(c.s, lat)
       want.x = p.x
       want.z = p.z
     }
@@ -480,7 +480,7 @@ export class RaceScene {
     e.pos.lerp(want, jump ? 1 : 1 - Math.exp(-dt * 9))
     e.look.lerp(to, jump ? 1 : 1 - Math.exp(-dt * 13))
     // Stay out of the hillside, and out of the ramp when its edge is between us and the kart.
-    const road = this.track.spotAt(this.track.locate(e.pos.x, e.pos.z, s.s).s).y
+    const under = this.track.locate(e.pos.x, e.pos.z, s.s), road = this.track.spotAt(under.s, under.lat).y
     e.pos.y = Math.max(e.pos.y, s.y + 1.6, road + (s.hung ? up : 2))
     e.shake = Math.max(0, e.shake - dt * 2.2)
     e.cam.position.copy(e.pos)
