@@ -1,14 +1,11 @@
 import QRCode from 'qrcode'
 import { useState } from 'react'
+import { linkTo } from '../app/route'
 import { MIN_PLAYERS } from '../game/imposter'
 import type { Intent, PlayerView } from '../game/types'
-import { CATEGORY_NAMES, MIXED } from '../game/words'
+import { about, CHOICES } from '../game/words'
 import { Token } from './art'
-
-export function joinLink(code: string, game: string = 'imposter'): string {
-  const local = new URLSearchParams(location.search).has('local') ? '?local' : ''
-  return `${location.origin}${location.pathname}${local}#/${code}/${game}`
-}
+import { useShare } from './share'
 
 export function Lobby({ view, send }: { view: PlayerView; send: (i: Intent) => void }) {
   const isHost = view.me === view.hostId
@@ -46,7 +43,7 @@ export function Lobby({ view, send }: { view: PlayerView; send: (i: Intent) => v
           {view.players.length < MIN_PLAYERS &&
             Array.from({ length: MIN_PLAYERS - view.players.length }, (_, i) => (
               <li key={`empty${i}`} className="slip empty">
-                waiting for a player…
+                this chair is still free
               </li>
             ))}
         </ul>
@@ -67,25 +64,10 @@ export function Lobby({ view, send }: { view: PlayerView; send: (i: Intent) => v
   )
 }
 
-export function Share({ code, game }: { code: string; game?: string }) {
+export function Share({ code, game = 'imposter' }: { code: string; game?: string }) {
   const [qr, setQr] = useState<string | null>(null)
-  const [copied, setCopied] = useState(false)
-  const link = joinLink(code, game)
-
-  const share = async () => {
-    const data = { title: 'Join my game', text: `Join my game: room ${code}`, url: link }
-    if (navigator.share && navigator.canShare?.(data) !== false) {
-      try {
-        await navigator.share(data)
-        return
-      } catch (e) {
-        if ((e as Error).name === 'AbortError') return
-      }
-    }
-    await navigator.clipboard?.writeText(link).catch(() => {})
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
-  }
+  const link = linkTo({ code, game })
+  const [share, copied] = useShare({ title: 'Join my game', text: `Join my game: room ${code}`, url: link })
 
   const toggleQr = async () => {
     if (qr) return setQr(null)
@@ -120,7 +102,7 @@ function HostSettings({ view, send }: { view: PlayerView; send: (i: Intent) => v
     <section className="settings">
       <p className="label">Pick the secret word from</p>
       <div className="chips" role="radiogroup" aria-label="Category">
-        {[MIXED, ...CATEGORY_NAMES].map((c) => (
+        {Object.keys(CHOICES).map((c) => (
           <button
             key={c}
             role="radio"
@@ -132,6 +114,11 @@ function HostSettings({ view, send }: { view: PlayerView; send: (i: Intent) => v
           </button>
         ))}
       </div>
+      {about(s.category) && (
+        <p className="about" aria-live="polite">
+          {s.category}: {about(s.category)}.
+        </p>
+      )}
       <p className="label">Time for clues</p>
       <div className="chips" role="radiogroup" aria-label="Discussion time">
         {MINUTES.map((m) => (
@@ -154,9 +141,10 @@ function GameRules({ view }: { view: PlayerView }) {
   return (
     <section className="rules">
       <p>
-        Everyone gets the same secret word except one player, the <em>imposter</em>, who only sees the category.
-        Take turns giving one clue each, then vote for the player you think is the imposter. Category:{' '}
-        <b>{view.settings.category}</b>. Time for clues: <b>{Math.round(view.settings.discussSeconds / 60)} min</b>.
+        Everyone at the Stammtisch gets the same secret word, except one: the <em>Zuagroaste</em> only just moved here
+        and sees nothing but the category. Take turns giving one clue each, then vote for whoever you think isn't from
+        here. Category: <b>{view.settings.category}</b>
+        {about(view.settings.category) && ` (${about(view.settings.category)})`}. Time for clues: <b>{Math.round(view.settings.discussSeconds / 60)} min</b>.
       </p>
     </section>
   )

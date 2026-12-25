@@ -1,10 +1,11 @@
-// Pure, deterministic state machine for a room running the Imposter game.
+// Pure, deterministic state machine for a room running the imposter game, which
+// players know as „Zuagroast“: the imposter is the Zuagroaste, who only just moved here.
 // Only the host runs `reduce`; everyone else receives `viewFor` projections.
 // Given the same (state, action, env) it always returns the same result, which
 // is what makes host resume, rejoin and testing straightforward.
 
 import type { Action, Intent, Outcome, PlayerId, PlayerView, RoomState, Round, Settings } from './types'
-import { CATEGORIES, CATEGORY_NAMES, MIXED } from './words'
+import { CATEGORIES, CHOICES, MIXED } from './words'
 
 export interface Env {
   now: number
@@ -139,7 +140,7 @@ function removePlayer(s: RoomState, id: PlayerId, env: Env): RoomState {
 
 function mergeSettings(cur: Settings, patch: Partial<Settings>): Settings {
   const out = { ...cur }
-  if (patch.category !== undefined && (patch.category === MIXED || patch.category in CATEGORIES)) {
+  if (patch.category !== undefined && Object.hasOwn(CHOICES, patch.category)) {
     out.category = patch.category
   }
   if (typeof patch.discussSeconds === 'number') out.discussSeconds = clamp(Math.round(patch.discussSeconds), 30, 600)
@@ -151,7 +152,8 @@ function startRound(s: RoomState, env: Env): RoomState {
   const n = (s.roundsPlayed ?? 0) + 1
   const playerIds = s.players.filter((p) => p.connected).map((p) => p.id)
   if (playerIds.length < MIN_PLAYERS) return s
-  const category = s.settings.category === MIXED ? pick(CATEGORY_NAMES, env.rng) : s.settings.category
+  // Rooms saved before the words became Bavarian may still ask for a category by its old name.
+  const category = pick(CHOICES[s.settings.category] ?? [s.settings.category], env.rng)
   const words = CATEGORIES[category]
   const word = pick(words, env.rng)
   const imposterId = pick(playerIds, env.rng)

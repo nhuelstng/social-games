@@ -12,8 +12,8 @@ const RING = 166
 
 export interface DialGame {
   name: string
-  /** SVG markup for the slot (dark on cream). Defaults to the mask. */
-  icon?: string
+  /** SVG markup for the slot (dark on cream). */
+  icon: string
 }
 
 export interface Clockwork {
@@ -122,7 +122,6 @@ function gear(parent: HTMLElement, { cx, cy, T, m = 4, color, dur, rev, o = 0, s
   make(color, 0, 0)
 }
 
-const MASK = `<svg viewBox="0 0 200 260" aria-hidden="true"><path d="M100 10 C160 10 190 60 185 120 C180 190 140 250 100 250 C60 250 20 190 15 120 C10 60 40 10 100 10Z" fill="#222a38"/><path d="M50 110 Q70 90 92 112 Q70 124 50 110Z M150 110 Q130 90 108 112 Q130 124 150 110Z M80 180 Q100 196 120 180 L120 186 Q100 202 80 186Z" fill="#efe6d2"/></svg>`
 const LOCK = `<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="7.5" r="3.4" fill="#1a2233"/><path d="M8.2 9 L7.2 15.5 H12.8 L11.8 9Z" fill="#1a2233"/></svg>`
 
 export function mountClockwork(
@@ -223,7 +222,7 @@ export function mountClockwork(
     b.tabIndex = -1
     const [x, y] = polar(200, 200, RING, i * STEP)
     Object.assign(b.style, { left: `calc(${x / 4}% - 5.75%)`, top: `calc(${y / 4}% - 5.75%)` })
-    b.innerHTML = `<span class="cw-face">${g ? (g.icon ?? MASK) : LOCK}</span>`
+    b.innerHTML = `<span class="cw-face">${g ? g.icon : LOCK}</span>`
     b.dataset.i = String(i)
     dial.append(b)
     slots.push(b)

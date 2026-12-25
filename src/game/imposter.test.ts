@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createRoom, reduce, tally, viewFor, type Env } from './imposter'
 import type { Intent, PlayerId, RoomState } from './types'
+import { about, AUSWAERTS, CATEGORIES, CHOICES, gloss, MIXED } from './words'
 
 /** Seeded PRNG (mulberry32) so rounds are reproducible. */
 function seeded(seed: number) {
@@ -282,5 +283,49 @@ describe('leaving', () => {
     expect(t.get().round!.phase).toBe('result')
     t.act('p0', { type: 'next' })
     expect(t.get().round).toMatchObject({ n: 2, phase: 'reveal', votes: {} })
+  })
+})
+
+describe('words', () => {
+  it('offers enough different words in every category to guess from', () => {
+    for (const [name, words] of Object.entries(CATEGORIES)) {
+      expect(new Set(words).size, name).toBe(words.length)
+      expect(words.length, name).toBeGreaterThanOrEqual(20)
+    }
+  })
+
+  it('explains everything Bavarian', () => {
+    for (const c of CHOICES[MIXED]) {
+      expect(about(c), c).toBeTruthy()
+      for (const w of CATEGORIES[c]) expect(gloss(w), w).toBeTruthy()
+    }
+    expect(gloss('Pizza')).toBeUndefined()
+    expect(gloss(null)).toBeUndefined()
+  })
+
+  it('draws from what the host chose', () => {
+    const drawn = (category: string) => {
+      const seen = new Set<string>()
+      for (let seed = 1; seed <= 60; seed++) {
+        const t = setup(3, seed)
+        t.act('p0', { type: 'settings', settings: { category } })
+        t.act('p0', { type: 'start' })
+        const r = t.get().round!
+        expect(CATEGORIES[r.category]).toContain(r.word)
+        seen.add(r.category)
+      }
+      return [...seen].sort()
+    }
+    expect(drawn(MIXED)).toEqual([...CHOICES[MIXED]].sort())
+    expect(drawn(AUSWAERTS)).toEqual([...CHOICES[AUSWAERTS]].sort())
+    expect(drawn('Viecher')).toEqual(['Viecher'])
+    expect(drawn('constructor')).toEqual([...CHOICES[MIXED]].sort()) // unknown: stays Mixed
+  })
+
+  it('still starts a room that was saved with an old category', () => {
+    const t = setup(3)
+    t.set({ ...t.get(), settings: { ...t.get().settings, category: 'Animals' } })
+    t.act('p0', { type: 'start' })
+    expect(t.get().round!.category).toBe('Animals')
   })
 })

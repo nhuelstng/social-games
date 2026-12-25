@@ -92,13 +92,20 @@ button {
   .layer.front svg {
     height: 9vh;
   }
+  .layer.village svg {
+    height: 20vh;
+  }
+  .layer.village {
+    bottom: 6vh;
+  }
   .layer.back {
     bottom: 9vh;
   }
   .layer.mid {
     bottom: 3vh;
   }
-  .screen > .actions {
+  .screen > .actions,
+  .zg-room.screen > .actions {
     background: none;
   }
   .home .content {
@@ -135,7 +142,7 @@ button {
   width: 84px;
   height: 84px;
   right: 26px;
-  top: calc(30px + var(--safe-t));
+  top: calc(74px + var(--safe-t));
 }
 .moon-small {
   width: 54px;
@@ -172,6 +179,36 @@ button {
 .layer.front svg {
   height: 70px;
   fill: var(--l1);
+}
+.layer .snow {
+  fill: #7d8fb3;
+}
+.layer.village {
+  bottom: 38px;
+}
+.layer.village svg {
+  height: 132px;
+}
+.village .land {
+  fill: #283552;
+}
+.village .walls {
+  fill: #4b5f86;
+}
+.village .roofs {
+  fill: #1d2840;
+}
+.village .lit {
+  fill: #f0bd62;
+}
+.village .pole {
+  fill: #a9bbd8;
+}
+.village .wreath {
+  fill: #4c7563;
+}
+.village .signs {
+  fill: var(--ember-d);
 }
 
 /* ---------- layout ---------- */
@@ -276,6 +313,18 @@ h3 {
   font-family: var(--serif);
   font-size: 1.25em;
   color: var(--ember);
+}
+.gloss {
+  display: block;
+  color: var(--moon);
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 18px;
+  line-height: 1.25;
+}
+.about {
+  color: var(--soft);
+  font-size: 15px;
 }
 .count,
 .waiting {
@@ -398,6 +447,9 @@ h3 {
   padding-bottom: 130px;
   gap: 12px;
 }
+.zg-home .content {
+  padding-bottom: 200px;
+}
 .home .title {
   margin-bottom: 18px;
 }
@@ -481,6 +533,11 @@ h3 {
 .slip.sel {
   background: var(--ember);
   color: #1b1a1a;
+}
+.slip.sel .token {
+  border-radius: 50%;
+  background: var(--paper);
+  box-shadow: 0 0 0 4px var(--paper);
 }
 .slip.sel .meta {
   color: #3b2418;
@@ -654,7 +711,8 @@ button.slip:active:not(:disabled) {
   align-items: center;
   gap: 14px;
 }
-.dial {
+.dial,
+.mass {
   width: 56px;
   height: 56px;
   filter: drop-shadow(2px 3px 0 rgba(0, 0, 0, 0.4));
@@ -1053,4 +1111,12 @@ button.slip:active:not(:disabled) {
   align-self: flex-start;
   margin: -12px 0 -4px;
   padding: 8px 0;
+}
+.share-game {
+  align-self: flex-start;
+  margin: -14px 0 -10px;
+  padding: 10px 0;
+  color: var(--soft);
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
