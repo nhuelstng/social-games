@@ -4,6 +4,7 @@
 // never see who is connecting to whom.
 import { defaultRelayUrls, getRelaySockets, joinRoom } from 'trystero'
 import { Emitter } from './emitter'
+import { WatchedPeerConnection } from './report'
 import type { Transport, Wire } from './transport'
 import { turnConfig } from './turn'
 
@@ -16,15 +17,16 @@ const RELAYS = defaultRelayUrls.filter((u) => !DEAD_RELAYS.includes(u))
 /** Data channel id for the fast lane; far away from the ids browsers hand out themselves. */
 const FAST_LANE_ID = 77
 
-/** True if at least one signaling relay connection is open. */
-export function signalingOnline(): boolean {
-  return Object.values(getRelaySockets()).some((ws) => ws.readyState === WebSocket.OPEN)
+/** How many of the signaling relays are connected. */
+export function signaling(): { open: number; all: number } {
+  const all = Object.values(getRelaySockets())
+  return { open: all.filter((ws) => ws.readyState === WebSocket.OPEN).length, all: all.length }
 }
 
 export function trysteroTransport(code: string): Transport {
   const rtcConfig = turnConfig(location.search)
   const room = joinRoom(
-    { appId: APP_ID, password: `sg-${code}`, relayConfig: { urls: RELAYS }, ...(rtcConfig && { rtcConfig }) },
+    { appId: APP_ID, password: `sg-${code}`, relayConfig: { urls: RELAYS }, rtcPolyfill: WatchedPeerConnection, ...(rtcConfig && { rtcConfig }) },
     `room-${code}`,
   )
   const action = room.makeAction<string>('m')

@@ -7,6 +7,7 @@
 // read along; the four letters of the room code would be too little protection.
 import { schnorr } from '@noble/secp256k1'
 import { Emitter } from './emitter'
+import { reportDetour } from './report'
 import type { Transport, Wire } from './transport'
 
 /** A place where everybody in the room can post and read short texts. */
@@ -56,8 +57,10 @@ export function nostrBoard(code: string, urls = RELAYS): Board {
     if (closed) return
     const ws = new WebSocket(url)
     sockets.set(url, ws)
+    reportDetour.relay(url, 'connecting')
     ws.onopen = async () => {
       retry = 2000
+      reportDetour.relay(url, 'open')
       const since = Math.floor(Date.now() / 1000) - 60
       ws.send(JSON.stringify(['REQ', 'room', { kinds: [KIND], '#x': [await topic], since }]))
       waiting.forEach((e) => ws.send(e))
@@ -74,7 +77,11 @@ export function nostrBoard(code: string, urls = RELAYS): Board {
         /* not for us */
       }
     }
-    ws.onclose = () => void setTimeout(open, retry, url, Math.min(retry * 2, 60_000))
+    ws.onclose = () => {
+      if (closed) return
+      reportDetour.relay(url, 'closed')
+      setTimeout(open, retry, url, Math.min(retry * 2, 60_000))
+    }
   }
   urls.forEach((u) => open(u))
 
@@ -133,7 +140,9 @@ export function relayTransport(board: Board, host: boolean): Transport {
   const post = (f: Frame) => board.post(JSON.stringify(f))
   const hi = async (to?: string) => {
     const key = await pub
-    if (!closed) post({ t: 'hi', from: me, host, key, to })
+    if (closed) return
+    reportDetour.knock()
+    post({ t: 'hi', from: me, host, key, to })
   }
 
   const write = (id: string, letter: Letter) => {
@@ -192,6 +201,7 @@ export function relayTransport(board: Board, host: boolean): Transport {
       if (closed || f.from === me || (f.to && f.to !== me)) return
       if (f.t === 'hi') {
         if (f.host === host) return
+        reportDetour.answer()
         if (!peers.has(f.from)) {
           const theirs = await crypto.subtle.importKey('raw', fromB64(f.key), { name: 'ECDH', namedCurve: 'P-256' }, false, [])
           const key = await crypto.subtle.deriveKey({ name: 'ECDH', public: theirs }, (await pair).privateKey, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt'])
@@ -223,6 +233,7 @@ export function relayTransport(board: Board, host: boolean): Transport {
         const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64(f.iv) }, p.key, fromB64(parts.join('')))
         if (closed || peers.get(f.from) !== p) return
         p.heard = Date.now()
+        reportDetour.letter()
         p.early.set(f.n, JSON.parse(new TextDecoder().decode(plain)) as Letter)
         read(f.from, p)
       }

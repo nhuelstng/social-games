@@ -2,6 +2,7 @@
 // A guest takes the detour when the host hasn't answered directly for a while, and
 // gives it up as soon as the direct connection works after all.
 import { Emitter } from './emitter'
+import { reportDetour } from './report'
 import type { Transport, Unsub, Wire } from './transport'
 
 const VIA_RELAY = 'relay:'
@@ -17,6 +18,7 @@ export function withDetour(direct: Transport, openRelay: () => Transport, host: 
 
   const openDetour = () => {
     relay = openRelay()
+    reportDetour.opened()
     relay.onMessage((m, p) => msgs.emit(m, VIA_RELAY + p))
     relay.onPeerJoin((p) => joined.emit(VIA_RELAY + p))
     relay.onPeerLeave((p) => left.emit(VIA_RELAY + p))
