@@ -1,0 +1,48 @@
+/* The "Your name" screen for Almabtrieb: same form, September sky instead of night. */
+.kt-home {
+  --moon: #12305c;
+  --soft: #1d3f6e;
+  --muted: #2a4a75;
+  --l3: #17417f;
+  --ember: #a3202b;
+  background: linear-gradient(#8fc6ea, #dff0f5 70%);
+  color: #12305c;
+}
+.kt-home .btn.primary {
+  color: #fbfaf2;
+}
+.kt-home .btn.secondary {
+  color: #fbfaf2;
+}
+.kt-home .btn.ghost {
+  text-decoration-color: currentColor;
+}
+.kt-home .content {
+  padding-bottom: 240px;
+}
+.kt-alps {
+  position: absolute;
+  inset: auto 0 0;
+  --h: clamp(250px, 36dvh, 420px);
+  height: var(--h);
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+/* always the full height of the drawing; the width only decides how much of it there is to see */
+.kt-alps svg {
+  position: absolute;
+  left: 50%;
+  height: 100%;
+  width: calc(var(--h) * 800 / 420);
+  translate: -50%;
+  overflow: visible;
+}
+.kt-loading-room {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  background: #cfe6f5;
+  color: #12305c;
+  font-size: 20px;
+}

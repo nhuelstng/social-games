@@ -30,30 +30,120 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
   einer pro Spiel. `viewFor()` erzeugt pro Spieler eine Sicht ohne fremde
   Geheimnisse. `registry.ts` wählt den Reducer über `state.game`; jede View trägt
   `game`, damit Clients den passenden Screen zeigen.
-  - Imposter: Lobby → reveal → discuss → vote → guess → result (`imposter.test.ts`).
+  - Zuagroast (`imposter.ts`, Id bleibt `imposter`): Lobby → reveal → discuss → vote → guess → result (`imposter.test.ts`).
+    Alle am Stammtisch kennen das Wort, nur der Zuagroaste nicht. Wörter in `words.ts`: jedes bairische mit einer
+    kurzen englischen Erklärung, `CHOICES` = was der Host wählen kann („Auswärts“ = gewöhnliche Wörter).
   - Schafkopf (`schafkopf/`): genau 4 Spieler, lobby → [knock] → bid → play →
     result. Sauspiel, Wenz, Solo, Tout, Sie, optional Geier/Farbwenz, Ramsch oder
     Zusammenwerfen (Hausregel), Klopfen/Kontra/Re, Laufende/Schneider/Schwarz.
     Die View enthält `legal` und `bidOptions`, die UI rechnet keine Regeln.
     Host kann für Offline-Spieler ziehen (`autoplay`). Tests: `schafkopf.test.ts`.
+  - Kart „Almabtrieb“ (`kart/`): 1–8 Fahrer, Rest Bots; lobby → race → result.
+    Der Reducer (`kart.ts`) hält nur Raum, Wahl, Startzeit und Ergebnisse. Das
+    Rennen selbst läuft in Echtzeit daneben (`race.ts`): Jedes Gerät fährt sein
+    eigenes Kart sofort (`physics.ts`) und meldet es 20×/s dem Host, der Host
+    (`sim.ts`) entscheidet Kisten, Items, Treffer, Blumen, Bots und schickt 20×/s
+    einen vollständigen Schnappschuss (<1 kB, `codec.ts`) an alle. Verlorene
+    Pakete, Reload und spätes Beitreten brauchen deshalb keinen Sonderfall. Wer
+    2,5 s schweigt, wird vom Host gefahren (`epoch` regelt, wer am Steuer sitzt).
+    `catalog.ts` = 16 Fahrer, 16 Fahrzeuge, Items: neue einfach
+    anhängen (Reihenfolge der Items geht über die Leitung). Fahrer brauchen eine Figur in
+    `ui/kart/figures.ts` und eine Stimme in `audio.ts`, Fahrzeuge ein Modell in
+    `ui/kart/rides.ts` (nichts Hohes mittig hinten: da sitzt die Kamera), Items eins in
+    `models.ts`. Fahrzeuge unterscheiden sich über drei Runden um höchstens 4 % (Test). Tests: `kart.test.ts`.
+    Strecken sind Daten (`maps/*.ts`, `MapDef`); `Track` (`track.ts`) macht daraus Straße,
+    Kisten, Blumen, Schanzen. Es gibt keine globale Strecke: Physik, Bots und Host bekommen
+    den `Track` übergeben. Der Host wählt in der Garage (`settings.map`, fürs Rennen `race.map`).
+  - Bierzelt „Ozapft“ (`wiesn/`): 1–6 Leute zusammen, dazu 0–3 Aushilfen (Bots); lobby → shift → report.
+    Aufgebaut wie der Kart: `game.ts` (Partyspiel, siehe unten) hält nur Raum, Crew, Zeiten und Abrechnung, die
+    Schicht läuft daneben in Echtzeit (`shift.ts`). Jedes Gerät geht selbst (`move.ts`), der Host (`sim.ts`) entscheidet
+    Gäste, Bestellungen, Zapfen, Grill, Betrunkene, Trinkgeld und schickt vollständige Schnappschüsse (`codec.ts`).
+    `act.ts` = was der eine Knopf gerade tut (`deedAt`) und wie lange, `bot.ts` = Aushilfen, auch für wen offline ist.
+    Zelte sind Zeichnungen in `tents.ts`, ein Buchstabe pro Meter: neues Zelt = neuer Eintrag in `TENTS`, 3D-Halle,
+    Lobby-Bild und Wege folgen daraus. `tents.test.ts` lässt Bots darin arbeiten und prüft, dass alles erreichbar ist
+    und die Ziele (`goalsFor`) passen. Regeln: `wiesn.test.ts`.
+    Was auf einer Strecke los ist, steht in `MapDef.specials` (`special.ts`). Das erste ist ihr
+    Markenzeichen und kommt nur dort vor: Heuballen, Eis, Eisbachwelle, Teufelsrad, K-Punkt, Schweben,
+    Käswände, Gärbottich, Nussknacker, Faust, Stau mit Rettungsgasse, Schwanenfähre, Holzrutsche, S-Bahn. Dazu Bausteine für alle: `pads` (Schubpfeile), `roll`
+    (kommt entgegengerollt), `pendulum`, `wind`, `belt`, `toll` (Mautschranken), `blast` (Fels, der gesprengt wird). Alles rechnet in `step()` auf jedem Gerät nur
+    aus der Rennzeit `ms`, es geht also nichts extra über die Leitung; `aim` sagt den Bots, wo sie
+    hinfahren sollen, `hazards`, was sie meiden.
+    Rand und Boden: `open` = Stück ohne Zaun, wer drüberfährt, fällt; `holes` = Löcher in der Straße;
+    `soft` = zähe Flecken auf der Straße; `wide` = Zaun weiter draußen, dahinter langsames Gelände (mit
+    Schub lohnt sich die Abkürzung). Fallen und Heraufholen durch den Aloisius steht in `fall.ts`
+    (`k.sunk` zählt herunter), kostet gut zwei Sekunden und zwei Blumen. Wo der Zaun steht, sagt immer
+    `track.edge(s, lat)`, nie `FENCE` direkt. Boost und Edelweiß machen langsamen Boden unwirksam.
+    Lange Strecken (rund 2 km): `forks` = Nebenstraße, die sich abspaltet und wieder einmündet, auf Wunsch höher oder
+    tiefer (`rise`) oder mit Abgrund dazwischen (`gap`); `bridges` = Stück, unter dem die Strecke sich selbst kreuzen darf.
+    Auf einer Nebenstraße ist `lat` groß (etwa ±22): Wo man fährt und wo ihr Rand ist, sagt `track.laneAt(s, lat)`, wie hoch
+    sie liegt, `spotAt(s, lat)`, was dort Boden ist, `groundAt`. Was nur auf die Hauptstraße gehört, fragt `offMain`.
+    Zu einem Punkt im Raum kann es mehrere Straßenstücke geben (`around`); wer Abstände misst, muss auch die Höhe
+    vergleichen. Bots wählen über `fork.bots` und meiden, was `passable()` gerade für zu hält.
+    Neue Strecke: siehe „Neue Kart-Strecke“.
+    Splitscreen: bis zu 4 Fahrer pro Gerät. Zusätzliche Sitze sind normale Spieler mit
+    der Id `<Gerät>#1…3` (`seatId`/`ownerOf`), nur das Gerät spricht mit dem Host und nur
+    für seine eigenen Karts. `RaceRuntime.drivers` = alle am Steuer dieses Geräts; wer
+    womit lenkt (`ui/kart/hands.ts`: Touch, vier Tastenbelegungen, Gamepads, `auto` = was übrig ist) bleibt
+    lokal, wird in der Garage oder im Menü gewählt (`Hands.tsx`) und gilt auch mitten im Rennen
+    sofort (`Controls.rebind`). Wer etwas Vergebenes nimmt, tauscht (`assign`). Eine Szene, eine Kamera pro Fahrer,
+    das HUD misst sich per Container-Query an seinem Bildteil.
+  - Partyspiele (`party/` + je ein Ordner): Sitzplätze, Beitreten, Rauswurf und Rejoin kommen aus
+    `defineParty` (`party/party.ts`), das Spiel liefert nur seine Regeln. `party/index.ts` findet
+    sie selbst; was ein Spiel ausmacht, steht im Kopf seiner `game.ts`. Siehe „Neues Partyspiel“.
+  - Gwand (`gwand/`): Kartenduell nach Art von Gwent, 1–8 Leute, alle spielen gleichzeitig zu zweit an Tischen,
+    der Wirt (`bot.ts`) füllt auf und springt für Abwesende ein. `rules.ts` = ein Duell (kennt keinen Raum),
+    `game.ts` = der Abend darum herum. Neue Karte: eine Zeile in `cards.ts` und eine in `ui/gwand/people.tsx`
+    (Gwand, Haare, Hut, was sie tragen), dann ins `deck` eines Vereins. Der Test „is a fair match“ lässt alle Vereine
+    gegeneinander spielen und meldet, wenn einer zu stark wird.
+  - Geheimrat (`geheimrat/`): versteckte Rollen im Gemeinderat nach den Regeln von Secret Hitler (CC BY-NC-SA), 5–10 Leute.
+    reveal → nominate → vote → mayor → clerk → decree (→ power) → … → over. Entscheidungen zu Abwesenden und
+    Hinausgeworfenen stehen oben in `game.ts`, die Beschlüsse in `decrees.ts`. Tests: `geheimrat.test.ts`.
+  - Boazn „Oane geht no“ (`boazn/`): 1–6 Wirte; lobby → day (geheim planen) → night (live) → … → final. Ganz im
+    Reducer: der Host lässt die Abende im Tick in Schritten von 0,5 s laufen (`night.ts`: `step` = Zeit vergeht, `act` = was
+    der Wirt tut). Ein `Bar` hat eine `crew`: im Modus `rivals` je ein Spieler, im Modus `crew` alle zusammen gegen ein Ziel (`goalFor`).
+    `people.ts` = Stammgäste als Daten (Eigenheiten, Freunde, Feinde, Sprüche): neuer Gast = ein Eintrag dort, ein Gesicht in
+    `ui/boazn/faces.tsx`. `day.ts` = Preise, Einrichtung, Lockmittel, Gemeinheiten, wer wohin geht. `bot.ts` = Wirte vom Computer,
+    auch für wen offline ist. Tests (`boazn.test.ts`) halten fest, dass Menschenkenntnis mehr bringt als allen einzuschenken.
 - `src/net/` – host-autoritative Sessions über ein `Transport`-Interface.
   Der Host (Ersteller des Raums) hält den vollen State, Clients senden nur
   Intents. Jede View trägt `(epoch, seq)`; ältere werden verworfen. Stabile
   `PlayerId` (localStorage) ⇒ Reload/Sperrbildschirm = Rejoin auf denselben Platz.
   Host speichert den State lokal und setzt nach Reload fort. Timer laufen als
   `endsAt` in Host-Zeit; Clients korrigieren per Clock-Offset.
+- `Session.rt` – Echtzeit-Nebenkanal für Spiele, die nicht auf den Reducer warten
+  können: `fast` (verlustbehaftet, WebRTC-DataChannel ohne Retransmits) und
+  `event` (zuverlässig). Clients sprechen nur mit dem Host.
 - Transports: `trystero.ts` (WebRTC, Signaling über öffentliche Nostr-Relays,
   verschlüsselt mit dem Raumcode), `broadcast.ts` (BroadcastChannel, `?local`
   im URL ⇒ jeder Tab ist ein eigener Spieler), `memory.ts` (Tests).
-- `src/ui/` – „Papercut Night“-Design, mobile first. Raumcode und Spiel stehen
-  im Hash (`#/ABCD/schafkopf`; alte `#/ABCD`-Links gehen weiter), damit Links
-  einladen und Reloads automatisch rejoinen. Schafkopf (`ui/schafkopf/`):
+- `src/ui/` – „Papercut Night“-Design, mobile first. Wohin ein Link führt,
+  steht im Hash (`app/route.ts`): leer = Menü, `#/kart` = Seite des Spiels, `#/ABCD/kart` = Raum (alte
+  `#/ABCD`-Links gehen weiter). Codes sind groß geschrieben, Spiele klein. Was zu sehen ist, folgt aus der
+  Adresse, darum stimmen Reload, Einladung und Zurück-Taste überein. Schafkopf (`ui/schafkopf/`):
   Wirtsstube-Look (Entwurf B1 + Wirtshausschild „Eisenring mit Sau“, siehe
   `proposals/schafkopf/`), ab 900px Desktop-Layout mit Tafel und Spielzettel.
   Startmenü (`Menu.tsx`, `clockwork.ts`, `stube.tsx`): geschnitztes Uhrenhaus in der
   Stube. Das Uhrwerk ist ein echtes Räderwerk (Federhaus → Mittelrad → Hemmung →
   Pendel), alle Winkel folgen aus einem Schlag pro Sekunde; Zähnezahlen, Modul und
   Positionen nur zusammen ändern.
+  Kart (`ui/kart/`): three.js, erst beim Öffnen eines Kart-Raums geladen. Welt,
+  Modelle und alle Klänge entstehen im Code (keine Assets). `world.ts` = Karten-Engine
+  (Land, Straße, Zäune, Start, Berge für jede Strecke), `props.ts` = Häuser, Bäume, Leute …,
+  `specials.ts` = Modelle der Besonderheiten, `hazards.ts` = Abgründe, Löcher, Flecken, Gelände, `grounds.ts` = Beläge und
+  rollende Dinge, `roads.ts` = Nebenstraßen, Brücken, Tunnel, `aloisius.ts` = der Engel mit der Angel, `room.ts` = Wände, Decke, Böden für Strecken im Haus,
+  `maps/*.ts` = Aussehen je Strecke. Modelle werden zu einem Mesh mit Vertexfarben gebacken
+  (`kit.ts`), Kopien liegen in Kacheln von 80 m, damit nur gezeichnet wird, was man sieht;
+  ferne Karts und alle Kartschatten sind grobe Silhouetten. `adapt.ts` regelt die Auflösung.
+  Die Welt wird schon in der Garage gebaut, Bilder für Knöpfe (`Pic.tsx`) eins nach dem
+  anderen: nichts davon darf die Seite spürbar anhalten. `input.ts`: Touch, Tastatur (vier Belegungen), Gamepads.
+  Lautstärke von Musik und Effekten stellt jeder im Menü für sein Gerät ein (`Volume.tsx`, `audio.ts`,
+  localStorage; 0 = aus). Motorgeräusch ist aus, bis man es dort einschaltet.
+  `?gfx=low|off` für schwache Geräte bzw. Tests ohne GPU; `window.__kart` =
+  laufendes Rennen (`runtime.autopilot = true` fährt selbst).
+  Ozapft (`ui/wiesn/`): three.js mit dem Baukasten und den Klängen des Karts (`kart/kit.ts`, `audio.ts`). `hall.ts` = Zelt,
+  `people.ts` = Leute und Speisen, `scene.ts` = Bild und Kamera, `ShiftView.tsx` = Bestellungen über den Tischen und Knöpfe
+  (HTML über dem Canvas, `scene.project`), `words.ts` = Beschriftung und Tipps. Auch hier `?gfx=low|off`; `window.__wz` =
+  laufende Schicht (`runtime.autopilot = true` arbeitet selbst).
 - `window.__sg` – Automations-Hook (`snapshot()`, `send(intent)`) für E2E und
   den MCP-Server; zeigt nur, was der Spieler ohnehin sieht.
 
@@ -62,10 +152,48 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
 - Node 22 via `mise` (`mise.toml`). `npm run dev`, `npm test`, `npm run build`.
 - Lokal mehrspielern: `http://localhost:5173/social-games/?local` in mehreren Tabs.
 - E2E (Playwright/Python, Dev-Server muss laufen):
-  `uv run --with playwright python e2e/play_local.py` (Imposter, ganze Runde, 4 Tabs),
-  `e2e/schafkopf_local.py` (Schafkopf, ein Spiel über die UI; `W=1440 H=860` für Desktop) und
+  `uv run --with playwright python e2e/play_local.py` (Zuagroast, ganze Runde, 4 Tabs),
+  `e2e/links.py` (Links auf Menü, Spiele und Räume, Zurück-Taste),
+  `e2e/schafkopf_local.py` (Schafkopf, ein Spiel über die UI; `W=1440 H=860` für Desktop),
+  `e2e/kart_local.py` (Almabtrieb, ganzes Rennen; `COURSE=Sudhaus` wählt die Strecke, `WEBRTC=1` für zwei getrennte
+  Browser über echtes WebRTC), `e2e/kart_split.py` (3 Fahrer an einem Gerät gegen 2 an
+  einem anderen, ebenso mit `WEBRTC=1`), `e2e/kart_controls.py` (4 Fahrer an einem Gerät, Steuerung
+  zuweisen und tauschen, Lautstärke am Ausgang gemessen; `PADS=real` nimmt ein virtuelles Gamepad des Systems aus
+  `vpad.py`, braucht sudo ohne Passwort), `e2e/wiesn.py` (Ozapft, eine Schicht zu zweit mit Reloads, ebenso `WEBRTC=1`), `e2e/boazn.py` (Oane geht no, ein Abend, Rauferei, Finale, gemeinsame Boazn), `e2e/fastlane.py` (nur der schnelle Kanal) und
   `e2e/webrtc.py` (echtes WebRTC zwischen zwei isolierten Browsern; in VMs
   Chromium mit `--disable-features=WebRtcHideLocalIpsWithMdns`).
+
+## Neue Kart-Strecke
+
+1. `src/game/kart/maps/<id>.ts`: `MapDef` mit Mittellinie (`points`, Ziel am ersten Punkt),
+   Schanzen (`kick` = Absprung nach oben, für echte Sprünge), Kisten- und Blumenreihen, optional jemand, der die Straße quert,
+   mindestens je ein `open`, `wide` und `soft`, und `specials`: zuerst etwas, das es nur hier gibt, dann Bausteine (neue Art: in `special.ts` Regel, `aim` und Test, in
+   `ui/kart/specials.ts` das Modell, in `RaceView.tsx` Klang und Ausruf für ihren Moment). In
+   `maps/index.ts` an `MAPS` anhängen.
+2. `src/ui/kart/maps/<id>.ts`: `MapLook` mit Farben, Licht, Hügeln, Seen, dem Aussehen von `soft`, `wild` (Gelände), `pit` (Abgrund),
+   bei Bedarf `hole`, `roller`, `pendulum`, und `decor(site)`; in
+   `LOOKS` eintragen (fehlt es, meckert `tsc`). `site` kennt `place` (ein Modell an der
+   Straße), `street` (Häuserzeile, lässt aus, was nicht passt), `scatter` + `beside`/`row` (viele Kopien), `crowd`, `sign`, `tunnel`, `band`,
+   `put`, `tick`. Alles in Streckenkoordinaten: `f` = Anteil der Runde, `lat` = Meter
+   rechts der Mitte. `place` misst ab dem äußersten Zaun, `placeAt` von der Mitte (für Nebenstraßen und Inseln),
+   `tube` baut einen Tunnel über Haupt- oder Nebenstraße. Großes zuerst, Bewuchs zuletzt. `frost` legt Schnee auf alles,
+   `road.paint` malt einen eigenen Belag, `land.floor` einen Boden statt Wiese, `sky.ts` hat Sterne, Mond, Schneefall und Lichter.
+3. `npm test`: beide `maps.test.ts` prüfen jede Strecke in `MAPS` von selbst (Kurven weit genug,
+   Bots kommen rum und fallen kaum, es gibt immer einen Weg vorbei, jede Schanze trägt, nichts steht auf der Straße, leicht genug fürs
+   Handy) und sagen, an welcher Stelle der Runde etwas nicht passt.
+
+## Neues Partyspiel
+
+Keine gemeinsame Datei anfassen, nur zwei Ordner anlegen (Menü, Registry, Raum finden sie per `import.meta.glob`):
+
+1. `src/game/<id>/game.ts` exportiert `game = defineParty({...})`. Konventionen: `start`, `lobby`, `skip`, `settings`
+   nur vom Host; Zeiten als `endsAt` in Host-Zeit; wer offline ist, hält nie auf; `view` verrät nichts Fremdes.
+2. `src/game/<id>/sample.ts` exportiert `sample(view, rng)`: was ein zufällig tippender Spieler schickt. Damit spielt
+   `party/party.test.ts` ganze Partien mit Kommen, Gehen und Unsinn vom Netz. Dazu eigene `<id>.test.ts` für die Regeln.
+3. `src/ui/<id>/info.tsx` exportiert `info: PartyUi` (Name, Texte, `icon` dunkel auf Creme, `Backdrop`, `homeClass`,
+   `Room` als `lazy`). Rahmen `ui/party/PartyRoom.tsx`, Bausteine `ui/party/kit.tsx`; eigene CSS-Klassen mit Präfix.
+   Knöpfe, die den Schlussbildschirm für alle wegwerfen, erst nach `useSettled()` scharf schalten (`ui/party/settled.ts`).
+4. `e2e/<id>.py` auf Basis von `e2e/party.py`: ein ganzes Spiel über die Oberfläche (`SHOTS=<dir>`, `WEBRTC=1`).
 
 ## KI-Mitspieler (Schafkopf)
 

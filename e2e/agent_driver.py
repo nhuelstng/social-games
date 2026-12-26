@@ -9,6 +9,9 @@ can play the same game together:
   curl 'localhost:8765/p/<player>/click?i=3'            (or ?text=Join)
   curl 'localhost:8765/p/<player>/fill?i=1&value=Mara'
   curl 'localhost:8765/p/<player>/hold?i=2&ms=1200'     press-and-hold, look while held
+  curl 'localhost:8765/p/<player>/draw?path=.1,.2+.5,.8;.3,.3+.4,.4'   strokes on the canvas, points
+                                                        as fractions of its width,height; '+' between
+                                                        points, ';' between strokes (or ?i=3 for a control)
   curl 'localhost:8765/p/<player>/reload'
   curl 'localhost:8765/p/<player>/offline?on=1'         cut / restore network
   curl 'localhost:8765/p/<player>/shot'                 saves a screenshot, returns path
@@ -113,6 +116,17 @@ class Players:
             held = await self.look(name)
             await pg.mouse.up()
             return "WHILE HOLDING:\n" + held
+        elif cmd == "draw":
+            where = await self.target(name, q) if "i" in q else pg.locator("canvas").first
+            box = await where.bounding_box()
+            for stroke in q["path"].split(";"):
+                pts = [[float(v) for v in p.split(",")] for p in stroke.replace("+", " ").split()]
+                at = [(box["x"] + x * box["width"], box["y"] + y * box["height"]) for x, y in pts]
+                await pg.mouse.move(*at[0])
+                await pg.mouse.down()
+                for x, y in at[1:] or at:
+                    await pg.mouse.move(x, y, steps=4)
+                await pg.mouse.up()
         elif cmd == "reload":
             await pg.reload(wait_until="domcontentloaded")
             await pg.wait_for_timeout(1500)

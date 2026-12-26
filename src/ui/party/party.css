@@ -1,0 +1,21 @@
+/* What the party games add to the shared look in ../styles.css. */
+.pt-bar-actions {
+  margin-left: auto;
+  display: flex;
+  gap: 8px;
+}
+.pt-bar-actions .link {
+  margin-left: 0;
+}
+.pt-rules {
+  max-height: 86dvh;
+  overflow-y: auto;
+}
+.pt-rules li {
+  color: #4b4436;
+  margin-bottom: 6px;
+}
+.pt-rules ul,
+.pt-rules ol {
+  padding-left: 20px;
+}

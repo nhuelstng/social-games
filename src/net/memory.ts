@@ -33,6 +33,20 @@ export class MemoryHub {
     }
   }
 
+  /** Fraction of fast packets to lose, to test that games survive it. */
+  loss = 0
+  private lossSeed = 1
+
+  deliverFast(data: Uint8Array, from: string, to?: string) {
+    for (const p of this.peers.values()) {
+      if (p.id === from || (to && p.id !== to)) continue
+      this.lossSeed = (this.lossSeed * 16807) % 2147483647
+      if (this.lossSeed / 2147483647 < this.loss) continue
+      const copy = data.slice()
+      this.defer(() => this.peers.has(p.id) && this.peers.has(from) && p.fast.emit(copy, from))
+    }
+  }
+
   private defer(fn: () => void) {
     this.queue.push(fn)
   }
@@ -45,6 +59,7 @@ export class MemoryHub {
 
 export class MemoryTransport implements Transport {
   msgs = new Emitter<[Wire, string]>()
+  fast = new Emitter<[Uint8Array, string]>()
   joined = new Emitter<[string]>()
   left = new Emitter<[string]>()
   constructor(
@@ -56,6 +71,12 @@ export class MemoryTransport implements Transport {
   }
   onMessage(cb: (msg: Wire, from: string) => void) {
     return this.msgs.on(cb)
+  }
+  sendFast(data: Uint8Array, to?: string) {
+    if (this.hub.peers.has(this.id)) this.hub.deliverFast(data, this.id, to)
+  }
+  onFast(cb: (data: Uint8Array, from: string) => void) {
+    return this.fast.on(cb)
   }
   onPeerJoin(cb: (peer: string) => void) {
     return this.joined.on(cb)

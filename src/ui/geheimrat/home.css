@@ -1,0 +1,95 @@
+/* The "Your name" screen: a white façade at noon, and somebody at the window. */
+.gh-home {
+  --night: #f4f9fb;
+  --moon: #17344f;
+  --soft: #2f485e;
+  --muted: #4b6377;
+  --ember: #1f6ba6;
+  --paper: #fff;
+  --paper-ink: #17344f;
+  --l1: #e2eff6;
+  --l2: #cfe3ee;
+  --l3: #d5e6f0;
+  --shadow: 0 1px 0 #9dbccf, 0 3px 10px rgba(23, 52, 79, 0.14);
+  color: var(--soft);
+  background: linear-gradient(#f9fbfa, #e9f2f5);
+  color-scheme: light;
+}
+.gh-home .btn.primary {
+  color: #fff;
+  box-shadow: 0 4px 0 #12486f;
+}
+.gh-home .btn.secondary {
+  box-shadow: 0 4px 0 #9dbccf;
+}
+.gh-home .form-error {
+  color: #a52a20;
+}
+.gh-home .content {
+  padding-top: calc(62px + var(--safe-t));
+  padding-bottom: 205px;
+}
+.gh-home-back {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+.gh-home-flag {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: calc(40px + var(--safe-t));
+  border-bottom: 3px solid #c9a14a;
+}
+.gh-home-window {
+  position: absolute;
+  bottom: 0;
+  left: calc(50% - 95px);
+  width: 190px;
+  aspect-ratio: 260 / 250;
+  clip-path: inset(-60px -60px 0);
+}
+.gh-home-window::before {
+  content: '';
+  position: absolute;
+  inset: 12% 10% 0;
+  background: #274058;
+}
+.gh-home-frame {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+.gh-home-spy {
+  position: absolute;
+  left: 23%;
+  bottom: -14%;
+  width: 54%;
+  animation: gh-peer 9s ease-in-out infinite;
+}
+@keyframes gh-peer {
+  0%,
+  55%,
+  100% {
+    transform: none;
+  }
+  65%,
+  85% {
+    transform: translateY(42%);
+  }
+}
+@media (min-width: 900px) {
+  .gh-home > .content {
+    margin-left: max(6vw, calc(50% - 520px));
+    max-width: 480px;
+    padding-bottom: 40px;
+  }
+  .gh-home-window {
+    left: auto;
+    right: max(8vw, calc(50% - 500px));
+    width: 380px;
+    bottom: 12vh;
+  }
+}

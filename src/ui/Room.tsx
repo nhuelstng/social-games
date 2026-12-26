@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useState } from 'react'
+import { lazy, type ReactNode, Suspense, useEffect, useState } from 'react'
 import { canReachSignaling } from '../app/connect'
 import type { GameId } from '../game/registry'
 import type { Intent, PlayerView } from '../game/types'
@@ -6,8 +6,12 @@ import type { Session, Snapshot } from '../net/session'
 import { Mask, Scenery } from './art'
 import { useHostNow, useOnline, useSnapshot, useWakeLock } from './hooks'
 import { Lobby } from './Lobby'
+import { partyUi } from './party'
 import { Round } from './Round'
 import { SkRoom } from './schafkopf/SkRoom'
+
+// three.js only travels to phones that open a kart room.
+const KartRoom = lazy(() => import('./kart/KartRoom'))
 
 interface Props {
   code: string
@@ -21,10 +25,23 @@ export function Room({ code, game, session, onLeave }: Props) {
   // The view says which game the host runs; before it arrives, trust the link.
   const g = snap.view?.game ?? game
   if (g === 'schafkopf') return <SkRoom code={code} session={session} snap={snap} onLeave={onLeave} />
+  if (g === 'kart')
+    return (
+      <Suspense fallback={<main className="kt-loading-room">Bringing out the cows…</main>}>
+        <KartRoom code={code} session={session} snap={snap} onLeave={onLeave} />
+      </Suspense>
+    )
+  const party = partyUi(g)
+  if (party)
+    return (
+      <Suspense fallback={<main className={`screen ${party.homeClass}`} />}>
+        <party.Room code={code} session={session} snap={snap} onLeave={onLeave} />
+      </Suspense>
+    )
   return <ImposterRoom code={code} session={session} snap={snap} onLeave={onLeave} />
 }
 
-interface GameRoomProps {
+export interface GameRoomProps {
   code: string
   session: Session
   snap: Snapshot
@@ -43,7 +60,7 @@ function ImposterRoom({ code, session, snap, onLeave }: GameRoomProps) {
   const phase = round?.phase ?? 'lobby'
 
   return (
-    <main className={`screen room phase-${phase}`}>
+    <main className={`screen room zg-room phase-${phase}`}>
       <Scenery moon={phase === 'lobby' ? 'small' : 'none'} hills={phase === 'lobby'} />
       <header className="topbar">
         {round && (
@@ -69,24 +86,28 @@ function ImposterRoom({ code, session, snap, onLeave }: GameRoomProps) {
       )}
 
       {confirmLeave && (
-        <div className="sheet-backdrop" onClick={() => setConfirmLeave(false)}>
-          <div className="sheet" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
-            <h3>Leave room {code}?</h3>
-            <p>
-              {session.isHost
-                ? 'You are the host. If you leave, the game ends for everyone.'
-                : 'You can come back with the same code.'}
-            </p>
-            <button className="btn primary" onClick={onLeave}>
-              {session.isHost ? 'Close the room' : 'Leave the room'}
-            </button>
-            <button className="btn ghost" onClick={() => setConfirmLeave(false)}>
-              Stay
-            </button>
-          </div>
-        </div>
+        <LeaveSheet code={code} isHost={session.isHost} onLeave={onLeave} onStay={() => setConfirmLeave(false)} />
       )}
     </main>
+  )
+}
+
+export function LeaveSheet({ code, isHost, onLeave, onStay }: { code: string; isHost: boolean; onLeave: () => void; onStay: () => void }) {
+  return (
+    <div className="sheet-backdrop" onClick={onStay}>
+      <div className="sheet" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+        <h3>Leave room {code}?</h3>
+        <p>
+          {isHost ? 'You are the host. If you leave, the game ends for everyone.' : 'You can come back with the same code.'}
+        </p>
+        <button className="btn primary" onClick={onLeave}>
+          {isHost ? 'Close the room' : 'Leave the room'}
+        </button>
+        <button className="btn ghost" onClick={onStay}>
+          Stay
+        </button>
+      </div>
+    </div>
   )
 }
 

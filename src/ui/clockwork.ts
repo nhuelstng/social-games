@@ -22,8 +22,8 @@ const RING = 166
 
 export interface DialGame {
   name: string
-  /** SVG markup for the slot (dark on cream). Defaults to the mask. */
-  icon?: string
+  /** SVG markup for the slot (dark on cream). */
+  icon: string
 }
 
 export interface Clockwork {
@@ -268,7 +268,6 @@ function edelweiss(x: number, y: number) {
   </g>`
 }
 
-const MASK = `<svg viewBox="0 0 200 260" aria-hidden="true"><path d="M100 10 C160 10 190 60 185 120 C180 190 140 250 100 250 C60 250 20 190 15 120 C10 60 40 10 100 10Z" fill="#222a38"/><path d="M50 110 Q70 90 92 112 Q70 124 50 110Z M150 110 Q130 90 108 112 Q130 124 150 110Z M80 180 Q100 196 120 180 L120 186 Q100 202 80 186Z" fill="#efe6d2"/></svg>`
 const LOCK = `<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="7.5" r="3.4" fill="#2b1f19"/><path d="M8.2 9 L7.2 15.5 H12.8 L11.8 9Z" fill="#2b1f19"/></svg>`
 
 export function mountClockwork(
@@ -350,7 +349,7 @@ export function mountClockwork(
     b.tabIndex = -1
     const [x, y] = polar(200, 200, RING, i * STEP)
     Object.assign(b.style, { left: `calc(${x / 4}% - 5.75%)`, top: `calc(${y / 4}% - 5.75%)` })
-    b.innerHTML = `<span class="cw-face">${g ? (g.icon ?? MASK) : LOCK}</span>`
+    b.innerHTML = `<span class="cw-face">${g ? g.icon : LOCK}</span>`
     b.dataset.i = String(i)
     dial.append(b)
     slots.push(b)
@@ -385,6 +384,7 @@ export function mountClockwork(
   let a = 0
   let shown = -1
   let anim = 0
+  let intro = 0
   const norm = (d: number) => (((d % 360) + 540) % 360) - 180
   const current = () => ((Math.round(-a / STEP) % SLOTS) + SLOTS) % SLOTS
   function setA(v: number) {
@@ -405,6 +405,7 @@ export function mountClockwork(
   const easeOutBack = (t: number) => 1 + 2.2 * Math.pow(t - 1, 3) + 1.2 * Math.pow(t - 1, 2)
   function turnTo(target: number, ms = 520) {
     cancelAnimationFrame(anim)
+    clearTimeout(intro) // whoever turns the dial before it has swung in means it
     if (reduced) return setA(target)
     const from = a
     const t0 = performance.now()
@@ -425,6 +426,7 @@ export function mountClockwork(
   let drag: { x: number; y: number; last: number; t: number; v: number; moved: boolean; target: HTMLElement | null } | null = null
   const down = (e: PointerEvent) => {
     cancelAnimationFrame(anim)
+    clearTimeout(intro)
     const target = (e.target as Element).closest<HTMLElement>('.cw-slot')
     drag = { x: e.clientX, y: e.clientY, last: angleAt(e), t: performance.now(), v: 0, moved: false, target }
     clock.setPointerCapture(e.pointerId)
@@ -469,9 +471,9 @@ export function mountClockwork(
   clock.addEventListener('wheel', wheel, { passive: false })
   clock.addEventListener('keydown', key)
 
-  // the dial swings into place once on arrival
-  setA(reduced ? 0 : 75)
-  const intro = reduced ? 0 : window.setTimeout(() => turnTo(0, 1100), 250)
+  // the dial swings into place once on arrival, by less than half a step: Play must never mean another game
+  setA(reduced ? 0 : 0.45 * STEP)
+  if (!reduced) intro = window.setTimeout(() => turnTo(0, 900), 250)
 
   return {
     bring,

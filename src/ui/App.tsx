@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { closeRoom, enterRoom, hostNewRoom } from '../app/connect'
-import { normalizeCode, CODE_LENGTH, saveName, savedName } from '../app/store'
-import { type GameId, isGameId } from '../game/registry'
+import { formatRoute, MENU, parseRoute, type Route } from '../app/route'
+import { saveName, savedName } from '../app/store'
+import type { GameId } from '../game/registry'
 import type { Session } from '../net/session'
 import { gameInfo } from './games'
 import { Home } from './Home'
@@ -15,48 +16,46 @@ interface Active {
   session: Session
 }
 
-/** The URL hash holds the room code and game (#/ABCD/schafkopf), so a reload rejoins and links invite. */
-function fromHash(): { code: string | null; game: GameId | null } {
-  const [raw = '', g] = location.hash.replace(/^#\/?/, '').split('/')
-  const code = normalizeCode(raw)
-  return { code: code.length === CODE_LENGTH ? code : null, game: isGameId(g) ? g : null }
-}
-const codeFromHash = () => fromHash().code
-
-function setHash(code: string | null, game: GameId | null = null) {
-  const url = `${location.pathname}${location.search}${code ? `#/${code}${game ? `/${game}` : ''}` : ''}`
-  history.replaceState(null, '', url)
+/** Whoever has played before walks straight into the room; everybody else is asked for a name first. */
+function enter({ code, game }: Route): Active | null {
+  const name = savedName()
+  return code && name ? { code, game, session: enterRoom(code, name) } : null
 }
 
+/** What is on the screen follows from the address (see route.ts), so reloads, links and the back button all agree. */
 export function App() {
-  const [active, setActive] = useState<Active | null>(() => {
-    const { code, game } = fromHash()
-    const name = savedName()
-    return code && name ? { code, game, session: enterRoom(code, name) } : null
-  })
-  const [invited, setInvited] = useState<string | null>(() => (active ? null : codeFromHash()))
-  const [game, setGame] = useState<GameId | null>(() => fromHash().game)
-  // The clock menu comes first, unless a link or reload already says where to go.
-  const [menu, setMenu] = useState(() => !active && !invited)
+  const [route, setRoute] = useState(() => parseRoute(location.hash))
+  const [active, setActive] = useState(() => enter(route))
+  const game = gameInfo(route.game)
 
+  const go = (to: Route, how: 'pushState' | 'replaceState' = 'replaceState') => {
+    history[how](null, '', location.pathname + location.search + formatRoute(to))
+    setRoute(to)
+  }
+
+  // The back button, or another link in the same tab. The room we came from stays open for a way back.
   useEffect(() => {
     const onHash = () => {
-      const { code, game } = fromHash()
-      if (code && code !== active?.code) {
-        setInvited(code)
-        setGame(game)
-        setMenu(false)
-      }
+      const to = parseRoute(location.hash)
+      setRoute(to)
+      if (active && to.code === active.code) return
+      active?.session.disconnect()
+      setActive(enter(to))
     }
     addEventListener('hashchange', onHash)
     return () => removeEventListener('hashchange', onHash)
   }, [active])
 
-  // The browser's own bars match the room: wood for the menu and Schafkopf, night for Imposter.
-  const night = !menu && (active?.game ?? game) !== 'schafkopf'
   useEffect(() => {
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', night ? '#1a2233' : '#3a2a20')
-  }, [night])
+    document.title = game ? `${game.name} · Social games` : 'Social games'
+  }, [game])
+
+  // The browser's own bars match the room: wood for the menu and Schafkopf.
+  const menu = !active && !route.code && !game
+  const wood = menu || (active?.game ?? route.game) === 'schafkopf'
+  useEffect(() => {
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', wood ? '#3a2a20' : '#1a2233')
+  }, [wood])
 
   // Automation hook for e2e tests and the agent MCP server (mcp-server/). It only
   // exposes what this player can already see, and sends intents like a tap would.
@@ -82,37 +81,38 @@ export function App() {
 
   const create = (name: string) => {
     saveName(name)
-    const g = game ?? 'imposter'
+    const g = route.game ?? 'imposter'
     const { code, session } = hostNewRoom(g, name)
-    setHash(code, g)
+    go({ code, game: g })
     setActive({ code, game: g, session })
   }
 
   const join = (code: string, name: string) => {
     saveName(name)
-    setHash(code, game)
-    setInvited(null)
-    setActive({ code, game, session: enterRoom(code, name) })
+    const to = { code, game: route.game }
+    go(to)
+    setActive(enter(to))
   }
 
   const leave = () => {
-    if (active) closeRoom(active.code, active.session)
-    setHash(null)
-    setInvited(null)
+    if (!active) return
+    const played = active.session.getSnapshot().view?.game ?? active.game
+    closeRoom(active.code, active.session)
+    go({ code: null, game: played })
     setActive(null)
   }
 
   if (active) return <Room key={active.code} {...active} onLeave={leave} />
-  if (menu) return <Menu onPlay={(g) => (setGame(g.id), setMenu(false))} />
-  // key: a new invite link while Home is open must reset the form to that code
+  if (menu) return <Menu onPlay={(g) => go({ code: null, game: g.id }, 'pushState')} />
+  // key: a new link while Home is open must reset the form to it
   return (
     <Home
-      key={invited ?? ''}
-      invitedCode={invited}
-      game={gameInfo(game ?? (invited ? null : 'imposter'))}
+      key={formatRoute(route)}
+      invitedCode={route.code}
+      game={game}
       onCreate={create}
       onJoin={join}
-      onBack={() => (setHash(null), setInvited(null), setMenu(true))}
+      onBack={() => go(MENU)}
     />
   )
 }

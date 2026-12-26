@@ -1,0 +1,114 @@
+/* Ozapft: a beer tent at the Wiesn. Canvas in sky blue and cream, gingerbread with
+   white icing, a dash of candy pink. Loaded with the page, so only what the name
+   screen needs; the rest is in wiesn.css. */
+.wz-home,
+.wz-room {
+  --bread: #7a3f1d;
+  --bread-d: #54290f;
+  --icing: #fff8ec;
+  --pink: #d9306b;
+  --sky: #3f8fd0;
+  --honey: #f2a71b;
+  --wz-ink: #3a1d0b;
+
+  --moon: var(--bread-d);
+  --soft: #5a3518;
+  --muted: #704a2a;
+  --l1: #f6e3c0;
+  --l3: var(--sky);
+  --ember: var(--pink);
+  --paper: var(--icing);
+  --paper-ink: var(--wz-ink);
+  color-scheme: light;
+  color: var(--wz-ink);
+  background: #f8ecd2;
+}
+.wz-home .content {
+  padding-top: 104px;
+  padding-bottom: 210px;
+}
+.wz-home .btn.primary,
+.wz-room .btn.primary,
+.wz-room .btn.primary:disabled {
+  color: var(--icing);
+  background: var(--bread);
+  clip-path: none;
+  border-radius: 18px;
+  outline: 3px dotted var(--icing);
+  outline-offset: -9px;
+}
+.wz-home .btn.secondary {
+  color: var(--icing);
+  background: #2468a3;
+}
+.wz-home .btn:not(.ghost),
+.wz-room .btn:not(.ghost) {
+  box-shadow: 0 5px 0 rgba(84, 41, 15, 0.45);
+}
+.wz-home .btn.ghost,
+.wz-room .btn.ghost {
+  text-decoration-color: currentColor;
+}
+.wz-home .form-error {
+  color: #a81848;
+  font-weight: 700;
+}
+.wz-front {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.wz-roof {
+  position: absolute;
+  top: 0;
+  left: calc(50% - 307px);
+  width: 614px;
+  height: 92px;
+  overflow: visible;
+  filter: drop-shadow(0 4px 0 rgba(84, 41, 15, 0.18));
+}
+.wz-hang {
+  position: absolute;
+  top: 78px;
+  right: max(14px, calc(50% - 460px));
+  display: flex;
+  gap: 8px;
+}
+.wz-hang .wz-heart {
+  width: 58px;
+  margin-top: 26px;
+  transform-origin: 50% -30px;
+  animation: wz-swing 4.5s ease-in-out infinite;
+}
+.wz-hang .wz-heart:nth-child(2) {
+  margin-top: 54px;
+  animation-delay: -1.6s;
+}
+.wz-hang .wz-heart:nth-child(3) {
+  margin-top: 12px;
+  animation-delay: -3s;
+}
+@media (max-width: 760px) {
+  .wz-hang .wz-heart:nth-child(n + 2) {
+    display: none;
+  }
+}
+@keyframes wz-swing {
+  0%, 100% { transform: rotate(-5deg); }
+  50% { transform: rotate(5deg); }
+}
+.wz-table {
+  position: absolute;
+  left: calc(50% - 400px);
+  bottom: 0;
+  width: 800px;
+  height: 190px;
+  overflow: visible;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wz-hang .wz-heart {
+    animation: none;
+  }
+}

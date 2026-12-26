@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Lantern Run</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,700;1,500&family=Karla:wght@400;700&display=swap" />
+<link rel="stylesheet" href="kit.css" />
+<style>
+/* The site's own Papercut Night palette, folded into a pop-up book. */
+:root {
+  --night: #1a2233; --l1: #24304a; --l2: #2f3e5e; --l3: #3f5275; --moon: #f1e3c0; --ember: #e07a4f; --paper: #efe6d2; --paper-ink: #222a38;
+  --display: 700 1em/1 'Cormorant Garamond', 'Iowan Old Style', Georgia, serif; --text: Karla, system-ui, sans-serif;
+  --shelf: #2f3e5e; --ink: #efe6d2; --bar: #1a2233; --bar-ink: #f1e3c0; --panel: #efe6d2; --panel-ink: #222a38;
+  --hot: #e07a4f; --hot-ink: #1b1a1a; --pad: rgba(26,34,51,.6); --place: #f1e3c0;
+  --map-edge: #1a2233; --map-road: #8f9fc4; --map-dot: #f1e3c0;
+}
+.bar h1 { font-size: 30px; }
+.lap, .board li, .keys, .marks span { box-shadow: 2px 4px 0 rgba(0,0,0,.35); }
+.lap { clip-path: polygon(0 4%, 97% 0, 100% 96%, 3% 100%); } .board li:nth-child(odd) { transform: rotate(-.6deg); } .board li:nth-child(even) { transform: rotate(.5deg); }
+.place { text-shadow: 4px 6px 0 rgba(0,0,0,.45); } .place { font-variant-numeric: lining-nums; } .place b { font-size: 150px; } .lap time { font-variant-numeric: lining-nums tabular-nums; }
+.slot { background: radial-gradient(circle, transparent 62%, var(--moon) 63% 70%, transparent 71%); }
+@media (max-width: 760px) { .place b { font-size: 104px; } }
+</style>
+</head>
+<body><div id="tags"></div><script type="module" src="a-lantern-run.js"></script></body>
+</html>

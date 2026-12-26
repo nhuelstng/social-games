@@ -1,9 +1,14 @@
 import { useRef, useState } from 'react'
+import { linkTo } from '../app/route'
 import { CODE_LENGTH, normalizeCode, savedName } from '../app/store'
 import { MAX_NAME } from '../game/imposter'
 import { Scenery } from './art'
 import type { GameInfo } from './games'
+import { Alps } from './kart/art'
+import './kart/home.css'
+import { partyUi } from './party'
 import { Sign } from './schafkopf/art'
+import { useShare } from './share'
 
 interface Props {
   invitedCode: string | null
@@ -18,6 +23,7 @@ export function Home({ invitedCode, game, onCreate, onJoin, onBack }: Props) {
   const [name, setName] = useState(savedName)
   const [code, setCode] = useState(invitedCode ?? '')
   const [nudge, setNudge] = useState<'name' | 'code' | null>(null)
+  const party = partyUi(game?.id)
   const nameRef = useRef<HTMLInputElement>(null)
   const codeRef = useRef<HTMLInputElement>(null)
 
@@ -39,11 +45,15 @@ export function Home({ invitedCode, game, onCreate, onJoin, onBack }: Props) {
   }
 
   return (
-    <main className={`screen home ${game?.id === 'schafkopf' ? 'sk-home' : ''}`}>
+    <main className={`screen home ${game?.id === 'schafkopf' ? 'sk-home' : game?.id === 'kart' ? 'kt-home' : (party?.homeClass ?? 'zg-home')}`}>
       {game?.id === 'schafkopf' ? (
         <div className="sk-home-wall" aria-hidden>
           <Sign className="sk-home-sign" />
         </div>
+      ) : game?.id === 'kart' ? (
+        <Alps />
+      ) : party ? (
+        <party.Backdrop />
       ) : (
         <Scenery moon="top" />
       )}
@@ -59,6 +69,7 @@ export function Home({ invitedCode, game, onCreate, onJoin, onBack }: Props) {
         ) : (
           <p className="lede">{game?.lede}</p>
         )}
+        {game && !invitedCode && <ShareGame game={game} />}
 
         <label className="field">
           <span className="label">Your name</span>
@@ -119,5 +130,15 @@ export function Home({ invitedCode, game, onCreate, onJoin, onBack }: Props) {
         )}
       </div>
     </main>
+  )
+}
+
+/** A link to this game's page, for people who are to look at it or open their own room. */
+function ShareGame({ game }: { game: GameInfo }) {
+  const [share, copied] = useShare({ title: game.name, text: `${game.name}: ${game.desc}`, url: linkTo({ code: null, game: game.id }) })
+  return (
+    <button className="link share-game" onClick={share}>
+      <span aria-live="polite">{copied ? 'Link copied' : 'Share this game'}</span>
+    </button>
   )
 }

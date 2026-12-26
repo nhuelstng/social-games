@@ -1,0 +1,306 @@
+import { describe, expect, it } from 'vitest'
+import { VEHICLES } from './catalog'
+import { MAPS, type MapId, trackOf } from './maps'
+import { DT, gridKart, type Input, type Kart, type Moment, step } from './physics'
+import { FALL_S, LIFT_S } from './fall'
+import { bite, blow, boatAt, crest, fuse, gateUp, jam, JAM, lane as rescueLane, passable, rollers, type Special, swingAt, trainAt } from './special'
+
+const GAS: Input = { steer: 0, drift: false, gas: true, brake: false }
+/** Puts a kart on the road `before` metres ahead of a point and drives it for some seconds, held in its lane. */
+function ride(id: MapId, at: number, before: number, lat: number, { v = 26, secs = 3, ms = 0, input = GAS, lane = true, star = 0 } = {}) {
+  const track = trackOf(id), s = at * track.len - before, p = track.spotAt(s, lat)
+  const k: Kart = { ...gridKart(track, 0), x: p.x, y: p.y, z: p.z, s: track.wrapS(s), lat, dir: Math.atan2(p.tx, p.tz), v, lap: 1, star }
+  const seen: Moment[] = [], path: { s: number; lat: number; y: number; v: number; sunk: number }[] = []
+  for (let t = 0; t < secs; t += DT) {
+    const here = track.spotAt(k.s + 8, lat), steer = lane ? Math.max(-1, Math.min(1, 2 * Math.atan2(Math.sin(k.dir - Math.atan2(here.x - k.x, here.z - k.z)), Math.cos(k.dir - Math.atan2(here.x - k.x, here.z - k.z))))) : input.steer
+    seen.push(...step(k, { ...input, steer }, { track, stats: VEHICLES[0].stats, flowers: 0, ms: ms + t * 1000 }))
+    path.push({ s: track.gapS(at * track.len, k.s), lat: k.lat, y: k.y - track.spotAt(k.s).y, v: k.v, sunk: k.sunk })
+  }
+  return { k, seen, path, track, gone: path.at(-1)!.s }
+}
+const any = <K extends Special['kind']>(id: MapId, kind: K) => trackOf(id).def.specials.find((x) => x.kind === kind) as Extract<Special, { kind: K }>
+const special = <K extends Special['kind']>(id: MapId, kind: K) => trackOf(id).def.specials[0] as Extract<Special, { kind: K }>
+
+describe('what makes each course special', () => {
+  it('is different everywhere', () => {
+    expect(new Set(MAPS.map((m) => m.specials[0].kind)).size).toBe(MAPS.length)
+  })
+  it('Almabtrieb: haystacks throw you up, the lane between them does not', () => {
+    const x = special('alm', 'hay')
+    const hit = ride('alm', x.at, 25, x.lats[0]), miss = ride('alm', x.at, 25, 0)
+    expect(hit.seen).toContain('bounce')
+    expect(Math.max(...hit.path.map((p) => p.y))).toBeGreaterThan(1.8)
+    expect(miss.seen).not.toContain('bounce')
+  })
+  it('Rauhnacht: on ice the kart turns less but the bells ring sooner', () => {
+    const x = special('rauhnacht', 'ice'), input = { ...GAS, steer: 1, drift: true }
+    const bell = (at: number) => ride('rauhnacht', at, 0, -6, { input, lane: false, secs: 0.5 }).seen.includes('bell1')
+    expect(bell(x.from + 0.002)).toBe(true)
+    expect(bell(0.02)).toBe(false)
+    const turned = (at: number) => {
+      const { k, track } = ride('rauhnacht', at, 0, 0, { input: { ...GAS, steer: 1 }, lane: false, secs: 0.4 }), p = track.at(at)
+      return Math.abs(k.dir - Math.atan2(p.tx, p.tz))
+    }
+    expect(turned(x.from + 0.002)).toBeLessThan(turned(0.02) * 0.6)
+  })
+  it('München: the stream pushes to the right, and the wave gives a push forward', () => {
+    const x = special('muenchen', 'stream'), dry = ride('muenchen', x.at, 1, -4, { lane: false, secs: 0.5, ms: 1970 })
+    expect(crest(1970)).toBeGreaterThan(3)
+    expect(dry.seen).not.toContain('surf')
+    const wet = dry.path.at(-1)!.lat
+    expect(wet).toBeGreaterThan(-3)
+    expect(ride('muenchen', x.at, 1, crest(1970), { secs: 0.6, ms: 1970 }).seen).toContain('surf')
+  })
+  it('Wiesn: the disc is quicker on the side that turns your way', () => {
+    const x = special('wiesn', 'disc'), right = ride('wiesn', x.at, 20, 4.6, { secs: 1.6 }), left = ride('wiesn', x.at, 20, -4.6, { secs: 1.6 })
+    expect(right.seen).toContain('disc')
+    expect(left.seen).not.toContain('disc')
+    expect(right.gone).toBeGreaterThan(left.gone + 5)
+  })
+  it('Garmisch: only a good jump lands beyond the line', () => {
+    const { ramps } = trackOf('garmisch').def, r = ramps[0]
+    expect(ride('garmisch', r.at, 20, 0, { v: 31, secs: 4 }).seen).toContain('telemark')
+    expect(ride('garmisch', r.at, 1, 0, { v: 9, secs: 4 }).seen).not.toContain('telemark')
+  })
+  it('Luja sog i: a jump lasts twice as long up there', () => {
+    const { ramps, specials: [x] } = trackOf('himmel').def, high = ramps[2], low = ramps[0]
+    expect(x.kind).toBe('float')
+    const time = (at: number) => ride('himmel', at, 10, 0, { v: 28, secs: 4 }).path.filter((p) => p.y > 0.05).length * DT
+    expect(time(high.at)).toBeGreaterThan(time(low.at) * 1.6)
+  })
+  it('Kasladen: only the holes let you through, and nobody is stuck for long', () => {
+    for (const w of special('kasladen', 'cheese').walls) {
+      for (const h of w.holes) expect(ride('kasladen', w.at, 12, h.lat, { secs: 0.7 }).seen, `hole at ${h.lat}`).not.toContain('cheese')
+      for (const lat of [-7.5, -1, 0.5, 7.5]) {
+        const inHole = w.holes.some((h) => Math.abs(h.lat - lat) < h.r - 0.9)
+        const r = ride('kasladen', w.at, 12, lat, { lane: false, secs: 4 })
+        if (!inHole) expect(r.seen, `rind at ${lat}`).toContain('cheese')
+        // Hands off the wheel: the cheese slides you to a hole by itself.
+        expect(r.gone, `from ${lat}`).toBeGreaterThan(1)
+      }
+      expect(ride('kasladen', w.at, 12, 7.5, { secs: 0.7, star: 5 }).gone, 'Edelweiß goes through anything').toBeGreaterThan(2)
+    }
+  })
+  it('Sudhaus: the planks hold, next to them you go for a swim and are fished out in front of one', () => {
+    const x = special('sudhaus', 'vat')
+    for (const p of x.planks) {
+      const dry = ride('sudhaus', x.at, 15, p.lat, { secs: 2.2 })
+      expect(dry.seen).not.toContain('splash')
+      expect(dry.gone).toBeGreaterThan(x.len)
+    }
+    const wet = ride('sudhaus', x.at, 15, 0, { lane: false, secs: 3 })
+    expect(wet.seen).toEqual(expect.arrayContaining(['splash', 'back']))
+    expect(Math.min(...wet.path.map((p) => p.y))).toBeLessThan(-1.2)
+    expect(wet.gone).toBeLessThan(x.len / 2)
+    expect(x.planks.some((p) => Math.abs(p.lat - wet.k.lat) < p.w / 2)).toBe(true)
+    expect(wet.k).toMatchObject({ lap: 1, sunk: 0 })
+  })
+  it('Christkindlesmarkt: one mouth is always open, a shut one spins you', () => {
+    const x = special('christkindl', 'jaws')
+    for (let ms = 0; ms < x.every * 1000; ms += 50) expect(x.lats.filter((_, i) => bite(x, i, ms) >= x.shut).length, `at ${ms} ms`).toBeGreaterThanOrEqual(1)
+    x.lats.forEach((lat, i) => {
+      // Arrive in the middle of a bite, and just after it.
+      const start = (part: number) => ((((part - i / x.lats.length) % 1) + 1) % 1) * x.every * 1000 + x.every * 1000 - (10 / 26) * 1000
+      expect(ride('christkindl', x.at, 10, lat, { secs: 0.6, ms: start(x.shut / 2) }).seen).toContain('crunch')
+      expect(ride('christkindl', x.at, 10, lat, { secs: 0.6, ms: start((1 + x.shut) / 2) }).seen).not.toContain('crunch')
+    })
+  })
+  it('Bräustüberl: the fist throws up whoever is on the ground, once', () => {
+    const x = special('stueberl', 'fist'), mid = (x.from + x.to) / 2
+    const r = ride('stueberl', mid, 14, 0, { secs: 1.5, ms: x.every * 1000 - 500 })
+    expect(r.seen.filter((m) => m === 'thump')).toHaveLength(1)
+    expect(Math.max(...r.path.map((p) => p.y))).toBeGreaterThan(1.5)
+    expect(ride('stueberl', mid, 14, 0, { secs: 0.9, ms: 200 }).seen).not.toContain('thump')
+  })
+  it('Stau am Brenner: the cars stand in your way until the lane down the middle opens', () => {
+    const x = special('brenner', 'jam'), track = trackOf('brenner'), row = 3, shut = x.every * 200, open = x.every * 700
+    expect(rescueLane(x, row, shut)).toBe(0)
+    expect(rescueLane(x, row, open)).toBe(1)
+    const at = x.from + (row * JAM.row) / track.len, car = (ms: number) => jam(track, x, ms)[row * 2 + 1].lat
+    expect(car(open) - car(shut)).toBeGreaterThan(3)
+    const bumper = ride('brenner', at, 6, car(shut), { secs: 1, ms: shut }), alley = ride('brenner', at, 6, 0, { secs: 1, ms: open })
+    expect(bumper.seen).toContain('honk')
+    expect(alley.seen).not.toContain('honk')
+    expect(alley.gone).toBeGreaterThan(bumper.gone + 8)
+  })
+  it('Stau am Brenner: one toll gate is always up, a shut one costs speed', () => {
+    const x = any('brenner', 'toll'), at = (ms: number) => x.lats.map((_, i) => gateUp(x, i, ms))
+    for (let ms = 0; ms < 8000; ms += 50) expect(at(ms)).toContain(true)
+    const ms = Array.from({ length: 80 }, (_, i) => i * 50).find((t) => !gateUp(x, 1, t) && !gateUp(x, 1, t + 400))!
+    const i = [0, 2].find((q) => gateUp(x, q, ms) && gateUp(x, q, ms + 300))!
+    expect(ride('brenner', x.at, 3, 0, { secs: 0.4, ms }).seen).toContain('barrier')
+    expect(ride('brenner', x.at, 3, x.lats[i], { secs: 0.3, ms }).seen).not.toContain('barrier')
+  })
+  it('Stau am Brenner: the rock shuts one lane, and whoever waits in front of it flies when it goes up', () => {
+    const x = any('brenner', 'blast'), blow = x.every * x.shut * 1000
+    expect(fuse(x, blow - 1000)).toMatchObject({ shut: true })
+    expect(fuse(x, blow - 1000).secs).toBeCloseTo(1)
+    const wait = ride('brenner', x.at, 8, x.lat, { secs: 2, ms: blow - 1000 })
+    expect(wait.seen).toContain('rock')
+    expect(wait.seen).toContain('blast')
+    expect(wait.gone).toBeGreaterThan(5)
+    expect(ride('brenner', x.at, 8, x.lat, { secs: 0.8, ms: blow + 100 }).seen).not.toContain('rock')
+    // Bots know: with the fuse still long they take the other tunnel.
+    const track = trackOf('brenner'), f = track.def.forks!.find((q) => q.from < x.at && q.to > x.at)!, k = { ...gridKart(track, 0), s: f.from * track.len - 20, v: 28 }
+    expect(passable(track, f, k, 0)).toBe(false)
+    expect(passable(track, f, k, blow + 100)).toBe(true)
+  })
+  it('Neuschwanstein: the swans carry you, the water beside them does not', () => {
+    const x = special('schloss', 'ferry'), b = x.boats[1], ms = b.every * 250 - 700
+    expect(ride('schloss', x.at, 2, boatAt(b, ms + 500), { secs: 1.2, ms }).seen).not.toContain('fall')
+    const between = (boatAt(x.boats[0], ms) + boatAt(b, ms)) / 2
+    const swim = ride('schloss', x.at, 2, between, { secs: FALL_S + LIFT_S + 1, ms })
+    expect(swim.seen).toEqual(expect.arrayContaining(['fall', 'splash', 'back']))
+    expect(swim.path.some((p) => p.s < 0 && p.sunk === 0)).toBe(true)
+  })
+  it('Salzbergwerk: the slide is faster than your wheels and leads you back to the middle', () => {
+    const x = special('salz', 'slide'), top = ride('salz', x.from, 3, 4, { secs: 2 }), road = ride('salz', 0.03, 3, 4, { secs: 2 })
+    expect(top.seen).toContain('slide')
+    expect(top.gone).toBeGreaterThan(road.gone + 6)
+    const loose = ride('salz', (x.from + x.to) / 2, 0, 5, { lane: false, secs: 0.5 }).path
+    expect(Math.abs(loose.at(-1)!.lat)).toBeLessThan(7)
+  })
+  it('Stammstrecke: the train knocks you off its track, waits at the platform, and is gone for a while', () => {
+    const track = trackOf('stamm')
+    for (const x of track.def.specials) {
+      if (x.kind !== 'train') continue
+      const len = (x.to - x.from) * track.len, ms = ((len * 0.25) / x.v) * 1000, at = x.to - (len * 0.25) / track.len
+      expect(trainAt(track, x, ms)).toMatchObject({ stands: false })
+      expect(trainAt(track, x, ((len * 0.5) / x.v + x.wait / 2) * 1000)).toMatchObject({ stands: true })
+      expect(trainAt(track, x, x.every * 999)).toBeNull()
+      const hit = ride('stamm', at, 12, x.lat, { secs: 0.7, ms })
+      expect(hit.seen).toContain('train')
+      expect(Math.abs(hit.k.lat)).toBeLessThan(Math.abs(x.lat))
+      expect(ride('stamm', at, 12, -x.lat, { secs: 0.7, ms }).seen).not.toContain('train')
+      expect(ride('stamm', at, 12, x.lat, { secs: 0.7, ms, star: 4 }).seen).not.toContain('train')
+    }
+  })
+})
+
+describe('side roads', () => {
+  const all = MAPS.flatMap((m) => (m.forks ?? []).map((f) => ({ id: m.id as MapId, f })))
+  it('carry you at their own height, and nothing on the main road reaches you there', () => {
+    for (const { id, f } of all) {
+      const track = trackOf(id), s = ((f.from + f.to) / 2) * track.len, { mid } = track.branchAt(s)!
+      expect(track.laneAt(s, f.side * mid).branch, id).toBeTruthy()
+      expect(track.laneAt(s, 0).branch, id).toBeFalsy()
+      expect(track.offMain(s, f.side * mid), id).toBe(true)
+      expect(track.spotAt(s, f.side * mid).y - track.spotAt(s, 0).y, id).toBeCloseTo((f.rise ?? 0) + track.rampAt(s, f.side * mid) - track.rampAt(s, 0), 1)
+    }
+  })
+  it('let you fall into a gap beside them, and the hook puts you back on the road you were on', () => {
+    const gaps = all.filter(({ f }) => f.gap)
+    expect(gaps.length).toBeGreaterThan(1)
+    for (const { id, f } of gaps) {
+      const track = trackOf(id), at = f.from + (f.to - f.from) * 0.6, b = track.branchAt(at * track.len)!, side = f.side * b.mid
+      // Steering off the side road, towards the main one.
+      const p = track.spotAt(at * track.len, side), k: Kart = { ...gridKart(track, 0), x: p.x, y: p.y, z: p.z, s: at * track.len, lat: side, dir: Math.atan2(p.tx, p.tz) + f.side * 0.9, v: 20, lap: 1 }
+      const seen: Moment[] = []
+      for (let t = 0; t < FALL_S + LIFT_S + 1.1; t += DT) seen.push(...step(k, { ...GAS, gas: false }, { track, stats: VEHICLES[0].stats, flowers: 0, ms: 0 }))
+      expect(seen, id).toEqual(expect.arrayContaining(['fall', 'hooked', 'back']))
+      expect(k.sunk, id).toBeLessThanOrEqual(0)
+      expect(track.laneAt(k.s, k.lat).branch?.fork, id).toBe(f)
+    }
+  })
+})
+
+describe('going over the edge', () => {
+  const out = (id: MapId, at: number, side: number, more = {}) => ride(id, at, 0, side * 10, { lane: false, secs: 4, ...more })
+  it('Aloisius hooks you and puts you back a little before, facing the right way', () => {
+    for (const { id, open } of MAPS)
+      for (const o of open ?? []) {
+        const at = (o.from + o.to) / 2, side = o.side || 1, track = trackOf(id), p = track.at(at)
+        const k: Kart = { ...gridKart(track, 0), ...track.spotAt(at * track.len, side * 9), s: at * track.len, lat: side * 9, dir: Math.atan2(p.tx, p.tz) - side * 0.8, v: 24, lap: 2 }
+        const seen: [number, Moment][] = []
+        let t = 0
+        for (; t < 5 && !seen.some(([, m]) => m === 'back'); t += DT) step(k, GAS, { track, stats: VEHICLES[0].stats, flowers: 0, ms: t * 1000 }).forEach((m) => seen.push([t, m]))
+        const when = (m: Moment) => seen.find((x) => x[1] === m)?.[0] ?? NaN, name = `${id} at ${at.toFixed(2)}`
+        expect(seen.map((x) => x[1]).filter((m) => ['fall', 'splash', 'plop', 'hooked', 'back'].includes(m)), name).toEqual(o.deep < 9 ? ['fall', o.wet ? 'splash' : 'plop', 'hooked', 'back'] : ['fall', 'hooked', 'back'])
+        expect(when('back') - when('fall'), name).toBeCloseTo(FALL_S + LIFT_S, 1)
+        const gap = track.gapS(at * track.len, k.s), here = track.spotAt(k.s)
+        expect(gap, name).toBeLessThan(15)
+        expect(gap, name).toBeGreaterThan(-70)
+        expect(Math.abs(k.lat), name).toBeLessThan(5)
+        expect(Math.cos(k.dir - Math.atan2(here.tx, here.tz)), name).toBeGreaterThan(0.99)
+        expect(k, name).toMatchObject({ lap: 2, sunk: 0 })
+      }
+  })
+  it('happens only where the fence is missing', () => {
+    expect(out('alm', 0.38, -1).seen).toContain('fall')
+    expect(out('alm', 0.38, 1).seen).not.toContain('fall')
+  })
+  it('keeps the lap when the hook puts you back across the line', () => {
+    const base = trackOf('alm'), track = Object.assign(Object.create(Object.getPrototypeOf(base)), base, { def: { ...base.def, open: [{ from: 0, to: 0.03, side: -1, deep: 16 }], wide: [], soft: [] } }) as typeof base
+    const p = track.spotAt(3, -10)
+    const k: Kart = { ...gridKart(track, 0), x: p.x, y: p.y, z: p.z, s: 3, lat: -10, dir: Math.atan2(p.tx, p.tz) + 1, v: 15, lap: 2 }
+    const before = track.progress(k)
+    for (let t = 0; t < 2.4; t += DT) step(k, { ...GAS, gas: false }, { track, stats: VEHICLES[0].stats, flowers: 0, ms: 0 })
+    expect(k.sunk).toBe(0)
+    expect(Math.abs(track.progress(k) - before)).toBeLessThan(20)
+  })
+  it('a hole swallows you too, unless you jump it or pass beside it', () => {
+    for (const { id, holes } of MAPS)
+      for (const h of holes ?? []) {
+        expect(ride(id, h.at, 12, h.lat, { secs: 1 }).seen, `${id} ${h.at}`).toContain('fall')
+        const beside = h.lat > 0 ? h.lat - h.w / 2 - 2 : h.lat + h.w / 2 + 2
+        expect(ride(id, h.at, 12, beside, { secs: 1 }).seen, `${id} ${h.at}`).not.toContain('fall')
+      }
+  })
+})
+
+describe('slow ground', () => {
+  it('soft patches and rough land halve the speed, but not that of a boost or an Edelweiß', () => {
+    for (const { id, soft, wide } of MAPS) {
+      // In rough land from just behind the arrows, if there are any.
+      const pads = MAPS.find((m) => m.id === id)!.specials.flatMap((x) => (x.kind === 'pads' ? x.spots : [])), after = (x: { from: number; to: number }) => Math.max(x.from + 0.025, ...pads.filter((p) => p.at > x.from && p.at < x.to && Math.abs(p.lat) > 10).map((p) => p.at + 0.004))
+      const places = [...(soft ?? []).map((x) => ({ ...x, l: Math.min(...x.lat.map(Math.abs)) > 10 ? (x.lat[0] + x.lat[1]) / 2 : (Math.max(-7.5, x.lat[0]) + Math.min(7.5, x.lat[1])) / 2 })), ...(wide ?? []).map((x) => ({ from: after(x), to: x.to, l: x.side * 12 }))]
+      for (const x of places) {
+        const last = (more = {}) => ride(id, x.from, -1, x.l, { secs: 0.7, ...more }).path.at(-1)!.v
+        const slow = last()
+        expect(slow, `${id} ${x.from}`).toBeLessThan(23)
+        expect(last({ star: 5 }) - slow, `${id} ${x.from}`).toBeGreaterThan(4)
+      }
+    }
+  })
+  it('says so when you get in', () => {
+    const x = trackOf('alm').def.soft![0]
+    expect(ride('alm', x.from, 10, -4, { secs: 1 }).seen).toContain('slow')
+    expect(ride('alm', x.from, 10, 4, { secs: 1 }).seen).not.toContain('slow')
+  })
+})
+
+describe('the other things on the road', () => {
+  it('every pad pushes', () => {
+    for (const { id, specials } of MAPS)
+      for (const x of specials) if (x.kind === 'pads') for (const p of x.spots) expect([0, 700, 1400].flatMap((ms) => ride(id, p.at, 6, p.lat, { secs: 0.6, ms }).seen), `${id} ${p.at}`).toContain('pad')
+  })
+  it('whatever comes rolling knocks you over in its lane and nowhere else', () => {
+    for (const { id, specials } of MAPS)
+      for (const x of specials) {
+        if (x.kind !== 'roll') continue
+        const track = trackOf(id), o = rollers(track, x, 500)[0], at = o.s / track.len, free = [-6.5, -2, 0, 2, 6.5].find((l) => x.lats.every((q) => Math.abs(q - l) > x.r + 1.5))
+        expect(ride(id, at, 10, o.lat, { secs: 0.6, ms: 500 }).seen, id).toContain('rolled')
+        if (free !== undefined) expect(ride(id, at, 10, free, { secs: 0.6, ms: 500 }).seen, `${id} at ${free}`).not.toContain('rolled')
+      }
+  })
+  it('the pendulum takes along who is under it', () => {
+    for (const id of ['wiesn', 'christkindl'] as const) {
+      const x = any(id, 'pendulum'), quarter = x.every * 250, then = (10 / 26) * 1000
+      expect(swingAt(x, quarter)).toBeCloseTo(x.reach)
+      expect(ride(id, x.at, 10, 6.5, { secs: 0.6, ms: quarter - then }).seen).toContain('swung')
+      expect(ride(id, x.at, 10, -6.5, { secs: 0.6, ms: quarter - then }).seen).not.toContain('swung')
+    }
+  })
+  it('the wind blows both ways, with a calm between, and an Edelweiß stands firm', () => {
+    const x = any('garmisch', 'wind'), mid = (x.from + x.to) / 2, gust = x.every * 250 - 400
+    const drift = (ms: number, star = 0) => ride('garmisch', mid, 10, 0, { lane: false, secs: 0.8, ms, star }).k.lat
+    expect([0.25, 0.75, 0].map((u) => Math.round(blow(x, u * x.every * 1000)) + 0)).toEqual([1, -1, 0])
+    expect(drift(gust) - drift(gust, 5)).toBeGreaterThan(2)
+    expect(drift(gust + x.every * 500) - drift(gust, 5)).toBeLessThan(-2)
+  })
+  it('one belt is quick, the other runs against you', () => {
+    const x = any('sudhaus', 'belt'), far = (lat: number) => ride('sudhaus', x.from, -1, lat, { secs: 0.8 }).gone
+    const [slow, fast] = [...x.lanes].sort((a, b) => a.v - b.v)
+    expect(far(fast.lat) - far(slow.lat)).toBeGreaterThan(9)
+  })
+})

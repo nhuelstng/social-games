@@ -1,0 +1,135 @@
+/* Zenzi's kitchen: butter-yellow wall, enamel, a blue checked cloth, plums.
+   Loads with the menu; the rest is in schmarrn.css. */
+.sm-home,
+.sm-room {
+  --night: #f7e2ab;
+  --l1: #f3d790;
+  --l2: #eccb7c;
+  --l3: #2a5a9b;
+  --moon: #571634;
+  --ember: #86204f;
+  --ember-d: #6d1f45;
+  --paper: #fffaf0;
+  --paper-ink: #3a2218;
+  --muted: #674528;
+  --soft: #573822;
+  --shadow: 2px 4px 0 rgba(90, 52, 20, 0.32);
+  color-scheme: light;
+  color: #3a2218;
+  background: radial-gradient(ellipse at 50% 0%, #fdf0c8, #f7e2ab 45%, #f0cd80);
+}
+.sm-home .btn,
+.sm-room .btn {
+  box-shadow: 3px 5px 0 rgba(90, 52, 20, 0.35);
+}
+.sm-home .btn.ghost,
+.sm-room .btn.ghost {
+  box-shadow: none;
+  text-decoration-color: currentColor;
+}
+.sm-home .btn.primary,
+.sm-room .btn.primary,
+.sm-home .btn.secondary,
+.sm-room .btn.secondary {
+  color: #fff6e0;
+}
+.sm-home .btn.primary:disabled,
+.sm-room .btn.primary:disabled {
+  background: #a8794a;
+  color: #fffaf0;
+  opacity: 1;
+}
+.sm-home .paper-input.nudge {
+  background: #f8d3c4;
+}
+.sm-home .paper-input::placeholder,
+.sm-room .paper-input::placeholder {
+  color: #806a52;
+}
+.sm-home .content {
+  padding-bottom: 228px;
+}
+
+.sm-kitchen {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.sm-tools {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 260px;
+  height: 90px;
+  overflow: visible;
+  opacity: 0.9;
+}
+.sm-home .sm-tools {
+  top: calc(26px + var(--safe-t));
+  right: -20px;
+  width: 210px;
+}
+.sm-cloth {
+  position: absolute;
+  inset: auto 0 0;
+  height: 96px;
+  background-color: #fffaf0;
+  background-image:
+    repeating-linear-gradient(90deg, rgba(42, 90, 155, 0.55) 0 16px, transparent 16px 32px),
+    repeating-linear-gradient(0deg, rgba(42, 90, 155, 0.55) 0 16px, transparent 16px 32px);
+  box-shadow: 0 -5px 0 rgba(90, 52, 20, 0.22);
+}
+.sm-zenzi {
+  display: block;
+  flex: none;
+  overflow: visible;
+  filter: drop-shadow(2px 3px 0 rgba(90, 52, 20, 0.28));
+}
+.sm-home-zenzi {
+  position: absolute;
+  bottom: 60px;
+  right: max(4px, calc(50% - 300px));
+  width: 180px;
+  height: auto;
+}
+.sm-home-pan {
+  position: absolute;
+  bottom: 14px;
+  left: max(18px, calc(50% - 270px));
+  width: 128px;
+  filter: drop-shadow(3px 5px 0 rgba(90, 52, 20, 0.3));
+}
+@media (min-width: 900px) {
+  .sm-home .sm-tools {
+    right: calc(50% - 520px);
+    width: 300px;
+    height: 110px;
+  }
+  .sm-home .sm-home-zenzi {
+    width: 340px;
+    height: auto;
+    right: calc(50% - 560px);
+  }
+  .sm-home .sm-home-pan {
+    width: 170px;
+    left: auto;
+    right: calc(50% - 250px);
+    bottom: 20px;
+  }
+  .sm-home .content {
+    transform: translateX(-190px);
+    padding-top: 60px;
+    padding-bottom: 130px;
+  }
+}
+@media (max-height: 700px) and (max-width: 899px) {
+  .sm-home .content {
+    padding-bottom: 190px;
+  }
+  .sm-home-zenzi {
+    width: 170px;
+    height: auto;
+  }
+}
