@@ -22,6 +22,8 @@ export interface Snapshot<V extends AnyView = AnyView> {
   status: Status
   /** Add to Date.now() to get the host's clock (timers use host time). */
   clockOffset: number
+  /** The host is only reachable over the detour (see detour.ts): fine for turns, useless for races. */
+  detour?: boolean
 }
 
 export interface Session<V extends AnyView = AnyView, I extends AnyIntent = AnyIntent> {
@@ -298,7 +300,7 @@ export class ClientSession<V extends AnyView = PlayerView, I extends AnyIntent =
       if (!newer) return
       this.epoch = m.epoch
       this.host = from
-      this.set({ view: m.view as V, status: 'connected', clockOffset: m.hostNow - (this.o.now ?? Date.now)() })
+      this.set({ view: m.view as V, status: 'connected', clockOffset: m.hostNow - (this.o.now ?? Date.now)(), detour: this.t.isDetour?.(from) ?? false })
     } else if (m.k === 'who') {
       if (!this.host || from === this.host) this.hello(from)
     } else if (m.k === 'deny') {

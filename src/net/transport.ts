@@ -31,5 +31,7 @@ export interface Transport {
   onFast(cb: (data: Uint8Array, from: string) => void): Unsub
   onPeerJoin(cb: (peer: string) => void): Unsub
   onPeerLeave(cb: (peer: string) => void): Unsub
+  /** Whether this peer is only reachable over the slow detour, without a fast lane. */
+  isDetour?(peer: string): boolean
   leave(): void
 }
