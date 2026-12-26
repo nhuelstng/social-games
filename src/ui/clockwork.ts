@@ -1,8 +1,18 @@
 /**
- * The paper clockwork on the main menu, drawn as SVG and turned with CSS.
+ * The main menu's clock: a carved Alpine house clock with an open movement.
  *
- * Every moving part sits in its own box, so the browser spins it on the GPU
+ * Every moving part sits in its own box, so the browser turns it on the GPU
  * without repainting. JavaScript only runs while the dial is dragged or snaps.
+ *
+ * The movement is a real going train, and everything is derived from one beat
+ * (one swing of the pendulum, 1 s):
+ *
+ *   mainspring barrel (48) → centre pinion (12), on the seconds hand's arbor
+ *   centre wheel (48)      → escape pinion (16), on the escape wheel's arbor
+ *   escape wheel (10)      → anchor and pendulum, letting half a tooth by per beat
+ *
+ * So per beat the centre turns 6°, the escape wheel 18° the other way and the
+ * barrel 1.5° the other way. Touching wheels share a module and a pitch point.
  */
 
 const NS = 'http://www.w3.org/2000/svg'
@@ -43,34 +53,37 @@ function roughCircle(rnd: () => number, cx: number, cy: number, r: number, jitte
   return d + 'Z'
 }
 
-function sector(r1: number, r2: number, a1: number, a2: number) {
-  const p = (r: number, a: number) => polar(200, 200, r, a).map(f).join(' ')
-  return `M${p(r2, a1)}A${r2} ${r2} 0 0 1 ${p(r2, a2)}L${p(r1, a2)}A${r1} ${r1} 0 0 0 ${p(r1, a1)}Z`
+/** A slice of the clock face from angle a1 clockwise to a2. */
+function sector(r: number, a1: number, a2: number) {
+  const p = (a: number) => polar(200, 200, r, a).map(f).join(' ')
+  return `M200 200L${p(a1)}A${r} ${r} 0 ${a2 - a1 > 180 ? 1 : 0} 1 ${p(a2)}Z`
 }
 
-function gearPath(T: number, m: number, saw = false) {
+const HEART = 'M0 7C-9 0-8-7-4-7C-1.5-7 0-5 0-3.5C0-5 1.5-7 4-7C8-7 9 0 0 7Z'
+
+/** A toothed wheel around 0,0. Tooth i is centred on (i + 0.3) * 360 / T degrees. */
+function gearPath(T: number, m: number) {
   const pr = (m * T) / 2
-  const ro = pr + m
-  const rr = pr - 1.25 * m
   const t = 360 / T
   let d = ''
   for (let i = 0; i < T; i++) {
-    const a = i * t
-    const pts: [number, number][] = saw
-      ? [[rr, a], [ro, a + 0.8 * t], [rr + 0.3 * (ro - rr), a + 0.86 * t]]
-      : [[rr, a], [ro, a + 0.18 * t], [ro, a + 0.42 * t], [rr, a + 0.6 * t]]
-    for (const [r, deg] of pts) {
-      const [x, y] = polar(0, 0, r, deg)
-      d += (d ? 'L' : 'M') + f(x) + ' ' + f(y)
+    for (const [r, k] of [[pr - 1.25 * m, 0], [pr + m, 0.18], [pr + m, 0.42], [pr - 1.25 * m, 0.6]]) {
+      d += (d ? 'L' : 'M') + polar(0, 0, r, (i + k) * t).map(f).join(' ')
     }
   }
-  d += 'Z' + circle(0, 0, rr * 0.16)
-  const holes = T > 14 ? 5 : 4
-  for (let i = 0; i < holes; i++) {
-    const [x, y] = polar(0, 0, rr * 0.58, (i / holes) * 360 + 18)
-    d += circle(+f(x), +f(y), +f(rr * (T > 14 ? 0.22 : 0.18)))
+  return d + 'Z'
+}
+
+/** Escape wheel for anticlockwise running: steep faces lead. Tooth 0 has its tip at 0 degrees. */
+function escapePath(T: number, r: number) {
+  let d = ''
+  for (let i = 0; i < T; i++) {
+    const a = (i * 360) / T
+    for (const [q, k] of [[r - 11, 4], [r, 0], [r, 2.5], [r - 11, 22]]) {
+      d += (d ? 'L' : 'M') + polar(0, 0, q, a + k).map(f).join(' ')
+    }
   }
-  return { d, ro }
+  return d + 'Z'
 }
 
 function svg(viewBox: string, inner: string, cls?: string) {
@@ -88,41 +101,174 @@ function box(cls: string) {
   return el
 }
 
-interface GearSpec {
-  cx: number
-  cy: number
-  T: number
-  m?: number
-  color: string
-  dur: number
-  rev?: boolean
-  o?: number
-  shadow?: boolean
-  saw?: boolean
-  steps?: number
-}
+// ---------- the movement ----------
 
-function gear(parent: HTMLElement, { cx, cy, T, m = 4, color, dur, rev, o = 0, shadow, saw, steps }: GearSpec) {
-  const { d, ro } = gearPath(T, m, saw)
-  const make = (fill: string, dx: number, dy: number) => {
-    const el = box('cw-g' + (rev ? ' rev' : '') + (steps ? ' tick' : ''))
-    Object.assign(el.style, {
-      left: (cx - ro + dx) / 4 + '%',
-      top: (cy - ro + dy) / 4 + '%',
-      width: ro / 2 + '%',
-      height: ro / 2 + '%',
-    })
-    el.style.setProperty('--d', dur + 's')
-    el.style.setProperty('--o', o + 'deg')
-    if (steps) el.style.setProperty('--steps', String(steps))
-    el.append(svg(`${-ro} ${-ro} ${2 * ro} ${2 * ro}`, `<path d="${d}" fill="${fill}" fill-rule="evenodd"/>`))
-    parent.append(el)
+type Point = [number, number]
+const M = 2.2
+const BEAT = 1000
+const CENTRE = { at: [200, 200] as Point, wheel: 48, pinion: 12 }
+const BARREL_TEETH = 48
+const ESCAPE = { pinion: 16, teeth: 10, r: 33 }
+const TO_ESCAPE = 62 // clock angle from the centre to the escape wheel
+const TO_BARREL = 215
+const escapeAt = polar(200, 200, (M * (CENTRE.wheel + ESCAPE.pinion)) / 2, TO_ESCAPE)
+const barrelAt = polar(200, 200, (M * (CENTRE.pinion + BARREL_TEETH)) / 2, TO_BARREL)
+// The pallets touch the wheel 90° apart (2.5 teeth); the tangents there meet at the anchor's pivot.
+const anchorAt: Point = [escapeAt[0], escapeAt[1] - ESCAPE.r * Math.SQRT2]
+const PALLET = 4
+const SWING = 7
+
+/** Angles that put a tooth of the driver into a gap of the driven wheel. */
+const toothAt = (T: number, deg: number) => deg - 0.3 * (360 / T)
+const gapAt = (T: number, deg: number) => deg - 0.8 * (360 / T)
+
+/** Rest, then a quick step in the middle of each swing, `beats` times per turn. */
+function beatEasing(beats: number) {
+  const pts = ['0 0%']
+  for (let k = 0; k < beats; k++) {
+    const at = (x: number) => (((k + x) / beats) * 100).toFixed(3) + '%'
+    pts.push(`${(k / beats).toFixed(5)} ${at(0.5)}`, `${((k + 1) / beats).toFixed(5)} ${at(0.62)}`)
   }
-  if (shadow) make('rgba(0,0,0,.35)', 3, 5)
-  make(color, 0, 0)
+  return `linear(${pts.join(',')},1 100%)`
 }
 
-const LOCK = `<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="7.5" r="3.4" fill="#1a2233"/><path d="M8.2 9 L7.2 15.5 H12.8 L11.8 9Z" fill="#1a2233"/></svg>`
+/** Turns an element `perBeat` degrees with every beat, starting from `from`. */
+function run(el: Element, perBeat: number, from = 0) {
+  const beats = Math.round(360 / Math.abs(perBeat))
+  const frames = [0, Math.sign(perBeat) * 360].map((d) => ({ transform: `rotate(${from + d}deg)` }))
+  const timing = { duration: beats * BEAT, iterations: Infinity }
+  try {
+    return el.animate(frames, { ...timing, easing: beatEasing(beats) })
+  } catch {
+    return el.animate(frames, { ...timing, easing: `steps(${beats}, jump-both)` }) // no linear() yet
+  }
+}
+
+/** A part centred on `at`, `r` units in each direction, with its paper shadow. */
+function part(parent: Element, [cx, cy]: Point, r: number, inner: string) {
+  const el = box('cw-part')
+  Object.assign(el.style, { left: (cx - r) / 4 + '%', top: (cy - r) / 4 + '%', width: r / 2 + '%', height: r / 2 + '%' })
+  el.append(svg(`${-r} ${-r} ${2 * r} ${2 * r}`, inner))
+  parent.append(el)
+  return el
+}
+
+function mountMovement(works: Element, reduced: boolean) {
+  const moves: Animation[] = []
+  const turning = (at: Point, r: number, inner: string, perBeat: number, from: number, shadow?: string) => {
+    if (shadow) {
+      const s = part(works, [at[0] + 2, at[1] + 3], r, `<path d="${shadow}" fill="rgba(0,0,0,.38)" fill-rule="evenodd"/>`)
+      s.style.transform = `rotate(${from}deg)`
+      if (!reduced) moves.push(run(s, perBeat, from))
+    }
+    const el = part(works, at, r, inner)
+    el.style.transform = `rotate(${from}deg)`
+    if (!reduced) moves.push(run(el, perBeat, from))
+  }
+  const paper = (d: string, fill: string) => `<path d="${d}" fill="${fill}" fill-rule="evenodd"/>`
+  const windowsIn = (n: number, r: number, hole: number) =>
+    Array.from({ length: n }, (_, i) => {
+      const [x, y] = polar(0, 0, r, (i / n) * 360)
+      return circle(+f(x), +f(y), hole)
+    }).join('')
+
+  // back to front: escape wheel, then the plane of the centre wheel, then the plane of the barrel
+  const locked = 45 + ((PALLET / 2 / ESCAPE.r) * 180) / Math.PI // a tooth resting on the right-hand pallet
+  const escape = escapePath(ESCAPE.teeth, ESCAPE.r)
+  turning(escapeAt, ESCAPE.r, paper(escape, '#e3c27c'), -18, locked, escape)
+
+  const centre = gearPath(CENTRE.wheel, M) + windowsIn(6, 31, 10.5)
+  turning(CENTRE.at, 56, paper(centre, '#c39a55'), 6, toothAt(CENTRE.wheel, TO_ESCAPE), centre)
+  turning(
+    escapeAt, 20,
+    paper(gearPath(ESCAPE.pinion, M), '#8a6238') + '<circle r="4" fill="#efe6d2"/>',
+    -18, gapAt(ESCAPE.pinion, TO_ESCAPE + 180),
+  )
+
+  const barrel = gearPath(BARREL_TEETH, M)
+  let spring = ''
+  for (let a = 0; a <= 360 * 5; a += 15) spring += (a ? 'L' : 'M') + polar(0, 0, 7 + (a / 1800) * 28, a).map(f).join(' ')
+  turning(
+    barrelAt, 56,
+    paper(barrel, '#a97b41') +
+      `<circle r="39" fill="#3a2a20"/><path d="${spring}" fill="none" stroke="#a9b8d4" stroke-width="2.2"/>
+      <circle r="7.5" fill="#e3c27c"/><path d="M-3 -3h6v6h-6z" fill="#3a2a20"/>`,
+    -1.5, toothAt(BARREL_TEETH, TO_BARREL + 180), barrel,
+  )
+  turning(CENTRE.at, 16, paper(gearPath(CENTRE.pinion, M), '#efd9a4'), 6, gapAt(CENTRE.pinion, TO_BARREL))
+
+  // anchor and pendulum are one piece, so they always agree
+  const tip = ESCAPE.r / Math.SQRT2
+  const out = tip + 7.5
+  const up = tip - 7.5
+  const pendulum = part(
+    works, anchorAt, 134,
+    `<g stroke="#a9b8d4" fill="none">
+      <path d="M${-out} ${up}Q-20 -4 0 -4Q20 -4 ${out} ${up}" stroke-width="5" stroke-linejoin="round"/>
+      <path d="M${-tip} ${tip}L${-out - 1} ${up - 1}M${tip} ${tip}L${out + 1} ${up - 1}" stroke-width="${PALLET}"/>
+    </g>
+    <path d="M-1.3 0h2.6v112h-2.6z" fill="#efe6d2"/>
+    <circle cx="1.5" cy="116.5" r="13" fill="rgba(0,0,0,.4)"/><circle cy="114" r="13" fill="#c8463c"/>
+    <path d="${HEART}" transform="translate(0 114.5)" fill="#efe6d2"/>
+    <circle r="4.5" fill="#e3c27c"/><circle r="1.6" fill="#3a2a20"/>`,
+  )
+  pendulum.style.transform = `rotate(${SWING}deg)`
+  if (!reduced) {
+    moves.push(
+      pendulum.animate([{ transform: `rotate(${SWING}deg)` }, { transform: `rotate(${-SWING}deg)` }], {
+        duration: BEAT,
+        iterations: Infinity,
+        direction: 'alternate',
+        easing: 'cubic-bezier(.37,0,.63,1)',
+      }),
+    )
+  }
+  return moves
+}
+
+// ---------- the carved house around the dial ----------
+
+function house() {
+  const flowers = (x: number) => {
+    const blooms = [[0, 0], [11, -6], [22, 1], [33, -5], [44, 0], [6, 8], [27, 8], [39, 9]]
+    return `<g transform="translate(${x} 362)"><path d="M-8 14C-6 -8 8 -12 22 -8C36 -12 52 -8 54 14Z" fill="#4f6a4c"/>
+      ${blooms.map(([a, b], i) => `<circle cx="${a}" cy="${b}" r="5.5" fill="${i % 3 ? '#c8463c' : '#e07a4f'}"/>`).join('')}
+      <path d="M-12 14H58L54 34H-8Z" fill="#8a6238"/><path d="M-12 14H58V18H-12Z" fill="#a97b41"/></g>`
+  }
+  let scallops = ''
+  for (let i = 0; i < 11; i++) {
+    const x = 200 - i * 19.5
+    const y = -50 + i * 11
+    for (const s of [-1, 1]) {
+      if (!i && s > 0) continue
+      scallops += `<circle cx="${200 + s * (200 - x)}" cy="${y}" r="10" fill="#a97b41"/>`
+    }
+  }
+  return `<path d="M26 40H386V404H26Z" fill="rgba(0,0,0,.35)"/>
+    <path d="M20 50L200 -56L380 50V398H20Z" fill="#6b4c34"/>
+    <path d="M56 28V398M92 8V398M308 8V398M344 28V398" stroke="#5a3f2b" stroke-width="2"/>
+    ${scallops}
+    <path d="M200 -84L426 45L416 62L200 -61L-16 62L-26 45Z" fill="rgba(0,0,0,.35)" transform="translate(3 6)"/>
+    <path d="M200 -84L426 45L416 62L200 -61L-16 62L-26 45Z" fill="#8a6238"/>
+    <path d="M200 -84L426 45L423 50L200 -77L-23 50L-26 45Z" fill="#c39a55"/>
+    <path d="${HEART}" transform="translate(200 -36) scale(1.15)" fill="#2b1f19"/>
+    ${flowers(26)}${flowers(328)}
+    <path d="M4 396H396V408H4Z" fill="#8a6238"/><path d="M4 396H396V399H4Z" fill="#c39a55"/>`
+}
+
+/** Edelweiss, painted on the closed part of the face. */
+function edelweiss(x: number, y: number) {
+  const petal = (a: number, s: number, c: string) =>
+    `<path d="M0 0C-7 -7 -5 -19 0 -25C5 -19 7 -7 0 0Z" transform="rotate(${a}) scale(${s})" fill="${c}"/>`
+  return `<g transform="translate(${x} ${y})">
+    <path d="M-4 6C-12 16 -24 18 -32 14C-28 8 -18 2 -4 6ZM6 4C16 6 24 14 24 22C16 22 8 16 6 4Z" fill="#6f8a6b"/>
+    ${[0, 60, 120, 180, 240, 300].map((a) => petal(a, 1, '#7f97bb')).join('')}
+    ${[30, 90, 150, 210, 270, 330].map((a) => petal(a, 0.82, '#fbf7ec')).join('')}
+    ${[0, 72, 144, 216, 288].map((a) => { const [u, v] = polar(0, 0, 4, a); return `<circle cx="${f(u)}" cy="${f(v)}" r="2.7" fill="#d9a441"/>` }).join('')}
+  </g>`
+}
+
+const LOCK = `<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="7.5" r="3.4" fill="#2b1f19"/><path d="M8.2 9 L7.2 15.5 H12.8 L11.8 9Z" fill="#2b1f19"/></svg>`
 
 export function mountClockwork(
   clock: HTMLElement,
@@ -133,83 +279,64 @@ export function mountClockwork(
   const rnd = noise()
   const add = <T extends Element>(el: T) => (clock.append(el), el)
 
-  // 1. big gears behind the clock, peeking out around the rim
-  const back = add(box('cw-layer'))
-  gear(back, { cx: 22, cy: 62, T: 40, m: 4.4, color: '#2f3e5e', dur: 120, shadow: true })
-  gear(back, { cx: 384, cy: 318, T: 30, m: 4.4, color: '#2b3956', dur: 90, rev: true, shadow: true, o: 6 })
-  gear(back, { cx: 372, cy: 46, T: 18, color: '#34456a', dur: 54, rev: true, shadow: true })
-
-  // 2. the case: shadow of the clock and the dark interior seen through the windows
+  // 1. the house, the shadow of the clock and the blue back plate of the movement
   add(
     svg(
       '0 0 400 400',
-      `<path d="${roughCircle(rnd, 204, 206, 192, 1)}" fill="rgba(0,0,0,.4)"/>
-      <circle cx="200" cy="200" r="150" fill="#10161f"/>
-      <circle cx="200" cy="200" r="150" fill="url(#cw-glow)"/>
-      <defs><radialGradient id="cw-glow"><stop offset="0" stop-color="#e07a4f" stop-opacity=".22"/><stop offset="1" stop-color="#e07a4f" stop-opacity="0"/></radialGradient></defs>`,
+      `${house()}
+      <path d="${roughCircle(rnd, 204, 207, 192, 1)}" fill="rgba(0,0,0,.4)"/>
+      <circle cx="200" cy="200" r="150" fill="#26375a"/>
+      <circle cx="200" cy="200" r="150" fill="url(#cw-raute)"/>
+      <defs><pattern id="cw-raute" width="20" height="32" patternUnits="userSpaceOnUse"><path d="M10 0L20 16L10 32L0 16Z" fill="#2f4470"/></pattern></defs>`,
     ),
   )
 
-  // 3. clockwork inside; each gear turns at a speed in proportion to its tooth count
+  // 2. the movement
   const works = add(box('cw-layer'))
-  gear(works, { cx: 200, cy: 300, T: 28, color: '#b98c4e', dur: 56 })
-  gear(works, { cx: 123.9, cy: 264.5, T: 14, color: '#8a6a4a', dur: 28, rev: true, o: 6 })
-  gear(works, { cx: 275.4, cy: 247.2, T: 18, color: '#d0a862', dur: 36, rev: true, o: 4 })
-  gear(works, { cx: 124, cy: 160, T: 16, color: '#c39a58', dur: 32, rev: true })
-  gear(works, { cx: 98, cy: 128, T: 22, color: '#7d6044', dur: 44, o: 4 })
-  // escapement: a saw-toothed wheel that steps once a second, and the anchor rocking over it
-  gear(works, { cx: 272, cy: 171, T: 15, m: 3.6, color: '#d0a862', dur: 15, steps: 15, saw: true })
-  const anchor = box('cw-anchor')
-  Object.assign(anchor.style, { left: 242 / 4 + '%', top: 117 / 4 + '%', width: 60 / 4 + '%', height: 48 / 4 + '%' })
-  anchor.append(
-    svg(
-      '0 0 60 48',
-      `<path d="M30 2 C14 6 6 18 6 34 L2 44 L12 40 L13 32 C14 22 20 15 30 13 C40 15 46 22 47 32 L48 40 L58 44 L54 34 C54 18 46 6 30 2Z" fill="#8fa0c0"/>
-      <circle cx="30" cy="6" r="3.5" fill="#1a2233"/>`,
-    ),
-  )
-  works.append(anchor)
+  const moves = mountMovement(works, reduced)
 
-  // 4. paper face with windows cut into it, its shadow falling into the windows, and engraving
-  const windows = sector(58, 122, 140, 250) + circle(117, 152, 19) + circle(270.4, 150.7, 30)
+  // 3. paper face: closed at the top left, open over the movement
+  const opening = sector(117, 17, 284)
   const faceOuter = roughCircle(rnd, 200, 200, 148, 0.8)
   let ticks = ''
   for (let i = 0; i < 60; i++) {
     const long = i % 5 === 0
-    const [x1, y1] = polar(200, 200, 132, i * 6)
-    const [x2, y2] = polar(200, 200, long ? 124 : 128, i * 6)
-    ticks += `<line x1="${f(x1)}" y1="${f(y1)}" x2="${f(x2)}" y2="${f(y2)}" stroke="#a9967a" stroke-width="${long ? 2 : 0.8}"/>`
+    const [x1, y1] = polar(200, 200, 137, i * 6)
+    const [x2, y2] = polar(200, 200, long ? 126 : 131, i * 6)
+    ticks += `<line x1="${f(x1)}" y1="${f(y1)}" x2="${f(x2)}" y2="${f(y2)}" stroke="${long ? '#6b4c34' : '#a9967a'}" stroke-width="${long ? 3 : 1}"/>`
   }
   add(
     svg(
       '0 0 400 400',
-      `<path d="${faceOuter}${windows}" fill="rgba(0,0,0,.5)" fill-rule="evenodd" transform="translate(3 5)"/>
-      <path d="${faceOuter}${windows}" fill="#efe6d2" fill-rule="evenodd"/>
-      <path d="${windows}" fill="none" stroke="#c8b998" stroke-width="1.2"/>
-      <circle cx="200" cy="200" r="136" fill="none" stroke="#d8ccb2" stroke-width="1"/>
-      <circle cx="200" cy="200" r="44" fill="none" stroke="#d8ccb2" stroke-width="1"/>
+      `<path d="${faceOuter}${opening}" fill="rgba(0,0,0,.4)" fill-rule="evenodd" transform="translate(2 4)"/>
+      <path d="${faceOuter}${opening}" fill="#efe6d2" fill-rule="evenodd"/>
+      <path d="${opening}" fill="none" stroke="#c39a55" stroke-width="2"/>
       ${ticks}
-      <path d="${roughCircle(rnd, 203, 205, 168, 0.6)}${circle(203, 205, 142)}" fill="rgba(0,0,0,.4)" fill-rule="evenodd"/>`,
+      ${edelweiss(146, 134)}
+      <path d="${roughCircle(rnd, 203, 205, 168, 0.6)}${circle(203, 205, 142)}" fill="rgba(0,0,0,.3)" fill-rule="evenodd"/>`,
     ),
   )
 
-  // 5. the dial ring that turns, carrying one medallion per hour
+  // 4. the dial ring that turns, in blue and white Rauten, carrying one medallion per hour
   const dial = add(box('cw-dial'))
-  let rivets = ''
-  for (let i = 0; i < SLOTS; i++) {
-    const [x, y] = polar(200, 200, RING, i * STEP + STEP / 2)
-    rivets += `<circle cx="${f(x)}" cy="${f(y)}" r="2.6" fill="#b98c4e"/>`
-    const [a1, b1] = polar(200, 200, 186, i * STEP + STEP / 2)
-    const [a2, b2] = polar(200, 200, 180, i * STEP + STEP / 2)
-    rivets += `<line x1="${f(a1)}" y1="${f(b1)}" x2="${f(a2)}" y2="${f(b2)}" stroke="#5a6d93" stroke-width="1.5"/>`
+  let rauten = ''
+  const N = 48
+  for (let i = 0; i < N; i++) {
+    for (const r of [156, 178]) {
+      const c = (i * 360) / N
+      const w = 180 / N
+      const p = [polar(200, 200, r - 11, c), polar(200, 200, r, c + w), polar(200, 200, r + 11, c), polar(200, 200, r, c - w)]
+      rauten += `M${p.map((q) => q.map(f).join(' ')).join('L')}Z`
+    }
   }
   dial.append(
     svg(
       '0 0 400 400',
-      `<path d="${roughCircle(rnd, 200, 200, 192, 1.1)}${circle(200, 200, 142)}" fill="#2f3e5e" fill-rule="evenodd"/>
-      <circle cx="200" cy="200" r="145" fill="none" stroke="#3f5275" stroke-width="2"/>
-      <circle cx="200" cy="200" r="187" fill="none" stroke="#3f5275" stroke-width="1"/>
-      ${rivets}`,
+      `<path d="${roughCircle(rnd, 200, 200, 193, 1.1)}${circle(200, 200, 142)}" fill="#8a6238" fill-rule="evenodd"/>
+      <path d="${circle(200, 200, 189)}${circle(200, 200, 145)}" fill="#4a6799" fill-rule="evenodd"/>
+      <path d="${rauten}" fill="#dfe0d8"/>
+      <circle cx="200" cy="200" r="189" fill="none" stroke="#c39a55" stroke-width="1.6"/>
+      <circle cx="200" cy="200" r="144" fill="none" stroke="#c39a55" stroke-width="2.4"/>`,
     ),
   )
   const slots: HTMLButtonElement[] = []
@@ -228,15 +355,14 @@ export function mountClockwork(
     slots.push(b)
   }
 
-  // 6. the fixed pointer and main hand, which always point at the top hour, and the ticking second hand
+  // 5. the fixed pointer and main hand, which always point at the top hour, and the seconds hand
   const hand = add(
     svg(
       '0 0 400 400',
-      `<path d="M200 -2 L212 -14 L188 -14Z" fill="#000" opacity=".4" transform="translate(2 3)"/>
-      <path d="M200 -2 L212 -14 L188 -14Z" fill="#e07a4f"/>
-      <path d="M200 268 C192 256 192 244 200 236 C208 244 208 256 200 268Z" fill="#222a38"/>
-      <path d="M198 236 L198 118 L200 74 L202 118 L202 236Z" fill="#222a38"/>
-      <path d="M200 112 L211 96 L200 80 L189 96Z" fill="#222a38"/>
+      `<path d="M200 5 L213 -13 L187 -13Z" fill="#000" opacity=".4" transform="translate(2 3)"/>
+      <path d="M200 5 L213 -13 L187 -13Z" fill="#e07a4f"/>
+      <path d="M197.5 200 L198 118 L200 74 L202 118 L202.5 200Z" fill="#2b1f19"/>
+      <path d="M200 112 L211 96 L200 80 L189 96Z" fill="#2b1f19"/>
       <path d="M200 106 L205 96 L200 87 L195 96Z" fill="#e07a4f"/>`,
       'cw-hand',
     ),
@@ -245,10 +371,14 @@ export function mountClockwork(
   secs.append(
     svg(
       '0 0 400 400',
-      `<line x1="200" y1="222" x2="200" y2="96" stroke="#e07a4f" stroke-width="1.6"/>
-      <circle cx="200" cy="200" r="11" fill="#e07a4f"/><circle cx="200" cy="200" r="4" fill="#222a38"/>`,
+      `<line x1="200" y1="226" x2="200" y2="90" stroke="#e07a4f" stroke-width="2"/>
+      <circle cx="200" cy="200" r="6" fill="#e07a4f"/><circle cx="200" cy="200" r="2.2" fill="#2b1f19"/>`,
     ),
   )
+  if (!reduced) moves.push(run(secs, 6))
+  // one shared start, so the whole movement stays on the same beat
+  const start = document.timeline.currentTime
+  for (const m of moves) m.startTime = start
 
   // turning
   let a = 0
@@ -341,15 +471,16 @@ export function mountClockwork(
   clock.addEventListener('wheel', wheel, { passive: false })
   clock.addEventListener('keydown', key)
 
-  // the dial swings into place once on arrival
-  setA(reduced ? 0 : 75)
-  if (!reduced) intro = window.setTimeout(() => turnTo(0, 1100), 250)
+  // the dial swings into place once on arrival, by less than half a step: Play must never mean another game
+  setA(reduced ? 0 : 0.45 * STEP)
+  if (!reduced) intro = window.setTimeout(() => turnTo(0, 900), 250)
 
   return {
     bring,
     destroy() {
       clearTimeout(intro)
       cancelAnimationFrame(anim)
+      for (const m of moves) m.cancel()
       clock.replaceChildren()
     },
   }

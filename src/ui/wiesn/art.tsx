@@ -90,12 +90,15 @@ export function Plan({ def }: { def: TentDef }) {
   )
 }
 
+/** Places left and right of the drawing's own 800 units, so wide screens show more of it instead of cropping it. */
+const across = (from: number, to: number) => Array.from({ length: to - from }, (_, i) => from + i)
+
 /** Behind the name screen: canvas in stripes, a garland, hearts on ribbons, full tables. */
 export function TentFront() {
   return (
     <div className="wz-front" aria-hidden>
-      <svg className="wz-roof" viewBox="0 0 800 120" preserveAspectRatio="xMidYMin slice">
-        {Array.from({ length: 10 }, (_, i) => (
+      <svg className="wz-roof" viewBox="0 0 800 120">
+        {across(-24, 34).map((i) => (
           <path key={i} d={`M${i * 80} 0h80v70a40 34 0 0 1-80 0z`} fill={i % 2 ? '#fffaf0' : '#3f8fd0'} stroke="rgba(60,30,10,.18)" />
         ))}
       </svg>
@@ -104,15 +107,15 @@ export function TentFront() {
         <Heart />
         <Heart />
       </div>
-      <svg className="wz-table" viewBox="0 0 800 190" preserveAspectRatio="xMidYMax slice">
-        {Array.from({ length: 9 }, (_, i) => (
+      <svg className="wz-table" viewBox="0 0 800 190">
+        {across(-16, 28).map((i) => (
           <g key={i} transform={`translate(${30 + i * 88} ${i % 2 ? 26 : 14}) scale(${i % 2 ? 2.7 : 3.1})`}>
-            {i % 4 === 2 ? ICONS.brezn : i % 4 === 3 ? ICONS.radi : ICONS.beer}
+            {(i & 3) === 2 ? ICONS.brezn : (i & 3) === 3 ? ICONS.radi : ICONS.beer}
           </g>
         ))}
-        <path d="M0 108h800v82H0z" fill="#c98f4e" />
-        <path d="M0 108h800v9H0z" fill="#e0ad6d" />
-        <path d="M0 146h800" stroke="#a9682f" strokeWidth="3" />
+        <path d="M-1400 108h3600v82H-1400z" fill="#c98f4e" />
+        <path d="M-1400 108h3600v9H-1400z" fill="#e0ad6d" />
+        <path d="M-1400 146h3600" stroke="#a9682f" strokeWidth="3" />
       </svg>
     </div>
   )

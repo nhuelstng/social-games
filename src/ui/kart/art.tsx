@@ -21,24 +21,36 @@ export function Bell({ size = 26 }: { size?: number }) {
   )
 }
 
-/** Mountains, meadow and a grazing cow behind the "Your name" form. */
+// The scene is 800 units wide. Mirrored copies continue it to both sides, so a wide
+// screen shows more of the Alps instead of cutting off the peaks.
+const COPIES = [-2, -1, 0, 1, 2].map((n) => (n % 2 ? `translate(${(n + 1) * 800} 0) scale(-1 1)` : `translate(${n * 800} 0)`))
+
+/** Mountains, meadow and a chalet behind the "Your name" form. */
 export function Alps() {
   return (
     <div className="kt-alps" aria-hidden>
-      <svg viewBox="0 0 800 420" preserveAspectRatio="xMidYMax slice">
-        <path d="M-40 300 70 170 130 225 240 95 330 200 400 150 500 240 610 110 700 205 760 165 840 290 840 420 -40 420z" fill="#8fa8c0" />
-        <path d="M70 170L94 192l-14 4-10-9-12 13-12-9-8 8L46 198zM240 95L276 137l-14 4-10-9-12 13-12-9-8 8L204 138zM400 150L424 172l-14 4-10-9-12 13-12-9-8 8L376 167zM610 110L646 148l-14 4-10-9-12 13-12-9-8 8L574 153zM760 165L784 203l-14 4-10-9-12 13-12-9-8 8L736 181z" fill="#fbfaf2" />
-        <path d="M0 300c120-50 230-40 380-10s280 10 420-30v160H0z" fill="#86b356" />
-        <path d="M0 350c160-40 300-30 440-8s250 4 360-22v100H0z" fill="#5f9440" />
+      <svg viewBox="0 0 800 420">
+        {COPIES.map((t) => (
+          <g key={t} transform={t}>
+            <path d="M-40 300 70 170 130 225 240 95 330 200 400 150 500 240 610 110 700 205 760 165 840 290 840 420 -40 420z" fill="#8fa8c0" />
+            <path d="M70 170L94 192l-14 4-10-9-12 13-12-9-8 8L46 198zM240 95L276 137l-14 4-10-9-12 13-12-9-8 8L204 138zM400 150L424 172l-14 4-10-9-12 13-12-9-8 8L376 167zM610 110L646 148l-14 4-10-9-12 13-12-9-8 8L574 153zM760 165L784 203l-14 4-10-9-12 13-12-9-8 8L736 181z" fill="#fbfaf2" />
+          </g>
+        ))}
+        {COPIES.map((t) => (
+          <g key={t} transform={t}>
+            <path d="M-1 300c120-50 230-40 381-10s280 10 421-30v160H-1z" fill="#86b356" />
+            <path d="M-1 350c160-40 300-30 441-8s250 4 361-22v100H-1z" fill="#5f9440" />
+            {[60, 100, 130, 700, 735, 770].map((x, i) => (
+              <path key={x} d={`M${x} ${330 + (i % 3) * 8}l-22 0 14-22h-9l17-34 17 34h-9l14 22z`} fill="#2f6b34" />
+            ))}
+          </g>
+        ))}
         <g transform="translate(560 262)">
           <path d="M0 20h70l8 60H-8z" fill="#fbfaf2" />
           <path d="M-16 24 35-14l51 38z" fill="#8a3d24" />
           <path d="M-10 44h90v7h-90z" fill="#6d4527" />
           <path d="M10 56h12v24H10zM46 54h14v12H46z" fill="#35506e" />
         </g>
-        {[60, 100, 130, 700, 735, 770].map((x, i) => (
-          <path key={x} d={`M${x} ${330 + (i % 3) * 8}l-22 0 14-22h-9l17-34 17 34h-9l14 22z`} fill="#2f6b34" />
-        ))}
       </svg>
     </div>
   )

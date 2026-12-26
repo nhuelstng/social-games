@@ -122,6 +122,10 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
   Adresse, darum stimmen Reload, Einladung und Zurück-Taste überein. Schafkopf (`ui/schafkopf/`):
   Wirtsstube-Look (Entwurf B1 + Wirtshausschild „Eisenring mit Sau“, siehe
   `proposals/schafkopf/`), ab 900px Desktop-Layout mit Tafel und Spielzettel.
+  Startmenü (`Menu.tsx`, `clockwork.ts`, `stube.tsx`): geschnitztes Uhrenhaus in der
+  Stube. Das Uhrwerk ist ein echtes Räderwerk (Federhaus → Mittelrad → Hemmung →
+  Pendel), alle Winkel folgen aus einem Schlag pro Sekunde; Zähnezahlen, Modul und
+  Positionen nur zusammen ändern.
   Kart (`ui/kart/`): three.js, erst beim Öffnen eines Kart-Raums geladen. Welt,
   Modelle und alle Klänge entstehen im Code (keine Assets). `world.ts` = Karten-Engine
   (Land, Straße, Zäune, Start, Berge für jede Strecke), `props.ts` = Häuser, Bäume, Leute …,

@@ -16,7 +16,7 @@ with sync_playwright() as p:
     host.goto(BASE); host.wait_for_timeout(1600)
     host.screenshot(path=f"{OUT}/00-menu.png")
     # the dial: a sealed slot hides Play, the mask slot brings it back
-    host.locator(".cw-slot.sealed").nth(2).click(); host.wait_for_timeout(700)
+    host.locator(".cw-slot.sealed").first.click(); host.wait_for_timeout(700)
     assert not host.get_by_role("button", name="Play").is_visible()
     host.screenshot(path=f"{OUT}/00-menu-sealed.png")
     host.locator(".cw-slot.game").first.click(); host.wait_for_timeout(700)

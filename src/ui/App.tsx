@@ -50,6 +50,13 @@ export function App() {
     document.title = game ? `${game.name} · Social games` : 'Social games'
   }, [game])
 
+  // The browser's own bars match the room: wood for the menu and Schafkopf.
+  const menu = !active && !route.code && !game
+  const wood = menu || (active?.game ?? route.game) === 'schafkopf'
+  useEffect(() => {
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', wood ? '#3a2a20' : '#1a2233')
+  }, [wood])
+
   // Automation hook for e2e tests and the agent MCP server (mcp-server/). It only
   // exposes what this player can already see, and sends intents like a tap would.
   useEffect(() => {
@@ -96,7 +103,7 @@ export function App() {
   }
 
   if (active) return <Room key={active.code} {...active} onLeave={leave} />
-  if (!route.code && !game) return <Menu onPlay={(g) => go({ code: null, game: g.id }, 'pushState')} />
+  if (menu) return <Menu onPlay={(g) => go({ code: null, game: g.id }, 'pushState')} />
   // key: a new link while Home is open must reset the form to it
   return (
     <Home

@@ -61,6 +61,8 @@ const Item = ({ html, desk = false }: { html: string; desk?: boolean }) => (
   <div className={`sk-w ${desk ? 'desk' : ''}`} dangerouslySetInnerHTML={{ __html: html }} />
 )
 
+export const Shelf = () => <Item html={SHELF} desk />
+
 /** `slate` sits between the sign and the window on phones (the desktop slate is a side panel). */
 export function Wall({ slate }: { slate?: ReactNode }) {
   return (
@@ -72,7 +74,7 @@ export function Wall({ slate }: { slate?: ReactNode }) {
       <Item html={WINDOW} />
       <Item html={ANTLERS} desk />
       <Item html={STOVE} />
-      <Item html={SHELF} desk />
+      <Shelf />
       <Item html={CLOCK} desk />
     </div>
   )

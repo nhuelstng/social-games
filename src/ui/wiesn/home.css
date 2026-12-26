@@ -63,9 +63,10 @@
 .wz-roof {
   position: absolute;
   top: 0;
-  left: 0;
-  width: 100%;
+  left: calc(50% - 307px);
+  width: 614px;
   height: 92px;
+  overflow: visible;
   filter: drop-shadow(0 4px 0 rgba(84, 41, 15, 0.18));
 }
 .wz-hang {
@@ -100,10 +101,11 @@
 }
 .wz-table {
   position: absolute;
-  left: 0;
+  left: calc(50% - 400px);
   bottom: 0;
-  width: 100%;
+  width: 800px;
   height: 190px;
+  overflow: visible;
 }
 @media (prefers-reduced-motion: reduce) {
   .wz-hang .wz-heart {
