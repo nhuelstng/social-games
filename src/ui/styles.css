@@ -1109,3 +1109,19 @@ button.slip:active:not(:disabled) {
   font: 600 15px/1.4 var(--sans);
   box-shadow: 2px 4px 0 rgba(0, 0, 0, 0.35);
 }
+
+.copy-details {
+  margin: 0 auto;
+  padding: 8px 12px;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.no-fast-lane .copy-details {
+  display: block;
+  padding-bottom: 0;
+}
+.details-text {
+  width: 100%;
+  font: 12px/1.4 ui-monospace, monospace;
+}

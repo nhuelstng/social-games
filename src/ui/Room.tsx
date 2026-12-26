@@ -1,5 +1,5 @@
 import { lazy, type ReactNode, Suspense, useEffect, useState } from 'react'
-import { canReachSignaling } from '../app/connect'
+import { canReachSignaling, connectionDetails } from '../app/connect'
 import type { GameId } from '../game/registry'
 import type { Intent, PlayerView } from '../game/types'
 import type { Session, Snapshot } from '../net/session'
@@ -45,12 +45,37 @@ export function Room({ code, game, session, onLeave }: Props) {
   return <ImposterRoom code={code} session={session} snap={snap} onLeave={onLeave} />
 }
 
+/** Copies what happened while connecting, to send to whoever can make sense of it. */
+function CopyDetails({ status, detour }: { status: string; detour?: boolean }) {
+  const [copied, setCopied] = useState(false)
+  const [text, setText] = useState('')
+  const copy = async () => {
+    const details = connectionDetails(status, detour)
+    try {
+      await navigator.clipboard.writeText(details)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2500)
+    } catch {
+      setText(details) // no clipboard here: show it, ready to be copied by hand
+    }
+  }
+  return (
+    <>
+      <button className="link copy-details" onClick={copy}>
+        <span aria-live="polite">{copied ? 'Copied' : 'Copy connection details'}</span>
+      </button>
+      {text && <textarea className="details-text" aria-label="Connection details" readOnly rows={6} value={text} onFocus={(e) => e.target.select()} />}
+    </>
+  )
+}
+
 function NoFastLane() {
   return (
-    <p className="no-fast-lane" role="alert">
+    <div className="no-fast-lane" role="alert">
       No direct connection to the host, and this game needs one. Turn off any VPN, or connect both devices to the same
-      phone hotspot. The card and party games work without.
-    </p>
+      phone hotspot. The card and party games work without.{' '}
+      <CopyDetails status="connected" detour />
+    </div>
   )
 }
 
@@ -202,6 +227,7 @@ export function Connecting({
           Try another code
         </button>
       )}
+      {slow && <CopyDetails status={status} />}
     </div>
   )
 }

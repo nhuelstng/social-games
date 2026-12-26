@@ -116,6 +116,8 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
 - Umweg (`detour.ts`, `relay.ts`): Kommt 5 s lang keine direkte Verbindung zustande (VPN, Gäste-WLAN, strenge Router),
   laufen die Nachrichten verschlüsselt (ECDH je Gerätepaar) über öffentliche Nostr-Relays. Reicht für alle Spiele
   außer Kart und Ozapft, die `sendFast` brauchen; die sagen es dem Spieler (`Snapshot.detour`).
+- Verbindungsbericht (`report.ts`): „Copy connection details“ erscheint, wenn das Beitreten dauert oder ein Spiel die
+  direkte Verbindung vermisst. Der Text landet in Chats: nie Adressen, Namen oder Raumcode hineinschreiben.
 - Transports: `trystero.ts` (WebRTC, Signaling über öffentliche Nostr-Relays,
   verschlüsselt mit dem Raumcode), `broadcast.ts` (BroadcastChannel, `?local`
   im URL ⇒ jeder Tab ist ein eigener Spieler), `memory.ts` (Tests).
@@ -164,6 +166,8 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
   zuweisen und tauschen, Lautstärke am Ausgang gemessen; `PADS=real` nimmt ein virtuelles Gamepad des Systems aus
   `vpad.py`, braucht sudo ohne Passwort), `e2e/wiesn.py` (Ozapft, eine Schicht zu zweit mit Reloads, ebenso `WEBRTC=1`), `e2e/boazn.py` (Oane geht no, ein Abend, Rauferei, Finale, gemeinsame Boazn), `e2e/fastlane.py` (nur der schnelle Kanal) und
   `e2e/detour.py` (Beitreten und Spielen ohne direkte Verbindung, über die Relays),
+  `e2e/netlab.py` (Linux, sudo: zwei Spieler in virtuellen Netzen – gleiches WLAN, Gäste-WLAN, zwei Haushalte, strenge
+  Router – gegen die deployte Seite oder `SG_BASE`; `HOST_BROWSER`/`GUEST_BROWSER` = chromium, firefox, webkit),
   `e2e/webrtc.py` (echtes WebRTC zwischen zwei isolierten Browsern; in VMs
   Chromium mit `--disable-features=WebRtcHideLocalIpsWithMdns`).
 
