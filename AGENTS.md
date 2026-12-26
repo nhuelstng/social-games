@@ -98,6 +98,12 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
   - Geheimrat (`geheimrat/`): versteckte Rollen im Gemeinderat nach den Regeln von Secret Hitler (CC BY-NC-SA), 5–10 Leute.
     reveal → nominate → vote → mayor → clerk → decree (→ power) → … → over. Entscheidungen zu Abwesenden und
     Hinausgeworfenen stehen oben in `game.ts`, die Beschlüsse in `decrees.ts`. Tests: `geheimrat.test.ts`.
+  - Boazn „Oane geht no“ (`boazn/`): 1–6 Wirte; lobby → day (geheim planen) → night (live) → … → final. Ganz im
+    Reducer: der Host lässt die Abende im Tick in Schritten von 0,5 s laufen (`night.ts`: `step` = Zeit vergeht, `act` = was
+    der Wirt tut). Ein `Bar` hat eine `crew`: im Modus `rivals` je ein Spieler, im Modus `crew` alle zusammen gegen ein Ziel (`goalFor`).
+    `people.ts` = Stammgäste als Daten (Eigenheiten, Freunde, Feinde, Sprüche): neuer Gast = ein Eintrag dort, ein Gesicht in
+    `ui/boazn/faces.tsx`. `day.ts` = Preise, Einrichtung, Lockmittel, Gemeinheiten, wer wohin geht. `bot.ts` = Wirte vom Computer,
+    auch für wen offline ist. Tests (`boazn.test.ts`) halten fest, dass Menschenkenntnis mehr bringt als allen einzuschenken.
 - `src/net/` – host-autoritative Sessions über ein `Transport`-Interface.
   Der Host (Ersteller des Raums) hält den vollen State, Clients senden nur
   Intents. Jede View trägt `(epoch, seq)`; ältere werden verworfen. Stabile
@@ -149,7 +155,7 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
   Browser über echtes WebRTC), `e2e/kart_split.py` (3 Fahrer an einem Gerät gegen 2 an
   einem anderen, ebenso mit `WEBRTC=1`), `e2e/kart_controls.py` (4 Fahrer an einem Gerät, Steuerung
   zuweisen und tauschen, Lautstärke am Ausgang gemessen; `PADS=real` nimmt ein virtuelles Gamepad des Systems aus
-  `vpad.py`, braucht sudo ohne Passwort), `e2e/wiesn.py` (Ozapft, eine Schicht zu zweit mit Reloads, ebenso `WEBRTC=1`), `e2e/fastlane.py` (nur der schnelle Kanal) und
+  `vpad.py`, braucht sudo ohne Passwort), `e2e/wiesn.py` (Ozapft, eine Schicht zu zweit mit Reloads, ebenso `WEBRTC=1`), `e2e/boazn.py` (Oane geht no, ein Abend, Rauferei, Finale, gemeinsame Boazn), `e2e/fastlane.py` (nur der schnelle Kanal) und
   `e2e/webrtc.py` (echtes WebRTC zwischen zwei isolierten Browsern; in VMs
   Chromium mit `--disable-features=WebRtcHideLocalIpsWithMdns`).
 
