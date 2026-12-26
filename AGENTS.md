@@ -113,6 +113,9 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
 - `Session.rt` – Echtzeit-Nebenkanal für Spiele, die nicht auf den Reducer warten
   können: `fast` (verlustbehaftet, WebRTC-DataChannel ohne Retransmits) und
   `event` (zuverlässig). Clients sprechen nur mit dem Host.
+- Umweg (`detour.ts`, `relay.ts`): Kommt 5 s lang keine direkte Verbindung zustande (VPN, Gäste-WLAN, strenge Router),
+  laufen die Nachrichten verschlüsselt (ECDH je Gerätepaar) über öffentliche Nostr-Relays. Reicht für alle Spiele
+  außer Kart und Ozapft, die `sendFast` brauchen; die sagen es dem Spieler (`Snapshot.detour`).
 - Transports: `trystero.ts` (WebRTC, Signaling über öffentliche Nostr-Relays,
   verschlüsselt mit dem Raumcode), `broadcast.ts` (BroadcastChannel, `?local`
   im URL ⇒ jeder Tab ist ein eigener Spieler), `memory.ts` (Tests).
@@ -160,6 +163,7 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
   einem anderen, ebenso mit `WEBRTC=1`), `e2e/kart_controls.py` (4 Fahrer an einem Gerät, Steuerung
   zuweisen und tauschen, Lautstärke am Ausgang gemessen; `PADS=real` nimmt ein virtuelles Gamepad des Systems aus
   `vpad.py`, braucht sudo ohne Passwort), `e2e/wiesn.py` (Ozapft, eine Schicht zu zweit mit Reloads, ebenso `WEBRTC=1`), `e2e/boazn.py` (Oane geht no, ein Abend, Rauferei, Finale, gemeinsame Boazn), `e2e/fastlane.py` (nur der schnelle Kanal) und
+  `e2e/detour.py` (Beitreten und Spielen ohne direkte Verbindung, über die Relays),
   `e2e/webrtc.py` (echtes WebRTC zwischen zwei isolierten Browsern; in VMs
   Chromium mit `--disable-features=WebRtcHideLocalIpsWithMdns`).
 

@@ -1096,3 +1096,16 @@ button.slip:active:not(:disabled) {
   text-decoration: underline;
   text-underline-offset: 4px;
 }
+
+.no-fast-lane {
+  position: fixed;
+  inset: auto 12px calc(84px + var(--safe-b));
+  z-index: 50;
+  max-width: 480px;
+  margin-inline: auto;
+  padding: 12px 16px;
+  background: #efe6d2;
+  color: #222a38;
+  font: 600 15px/1.4 var(--sans);
+  box-shadow: 2px 4px 0 rgba(0, 0, 0, 0.35);
+}

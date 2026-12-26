@@ -25,10 +25,13 @@ export function Room({ code, game, session, onLeave }: Props) {
   // The view says which game the host runs; before it arrives, trust the link.
   const g = snap.view?.game ?? game
   if (g === 'schafkopf') return <SkRoom code={code} session={session} snap={snap} onLeave={onLeave} />
+  // Races send positions many times a second, which only a direct connection can carry.
+  const slow = snap.detour && (g === 'kart' || g === 'wiesn') && <NoFastLane />
   if (g === 'kart')
     return (
       <Suspense fallback={<main className="kt-loading-room">Bringing out the cows…</main>}>
         <KartRoom code={code} session={session} snap={snap} onLeave={onLeave} />
+        {slow}
       </Suspense>
     )
   const party = partyUi(g)
@@ -36,9 +39,19 @@ export function Room({ code, game, session, onLeave }: Props) {
     return (
       <Suspense fallback={<main className={`screen ${party.homeClass}`} />}>
         <party.Room code={code} session={session} snap={snap} onLeave={onLeave} />
+        {slow}
       </Suspense>
     )
   return <ImposterRoom code={code} session={session} snap={snap} onLeave={onLeave} />
+}
+
+function NoFastLane() {
+  return (
+    <p className="no-fast-lane" role="alert">
+      No direct connection to the host, and this game needs one. Turn off any VPN, or connect both devices to the same
+      phone hotspot. The card and party games work without.
+    </p>
+  )
 }
 
 export interface GameRoomProps {
@@ -178,8 +191,8 @@ export function Connecting({
         </p>
       ) : slow ? (
         <p className="lede">
-          Still searching. Check the code and make sure the host still has the game open. It helps if everyone is on
-          the same Wi‑Fi.
+          Still searching. Check the code and make sure the host has the game open on their screen, not in the
+          background.
         </p>
       ) : (
         <p className="lede">Connecting to the other phones.</p>
