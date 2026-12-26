@@ -1,0 +1,66 @@
+/* Age of Bavaria: an old painted map. Ink blue, vermilion, meadow green. Loaded with the
+   page, so only what the name screen needs; the rest is in bavaria.css. */
+.bv-home,
+.bv-room {
+  --ink: #1c2436;
+  --sheet: #fbf4dd;
+  --red: #b8321f;
+  --gilt: #e0a52a;
+
+  --moon: var(--ink);
+  --soft: #37425a;
+  --muted: #4d566a;
+  --l1: #eef0d2;
+  --l3: #7f93a8;
+  --ember: var(--red);
+  --paper: var(--sheet);
+  --paper-ink: var(--ink);
+  --display: 'Grenze Gotisch', var(--serif);
+  color-scheme: light;
+  color: var(--ink);
+  background: #dfe6c4;
+}
+.bv-old {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.bv-old svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.bv-old::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(rgba(238, 240, 210, 0.93) 0 48%, rgba(238, 240, 210, 0.72) 66%, rgba(238, 240, 210, 0) 90%);
+}
+.bv-in-lobby .bv-old::after,
+.bv-in-over .bv-old::after {
+  background: rgba(238, 240, 210, 0.86);
+}
+.bv-home .btn.primary,
+.bv-room .btn.primary {
+  color: #fff8e6;
+  background: var(--red);
+  clip-path: none;
+  border-radius: 6px;
+  border: 3px solid var(--ink);
+  box-shadow: 0 4px 0 var(--ink);
+}
+.bv-home .btn.secondary {
+  color: var(--ink);
+  background: var(--sheet);
+  border: 3px solid var(--ink);
+  border-radius: 6px;
+  clip-path: none;
+  box-shadow: 0 4px 0 var(--ink);
+}
+.bv-home .form-error {
+  color: #9c1f10;
+  font-weight: 700;
+}
