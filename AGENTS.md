@@ -54,6 +54,14 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
     Strecken sind Daten (`maps/*.ts`, `MapDef`); `Track` (`track.ts`) macht daraus Straße,
     Kisten, Blumen, Schanzen. Es gibt keine globale Strecke: Physik, Bots und Host bekommen
     den `Track` übergeben. Der Host wählt in der Garage (`settings.map`, fürs Rennen `race.map`).
+  - Bierzelt „Ozapft“ (`wiesn/`): 1–6 Leute zusammen, dazu 0–3 Aushilfen (Bots); lobby → shift → report.
+    Aufgebaut wie der Kart: `game.ts` (Partyspiel, siehe unten) hält nur Raum, Crew, Zeiten und Abrechnung, die
+    Schicht läuft daneben in Echtzeit (`shift.ts`). Jedes Gerät geht selbst (`move.ts`), der Host (`sim.ts`) entscheidet
+    Gäste, Bestellungen, Zapfen, Grill, Betrunkene, Trinkgeld und schickt vollständige Schnappschüsse (`codec.ts`).
+    `act.ts` = was der eine Knopf gerade tut (`deedAt`) und wie lange, `bot.ts` = Aushilfen, auch für wen offline ist.
+    Zelte sind Zeichnungen in `tents.ts`, ein Buchstabe pro Meter: neues Zelt = neuer Eintrag in `TENTS`, 3D-Halle,
+    Lobby-Bild und Wege folgen daraus. `tents.test.ts` lässt Bots darin arbeiten und prüft, dass alles erreichbar ist
+    und die Ziele (`goalsFor`) passen. Regeln: `wiesn.test.ts`.
     Was auf einer Strecke los ist, steht in `MapDef.specials` (`special.ts`). Das erste ist ihr
     Markenzeichen und kommt nur dort vor: Heuballen, Eis, Eisbachwelle, Teufelsrad, K-Punkt, Schweben,
     Käswände, Gärbottich, Nussknacker, Faust, Stau mit Rettungsgasse, Schwanenfähre, Holzrutsche, S-Bahn. Dazu Bausteine für alle: `pads` (Schubpfeile), `roll`
@@ -122,6 +130,10 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
   localStorage; 0 = aus). Motorgeräusch ist aus, bis man es dort einschaltet.
   `?gfx=low|off` für schwache Geräte bzw. Tests ohne GPU; `window.__kart` =
   laufendes Rennen (`runtime.autopilot = true` fährt selbst).
+  Ozapft (`ui/wiesn/`): three.js mit dem Baukasten und den Klängen des Karts (`kart/kit.ts`, `audio.ts`). `hall.ts` = Zelt,
+  `people.ts` = Leute und Speisen, `scene.ts` = Bild und Kamera, `ShiftView.tsx` = Bestellungen über den Tischen und Knöpfe
+  (HTML über dem Canvas, `scene.project`), `words.ts` = Beschriftung und Tipps. Auch hier `?gfx=low|off`; `window.__wz` =
+  laufende Schicht (`runtime.autopilot = true` arbeitet selbst).
 - `window.__sg` – Automations-Hook (`snapshot()`, `send(intent)`) für E2E und
   den MCP-Server; zeigt nur, was der Spieler ohnehin sieht.
 
@@ -137,7 +149,7 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
   Browser über echtes WebRTC), `e2e/kart_split.py` (3 Fahrer an einem Gerät gegen 2 an
   einem anderen, ebenso mit `WEBRTC=1`), `e2e/kart_controls.py` (4 Fahrer an einem Gerät, Steuerung
   zuweisen und tauschen, Lautstärke am Ausgang gemessen; `PADS=real` nimmt ein virtuelles Gamepad des Systems aus
-  `vpad.py`, braucht sudo ohne Passwort), `e2e/fastlane.py` (nur der schnelle Kanal) und
+  `vpad.py`, braucht sudo ohne Passwort), `e2e/wiesn.py` (Ozapft, eine Schicht zu zweit mit Reloads, ebenso `WEBRTC=1`), `e2e/fastlane.py` (nur der schnelle Kanal) und
   `e2e/webrtc.py` (echtes WebRTC zwischen zwei isolierten Browsern; in VMs
   Chromium mit `--disable-features=WebRtcHideLocalIpsWithMdns`).
 
