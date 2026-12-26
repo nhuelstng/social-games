@@ -4,6 +4,7 @@ export const stamm: MapDef & { id: 'stamm' } = {
   id: 'stamm',
   name: 'Stammstrecke',
   note: 'Munich below ground, where the S-Bahn is late but still comes towards you.',
+  level: 'complex',
   points: [
     [-160, 10, -196], [-90, 10, -196], [-30, 9, -192], [36, 5, -172], [92, 1, -130], [116, 0, -66], [104, 0, 4], [60, 0, 56], [-4, 0, 78], [-68, 0, 62],
     [-108, -2, 12], [-94, -6, -50], [-38, -11, -80], [34, -14, -76], [110, -15, -66], [182, -15, -56], [236, -14, -8], [240, -11, 62], [206, -7, 126], [146, -1, 160],

@@ -89,17 +89,29 @@ export interface Lane {
   branch?: Branch
 }
 export type Drop = { deep: number; wet?: boolean }
+/** Where the course runs across itself at the same height. `a` and `b` are the metres along the lap where it does. */
+export interface Cross {
+  a: number
+  b: number
+  x: number
+  y: number
+  z: number
+}
+
+/** How hard a course is: one road and a joke or two; something to look out for all the time; several roads at once. */
+export type Level = 'simple' | 'medium' | 'complex'
 
 export interface MapDef {
   id: string
   name: string
   note: string
+  level: Level
   /** Centre line as a closed loop of [x, height, z]; the finish line is at the first point. Metres after `scale`. */
   points: [number, number, number][]
   scale?: number
   // Everything below is placed by `at`: how far round the lap, 0 … 1.
   /** Ramps: rise over `len` metres to `h`, then end in mid-air. `kick` throws you up at that speed (m/s, 3 without). */
-  ramps: { at: number; len: number; h: number; kick?: number; /** Only on the side road of a fork; without it only on the main one. */ fork?: true }[]
+  ramps: { at: number; len: number; h: number; kick?: number; /** Only on the side road of a fork, `-1` or `1` to pick one of two; without it only on the main one. */ fork?: true | -1 | 1 }[]
   /** Rows of item boxes across the road; with a `lat`, three around that. */
   boxes: (number | [at: number, lat: number])[]
   /** Trails of six flowers, around `lat`. */
@@ -110,6 +122,7 @@ export interface MapDef {
   wide?: Wide[]
   soft?: Soft[]
   holes?: Hole[]
+  /** One on each side at the same place makes three roads. */
   forks?: Fork[]
   /** Here the road stands on pillars and the land below does as it likes. Wherever the course crosses itself, the upper road needs one. */
   bridges?: { from: number; to: number }[]
@@ -182,6 +195,8 @@ export class Track {
   readonly flowers: Place[]
   /** How many are crossing the road. */
   readonly crossers: number
+  /** Level crossings with itself. */
+  readonly crossings: Cross[]
 
   constructor(readonly def: MapDef) {
     const pts = def.points.map((p) => p.map((c) => c * (def.scale ?? 1)) as P)
@@ -203,6 +218,8 @@ export class Track {
     const { pts: line, len } = spread([...soft, soft[0]], N)
     this.len = len
     line.forEach((p, i) => ((this.x[i] = p[0]), (this.y[i] = p[1]), (this.z[i] = p[2])))
+    this.crossings = this.meets()
+    this.level()
     const at = (i: number) => (i + N) % N
     const ds = len / N
     for (let i = 0; i < N; i++) {
@@ -228,6 +245,39 @@ export class Track {
     })
     this.crossers = def.crossing?.count ?? 0
   }
+  private meets(): Cross[] {
+    const { n: N, x, y, z } = this, step = 6, out: Cross[] = [], m = this.len / N
+    for (let i = 0; i < N; i += step)
+      for (let j = i + step * 6; j < N; j += step) {
+        // Too far apart to meet for a while.
+        const d = Math.abs(x[i] - x[j]) + Math.abs(z[i] - z[j])
+        if (d > 60) {
+          j += Math.floor((d - 60) / 1.5 / m / step) * step
+          continue
+        }
+        const i2 = (i + step) % N, j2 = (j + step) % N, ax = x[i2] - x[i], az = z[i2] - z[i], bx = x[j2] - x[j], bz = z[j2] - z[j], det = ax * bz - az * bx
+        if (Math.abs(det) < 1e-6) continue
+        const u = ((x[j] - x[i]) * bz - (z[j] - z[i]) * bx) / det, v = ((x[j] - x[i]) * az - (z[j] - z[i]) * ax) / det
+        if (u < 0 || u >= 1 || v < 0 || v >= 1 || Math.abs(y[i] - y[j]) > 1.5 || Math.abs(this.gapS(i * m, j * m)) < 60) continue
+        out.push({ a: (i + u * step) * m, b: (j + v * step) * m, x: x[i] + ax * u, y: (y[i] + y[j]) / 2, z: z[i] + az * u })
+      }
+    return out
+  }
+  /** Two roads that lean different ways can't share a surface: where they meet, both are flat. */
+  private level() {
+    const { n: N, y } = this, m = this.len / N, reach = Math.ceil(45 / m)
+    for (const c of this.crossings) for (const s of [c.a, c.b]) {
+      const mid = Math.round(s / m)
+      for (let j = -reach; j <= reach; j++) {
+        const i = (mid + j + N) % N, u = Math.min(1, Math.max(0, (45 - Math.abs(j) * m) / 31))
+        y[i] += (c.y - y[i]) * u * u * (3 - 2 * u)
+      }
+    }
+  }
+  /** The other road runs across this one here, `more` metres further than its fences. */
+  crossAt(s: number, more = 0): boolean {
+    return this.crossings.some((c) => Math.min(Math.abs(this.gapS(c.a, s)), Math.abs(this.gapS(c.b, s))) < FENCE + 1.5 + more)
+  }
 
   wrapS(s: number) {
     return ((s % this.len) + this.len) % this.len
@@ -252,9 +302,10 @@ export class Track {
   private inside(x: { from: number; to: number }, s: number) {
     return this.into(x, s) >= 0
   }
-  /** The fork beside this place, if there is one. */
-  branchAt(s: number): Branch | undefined {
+  /** The fork beside this place, if there is one. With a `lat`, only one on that side. */
+  branchAt(s: number, lat = 0): Branch | undefined {
     for (const fork of this.def.forks ?? []) {
+      if (fork.side * lat < 0) continue
       const d = this.into(fork, s)
       if (d < 0) continue
       const { off, w } = fork, long = (fork.to - fork.from) * this.len, t = Math.min(d, long - d), turn = swing(fork), ease = (u: number) => (u = Math.max(0, Math.min(1, u))) * u * (3 - 2 * u)
@@ -262,24 +313,38 @@ export class Track {
       return { fork, mid, up: (fork.rise ?? 0) * ease((t - turn) / Math.min(CLIMB, long / 2 - turn)), island: gap > 1.2 ? [HALF + verge, mid - w - verge] : null }
     }
   }
+  /** Every fork beside this place: none, one, or one on each side. */
+  forksAt(s: number): Fork[] {
+    return this.def.forks?.filter((f) => this.inside(f, s)) ?? []
+  }
   /** The road under `lat`: which of the two at a fork, and how far it reaches. */
   laneAt(s: number, lat: number): Lane {
-    const lo = -this.edge(s, -1), hi = this.edge(s, 1), left = this.openAt(s, -1), right = this.openAt(s, 1), branch = this.branchAt(s)
-    if (!branch?.island) return { lo, hi, left, right }
-    const { side, gap } = branch.fork, [a, b] = branch.island, there = lat * side > (a + b) / 2
-    if (side > 0) return there ? { lo: b, hi, left: gap, right, branch } : { lo, hi: a, left, right: gap }
-    return there ? { lo, hi: -b, left, right: gap, branch } : { lo: -a, hi, left: gap, right }
+    const main: Lane = { lo: -this.edge(s, -1), hi: this.edge(s, 1), left: this.openAt(s, -1), right: this.openAt(s, 1) }
+    if (!this.def.forks) return main
+    for (const side of [-1, 1]) {
+      const branch = this.branchAt(s, side)
+      if (!branch?.island) continue
+      const { gap } = branch.fork, [a, b] = branch.island, there = lat * side > (a + b) / 2
+      if (side > 0) {
+        if (there) return { lo: b, hi: main.hi, left: gap, right: main.right, branch }
+        ;(main.hi = a), (main.right = gap)
+      } else {
+        if (there) return { lo: main.lo, hi: -b, left: main.left, right: gap, branch }
+        ;(main.lo = -a), (main.left = gap)
+      }
+    }
+    return main
   }
   /** Which way the edge of the road runs at a place: along the road, or out to where a fork goes. */
   along(s: number, lat: number): number {
-    const p = this.spotAt(s), straight = Math.atan2(p.tx, p.tz), b = this.branchAt(s)
+    const p = this.spotAt(s), straight = Math.atan2(p.tx, p.tz), b = this.branchAt(s, lat)
     if (!b || lat * b.fork.side <= 0 || (b.island && lat * b.fork.side < b.island[1] - 0.5)) return straight
-    const next = this.branchAt(s + 1)
+    const next = this.branchAt(s + 1, lat)
     return next ? straight - Math.atan((next.mid - b.mid) * b.fork.side) : straight
   }
   /** What the wheels are on. */
   groundAt(s: number, lat: number): 'road' | 'grass' | 'wild' {
-    const b = this.branchAt(s), q = b ? lat * b.fork.side : 0
+    const b = this.branchAt(s, lat), q = b ? lat * b.fork.side : 0
     if (b && q > 0 && q < b.mid + b.fork.w && (!b.island || q < HALF || q > b.mid - b.fork.w)) return 'road'
     if (b && q > 0) return q < HALF ? 'road' : 'grass'
     return Math.abs(lat) <= HALF ? 'road' : Math.abs(lat) <= FENCE ? 'grass' : 'wild'
@@ -291,7 +356,7 @@ export class Track {
   /** How far out the outermost fence stands on the side of `lat`. */
   edge(s: number, lat: number): number {
     let e = FENCE
-    const b = this.branchAt(s)
+    const b = this.branchAt(s, lat)
     if (b && b.fork.side * lat > 0) e = Math.max(e, b.mid + b.fork.w + VERGE)
     for (const w of this.def.wide ?? []) {
       const d = w.side * lat > 0 ? this.into(w, s) : -1
@@ -307,7 +372,7 @@ export class Track {
   }
   /** What is down there for somebody who has left the road at this place. */
   dropAt(s: number, lat: number): Drop | undefined {
-    const b = this.branchAt(s), q = b ? lat * b.fork.side : 0
+    const b = this.branchAt(s, lat), q = b ? lat * b.fork.side : 0
     if (b?.island && b.fork.gap && q > b.island[0] - 1 && q < b.island[1] + 1) return b.fork.gap
     return Math.abs(lat) > HALF ? this.openAt(s, lat) : undefined
   }
@@ -322,9 +387,13 @@ export class Track {
   rampAt(s: number, lat = 0): number {
     for (const r of this.def.ramps) {
       const u = (this.wrapS(s) - r.at * this.len) / r.len
-      if (u > 0 && u < 1 && !!r.fork === this.offMain(s, lat)) return r.h * u * u * (3 - 2 * u) * (0.35 + 0.65 * u)
+      if (u > 0 && u < 1 && this.onIt(r, s, lat)) return r.h * u * u * (3 - 2 * u) * (0.35 + 0.65 * u)
     }
     return 0
+  }
+  /** Is a ramp on the road that `lat` belongs to? */
+  private onIt(r: { fork?: true | -1 | 1 }, s: number, lat: number) {
+    return !!r.fork === this.offMain(s, lat) && (typeof r.fork !== 'number' || r.fork * lat > 0)
   }
   /** On the side road of a fork. */
   offMain(s: number, lat: number): boolean {
@@ -332,7 +401,7 @@ export class Track {
   }
   /** Upward speed for whoever has just left the ramp behind `s`. */
   kickAt(s: number, lat = 0): number {
-    const r = this.def.ramps.find((r) => Math.abs(this.gapS(r.at * this.len + r.len, s)) < 4 && !!r.fork === this.offMain(s, lat))
+    const r = this.def.ramps.find((r) => Math.abs(this.gapS(r.at * this.len + r.len, s)) < 4 && this.onIt(r, s, lat))
     return r?.kick ?? 3
   }
   spotAt(s: number, lat = 0): Spot {
@@ -351,7 +420,7 @@ export class Track {
   /** How far the side road of a fork is above the main one; in between, the bank from one to the other. */
   private climb(s: number, lat: number): number {
     if (Math.abs(lat) <= HALF || !this.def.forks) return 0
-    const b = this.branchAt(s)
+    const b = this.branchAt(s, lat)
     if (!b?.island || !b.up) return 0
     const [from, to] = b.island
     return b.up * Math.max(0, Math.min(1, (lat * b.fork.side - from) / (to - from)))

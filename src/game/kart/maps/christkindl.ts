@@ -4,6 +4,7 @@ export const christkindl: MapDef & { id: 'christkindl' } = {
   id: 'christkindl',
   name: 'Nürnberg',
   note: 'Christkindlesmarkt in the snow. Mind nutcrackers and the river.',
+  level: 'medium',
   points: [
     [0, 0, -100], [56, 0, -102], [104, 1, -86], [108, 4, -38], [70, 7, -14], [68, 11, 26], [108, 14, 56], [108, 17, 104], [62, 18, 126],
     [8, 18, 126], [-46, 16, 122], [-98, 12, 112], [-122, 8, 66], [-88, 4, 28], [-92, 2, -16], [-136, 1, -44], [-120, 0, -92], [-58, 0, -98],

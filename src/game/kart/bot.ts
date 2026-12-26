@@ -35,13 +35,18 @@ export function think(track: Track, k: Kart, m: Mind, ms: number, level: BotLeve
     m.lane = (rnd() - 0.5) * 9
     m.laneAt = ms + 1500 + rnd() * 4000
   }
-  const reach = 6 + k.v * 0.5, fork = track.branchAt(k.s + 40)?.fork ?? track.branchAt(k.s)?.fork
-  if (fork !== m.fork) {
-    m.fork = fork
-    m.leave = !!fork && rnd() < (fork.bots ?? 0.4) && passable(track, fork, k, ms)
+  const reach = 6 + k.v * 0.5, ahead40 = track.forksAt(k.s + 40), forks = ahead40.length ? ahead40 : track.forksAt(k.s)
+  if (!m.fork || !forks.includes(m.fork)) {
+    // Of three roads each side road gets its share, the middle one the rest.
+    const roll = forks.length ? rnd() : 1
+    let sum = 0
+    const pick = forks.find((f) => roll < (sum += f.bots ?? 0.4))
+    m.leave = !!pick && passable(track, pick, k, ms)
+    m.fork = pick ?? forks[0]
   }
+  const fork = m.fork
   // The middle of the road ahead, and how far from it there is room.
-  const side = fork && m.leave ? track.branchAt(k.s + reach) : undefined
+  const side = fork && m.leave ? track.branchAt(k.s + reach, fork.side) : undefined
   const mid = side && side.fork === fork ? side.mid * fork.side : 0, room = mid && fork ? fork.w - 1.6 : 6.4
   const ahead = track.spotAt(k.s + reach), far = track.spotAt(k.s + reach + 14)
   // Take corners on the inside.

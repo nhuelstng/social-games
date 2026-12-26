@@ -1,9 +1,12 @@
 // Every course there is. To add one: describe it in a file here, append it to
 // MAPS, give it scenery in ui/kart/maps/, run the tests. See AGENTS.md.
-import { Track } from '../track'
+import { type Level, Track } from '../track'
 import { alm } from './alm'
 import { brenner } from './brenner'
 import { christkindl } from './christkindl'
+import { dungeon } from './dungeon'
+import { flipper } from './flipper'
+import { flughafen } from './flughafen'
 import { garmisch } from './garmisch'
 import { himmel } from './himmel'
 import { kasladen } from './kasladen'
@@ -16,7 +19,13 @@ import { stueberl } from './stueberl'
 import { sudhaus } from './sudhaus'
 import { wiesn } from './wiesn'
 
-export const MAPS = [alm, rauhnacht, muenchen, wiesn, garmisch, himmel, kasladen, sudhaus, stueberl, christkindl, brenner, schloss, salz, stamm] as const
+export const MAPS = [alm, rauhnacht, muenchen, wiesn, garmisch, himmel, kasladen, sudhaus, stueberl, christkindl, brenner, schloss, salz, stamm, dungeon, flipper, flughafen] as const
+/** Easiest first; the picker shows them in these groups. */
+export const LEVELS: { id: Level; name: string; note: string }[] = [
+  { id: 'simple', name: 'Simple', note: 'One road, one joke. Good for a first race.' },
+  { id: 'medium', name: 'Medium', note: 'Holes, gusts and gates. Look where you’re going.' },
+  { id: 'complex', name: 'Complex', note: 'Long, with several roads at once and no time to choose.' },
+]
 export type MapId = (typeof MAPS)[number]['id']
 export const isMapId = (x: unknown): x is MapId => MAPS.some((m) => m.id === x)
 

@@ -37,7 +37,7 @@ export function hazards(site: Site) {
       }
       if (o.wet) {
         const far = side * (FENCE + 30)
-        site.lay(Math.min(side * (FENCE - 1), far), Math.max(side * (FENCE - 1), far), -o.deep + 0.1, from, to, ripples(look.pit.water ?? '#3f9ec9'), 11)
+        site.lay(Math.min(side * (FENCE - 1), far), Math.max(side * (FENCE - 1), far), -o.deep + 0.1, from, to, ripples(look.pit.water ?? '#3f9ec9'), 11, look.pit.glow)
       }
       // Red and white along the edge, so that nobody misses that the fence is gone.
       for (let s = o.from * len, i = 0; s < o.to * len; s += 2.2, i++) {

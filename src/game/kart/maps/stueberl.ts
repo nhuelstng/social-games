@@ -4,6 +4,7 @@ export const stueberl: MapDef & { id: 'stueberl' } = {
   id: 'stueberl',
   name: 'Bräustüberl',
   note: 'Across the regulars’ table. Mind the edge, the mustard and the fist.',
+  level: 'simple',
   points: [
     [0, 0, -108], [62, 0, -110], [124, 0, -100], [146, 1, -48], [110, 2, -14], [56, 2, -24], [14, 2, -46], [-22, 2, -14], [10, 3, 26],
     [66, 3, 30], [122, 2, 48], [136, 1, 98], [86, 0, 128], [22, 0, 118], [-38, 0, 126], [-92, 0, 116], [-104, 0, 62], [-78, 0, 18],

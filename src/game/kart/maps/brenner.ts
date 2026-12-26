@@ -4,6 +4,7 @@ export const brenner: MapDef & { id: 'brenner' } = {
   id: 'brenner',
   name: 'Stau am Brenner',
   note: 'Scheiß Ösiland, sprengts euch weg! Toll gates, a very high bridge, and a jam.',
+  level: 'complex',
   points: [
     [-240, 28, -70], [-242, 28, -10], [-238, 28, 55], [-205, 29, 104], [-150, 30, 118], [-90, 30, 118], [0, 30, 118], [80, 30, 118], [150, 31, 112],
     [206, 32, 82], [236, 33, 30], [240, 33, -40], [238, 33, -120], [213, 34, -186], [160, 35, -222], [100, 35, -216], [62, 33, -172], [76, 30, -112],

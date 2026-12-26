@@ -64,8 +64,8 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
     und die Ziele (`goalsFor`) passen. Regeln: `wiesn.test.ts`.
     Was auf einer Strecke los ist, steht in `MapDef.specials` (`special.ts`). Das erste ist ihr
     Markenzeichen und kommt nur dort vor: Heuballen, Eis, Eisbachwelle, Teufelsrad, K-Punkt, Schweben,
-    Käswände, Gärbottich, Nussknacker, Faust, Stau mit Rettungsgasse, Schwanenfähre, Holzrutsche, S-Bahn. Dazu Bausteine für alle: `pads` (Schubpfeile), `roll`
-    (kommt entgegengerollt), `pendulum`, `wind`, `belt`, `toll` (Mautschranken), `blast` (Fels, der gesprengt wird). Alles rechnet in `step()` auf jedem Gerät nur
+    Käswände, Gärbottich, Nussknacker, Faust, Stau mit Rettungsgasse, Schwanenfähre, Holzrutsche, S-Bahn, Würstelspieße (`bars`), Bumper (`bumpers`), Schleudern (`launch`). Dazu Bausteine für alle: `pads` (Schubpfeile), `roll`
+    (kommt entgegengerollt), `pendulum`, `wind`, `belt`, `toll` (Mautschranken), `blast` (Fels, der gesprengt wird), `press` (stampft auf eine Spur), `plates` (Platten, die reihum wegklappen; dazwischen fällt man). Alles rechnet in `step()` auf jedem Gerät nur
     aus der Rennzeit `ms`, es geht also nichts extra über die Leitung; `aim` sagt den Bots, wo sie
     hinfahren sollen, `hazards`, was sie meiden.
     Rand und Boden: `open` = Stück ohne Zaun, wer drüberfährt, fällt; `holes` = Löcher in der Straße;
@@ -77,6 +77,10 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
     tiefer (`rise`) oder mit Abgrund dazwischen (`gap`); `bridges` = Stück, unter dem die Strecke sich selbst kreuzen darf.
     Auf einer Nebenstraße ist `lat` groß (etwa ±22): Wo man fährt und wo ihr Rand ist, sagt `track.laneAt(s, lat)`, wie hoch
     sie liegt, `spotAt(s, lat)`, was dort Boden ist, `groundAt`. Was nur auf die Hauptstraße gehört, fragt `offMain`.
+    `MapDef.level` = Stufe (`simple`, `medium`, `complex`), danach sortiert die Garage und malt das Pistenzeichen
+    (Texte in `LEVELS`, `maps/index.ts`). Schwere Strecken dürfen sich auf gleicher Höhe kreuzen: `track.crossings` findet das
+    selbst und macht die Kreuzung eben, dort gibt es keinen Zaun (`crossAt`). Je eine Nebenstraße links und rechts im selben Stück ergibt drei
+    Straßen nebeneinander; `branchAt(s, lat)` sagt, welche gemeint ist, `ramps[].fork` = -1 oder 1, auf welcher die Schanze steht.
     Zu einem Punkt im Raum kann es mehrere Straßenstücke geben (`around`); wer Abstände misst, muss auch die Höhe
     vergleichen. Bots wählen über `fork.bots` und meiden, was `passable()` gerade für zu hält.
     Neue Strecke: siehe „Neue Kart-Strecke“.
@@ -173,19 +177,19 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
 
 ## Neue Kart-Strecke
 
-1. `src/game/kart/maps/<id>.ts`: `MapDef` mit Mittellinie (`points`, Ziel am ersten Punkt),
+1. `src/game/kart/maps/<id>.ts`: `MapDef` mit Stufe (`level`), Mittellinie (`points`, Ziel am ersten Punkt),
    Schanzen (`kick` = Absprung nach oben, für echte Sprünge), Kisten- und Blumenreihen, optional jemand, der die Straße quert,
    mindestens je ein `open`, `wide` und `soft`, und `specials`: zuerst etwas, das es nur hier gibt, dann Bausteine (neue Art: in `special.ts` Regel, `aim` und Test, in
    `ui/kart/specials.ts` das Modell, in `RaceView.tsx` Klang und Ausruf für ihren Moment). In
    `maps/index.ts` an `MAPS` anhängen.
 2. `src/ui/kart/maps/<id>.ts`: `MapLook` mit Farben, Licht, Hügeln, Seen, dem Aussehen von `soft`, `wild` (Gelände), `pit` (Abgrund),
-   bei Bedarf `hole`, `roller`, `pendulum`, und `decor(site)`; in
+   bei Bedarf `hole`, `roller`, `pendulum`, `bar`, `press`, `plates`, `bumper`, `launch`, und `decor(site)`; in
    `LOOKS` eintragen (fehlt es, meckert `tsc`). `site` kennt `place` (ein Modell an der
    Straße), `street` (Häuserzeile, lässt aus, was nicht passt), `scatter` + `beside`/`row` (viele Kopien), `crowd`, `sign`, `tunnel`, `band`,
    `put`, `tick`. Alles in Streckenkoordinaten: `f` = Anteil der Runde, `lat` = Meter
    rechts der Mitte. `place` misst ab dem äußersten Zaun, `placeAt` von der Mitte (für Nebenstraßen und Inseln),
    `tube` baut einen Tunnel über Haupt- oder Nebenstraße. Großes zuerst, Bewuchs zuletzt. `frost` legt Schnee auf alles,
-   `road.paint` malt einen eigenen Belag, `land.floor` einen Boden statt Wiese, `sky.ts` hat Sterne, Mond, Schneefall und Lichter.
+   `road.paint` malt einen eigenen Belag, `road.plaza` die Kreuzung, `lakes[].dug` gräbt einem See seine Mulde, `pit.glow` lässt den Abgrund leuchten, `land.floor` einen Boden statt Wiese, `sky.ts` hat Sterne, Mond, Schneefall und Lichter.
 3. `npm test`: beide `maps.test.ts` prüfen jede Strecke in `MAPS` von selbst (Kurven weit genug,
    Bots kommen rum und fallen kaum, es gibt immer einen Weg vorbei, jede Schanze trägt, nichts steht auf der Straße, leicht genug fürs
    Handy) und sagen, an welcher Stelle der Runde etwas nicht passt.

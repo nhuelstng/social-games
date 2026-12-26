@@ -304,14 +304,57 @@ body:has(.kt-screen) {
 }
 .kt-maps {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 8px;
+  gap: 18px;
 }
 .kt-maps > .kt-label {
+  margin-bottom: -12px;
+}
+.kt-level {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+.kt-level p {
   grid-column: 1 / -1;
-  margin-bottom: -3px;
+  display: grid;
+  grid-template-columns: 24px 1fr;
+  align-items: center;
+  column-gap: 9px;
+  margin: 0;
+}
+.kt-level p b {
+  font-family: var(--display);
+  font-size: 25px;
+  line-height: 1.1;
+}
+.kt-level p small {
+  grid-column: 2;
+  font-size: 15px;
+}
+.kt-level p .kt-mark {
+  width: 24px;
+  height: 24px;
+}
+/* Piste signs, with a light rim so they show on any card. */
+.kt-mark {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  overflow: visible;
+  stroke: #fff;
+  stroke-width: 1.8;
+}
+.kt-mark.simple {
+  fill: #1663b8;
+}
+.kt-mark.medium {
+  fill: #c4202c;
+}
+.kt-mark.complex {
+  fill: #14161c;
 }
 .kt-maps button {
+  position: relative;
   container-type: inline-size;
   display: flex;
   flex-direction: column;
@@ -325,13 +368,22 @@ body:has(.kt-screen) {
   font-size: 15px;
   line-height: 1.2;
 }
-.kt-maps svg {
+.kt-maps button > .kt-mark {
+  position: absolute;
+  top: 7px;
+  left: 7px;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  border: 0;
+}
+.kt-maps button > svg:not(.kt-mark) {
   width: 100%;
   height: 66px;
   margin-bottom: 5px;
   border-bottom: 2px solid var(--cobalt);
 }
-.kt-maps path {
+.kt-maps button > svg:not(.kt-mark) path {
   fill: none;
   stroke: var(--lime);
   stroke-width: 13;
@@ -339,20 +391,20 @@ body:has(.kt-screen) {
   paint-order: stroke;
   filter: drop-shadow(0 0 3px rgba(18, 48, 92, 0.9));
 }
-.kt-maps path.finish {
+.kt-maps button > svg:not(.kt-mark) path.finish {
   stroke: var(--ox);
   stroke-width: 8;
 }
-.kt-maps :is(b, small) {
+.kt-maps button > :is(b, small) {
   padding-inline: 10px;
 }
-.kt-maps b {
+.kt-maps button > b {
   font-family: var(--display);
   /* Neuschwanstein is a long word. */
   font-size: min(23px, 13cqi);
   line-height: 1.1;
 }
-.kt-maps small {
+.kt-maps button > small {
   font-size: 15px;
 }
 .kt-maps button[aria-checked='true'] {

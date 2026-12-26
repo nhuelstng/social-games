@@ -17,7 +17,7 @@ export function roads(site: Site, top: THREE.Material, verge: THREE.Material, ra
 
 function fork(site: Site, f: Fork, top: THREE.Material, verge: THREE.Material, rail: THREE.Material, posts: Spot3[]) {
   const { track } = site, { side } = f, step = track.len / track.n, { from, to } = f
-  const at = (i: number) => track.branchAt(i * step) ?? { mid: HALF - f.w, island: null, fork: f, up: 0 }
+  const at = (i: number) => track.branchAt(i * step, side) ?? { mid: HALF - f.w, island: null, fork: f, up: 0 }
   /** A ribbon between two distances on this side, whichever way round that is. */
   const strip = (a: (i: number) => number, b: (i: number) => number, y: number | ((far: number) => number), a0: number, b0: number, m: THREE.Material, cast = false, every = 1) => {
     const up = (u: number) => (typeof y === 'function' ? y(side > 0 ? u : 1 - u) : y), p = (i: number) => side * a(i), q = (i: number) => side * b(i)
@@ -37,7 +37,7 @@ function fork(site: Site, f: Fork, top: THREE.Material, verge: THREE.Material, r
     if (!track.bridgeAt(((from + to) / 2) * track.len)) for (const n of [0, 1]) strip((i) => isle(i)[n], (i) => isle(i)[n], (u) => (u ? 0 : -down), a0, b0, wall)
     if (f.gap.wet) {
       const p = (i: number) => side * (isle(i)[0] - 1.5), q = (i: number) => side * (isle(i)[1] + 1.5), paint = ripples(site.look.pit.water ?? '#3f9ec9')
-      side > 0 ? site.lay(p, q, -f.gap.deep + 0.1, a0, b0, paint, 11) : site.lay(q, p, -f.gap.deep + 0.1, a0, b0, paint, 11)
+      side > 0 ? site.lay(p, q, -f.gap.deep + 0.1, a0, b0, paint, 11, site.look.pit.glow) : site.lay(q, p, -f.gap.deep + 0.1, a0, b0, paint, 11, site.look.pit.glow)
     }
     const marks: [Spot3[], Spot3[]] = [[], []]
     for (let s = a0 * track.len, i = 0; s < b0 * track.len; s += 2.2, i++)
@@ -89,12 +89,21 @@ function bridges(site: Site) {
   for (const b of track.def.bridges ?? []) {
     /** Each strip of road that hangs in the air: usually one, two beside the gap of a fork, three where a side road climbs. */
     const strips = (i: number): [number, number][] => {
-      const s = i * step, f = track.branchAt(s), lo = -track.edge(s, -1) - 0.4, hi = track.edge(s, 1) + 0.4
-      if (!f?.island) return [[lo, hi], [hi, hi], [hi, hi]]
-      const [a, c] = f.island.map((q) => q * f.fork.side).sort((p, q) => p - q)
-      return f.fork.gap ? [[lo, a], [c, hi], [hi, hi]] : [[lo, a], [a, c], [c, hi]]
+      const s = i * step, lo = -track.edge(s, -1) - 0.4, hi = track.edge(s, 1) + 0.4, out: [number, number][] = []
+      let from = lo
+      for (const side of [-1, 1]) {
+        const f = track.branchAt(s, side)
+        if (!f?.island) continue
+        const [a, c] = f.island.map((q) => q * side).sort((p, q) => p - q)
+        out.push([from, a])
+        if (!f.fork.gap) out.push([a, c])
+        from = c
+      }
+      out.push([from, hi])
+      while (out.length < 5) out.push([hi, hi])
+      return out
     }
-    const beside = (track.def.forks ?? []).filter((f) => (f.gap || f.rise) && f.to > b.from && f.from < b.to), count = beside.some((f) => !f.gap) ? 3 : beside.length ? 2 : 1
+    const beside = (track.def.forks ?? []).filter((f) => (f.gap || f.rise) && f.to > b.from && f.from < b.to), count = 1 + beside.reduce((n, f) => n + (f.gap ? 1 : 2), 0)
     for (let n = 0; n < count; n++) {
       for (const e of [0, 1]) site.strip(site.ribbon((i) => strips(i)[n][e], (i) => strips(i)[n][e], (u) => (u ? 0 : -DECK), 10, b.from, b.to), face)
       site.strip(site.ribbon((i) => strips(i)[n][0], (i) => strips(i)[n][1], -DECK, 10, b.from, b.to), dark)

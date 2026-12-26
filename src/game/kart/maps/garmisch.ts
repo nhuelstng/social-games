@@ -4,6 +4,7 @@ export const garmisch: MapDef & { id: 'garmisch' } = {
   id: 'garmisch',
   name: 'Garmisch',
   note: 'Up the gorge, along the windy ridge, off the ski jump.',
+  level: 'medium',
   points: [
     [0, 2, -112], [62, 2, -114], [118, 4, -98], [136, 8, -48], [104, 13, -10], [124, 19, 38], [112, 26, 92], [62, 32, 116], [8, 36, 104],
     [-40, 34, 62], [-78, 23, 20], [-114, 12, -20], [-146, 4, -56], [-134, 2, -104], [-72, 2, -114],

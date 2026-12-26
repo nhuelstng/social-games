@@ -4,6 +4,7 @@ export const alm: MapDef & { id: 'alm' } = {
   id: 'alm',
   name: 'Almabtrieb',
   note: 'Village, lake and pasture. Mind the cows, the bales and the cliff.',
+  level: 'simple',
   scale: 1.4,
   points: [
     [0, 0, 62], [-50, 0, 64], [-96, 2, 46], [-112, 6, 6], [-80, 11, -22], [-98, 16, -62], [-58, 20, -96], [-6, 17, -82],
