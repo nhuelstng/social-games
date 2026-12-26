@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useMemo, useState } from 'react'
+import { type CSSProperties, type ReactNode, useEffect, useMemo, useState } from 'react'
 import { type Card, isTrump, suitOf } from '../../game/schafkopf/cards'
 import { sameContract, trumpRule } from '../../game/schafkopf/schafkopf'
 import type { Contract, HandView, Kind, SkIntent, SkView } from '../../game/schafkopf/types'
@@ -86,7 +86,7 @@ function Seat({ pos, id, view, hand, token, send }: { pos: Pos; id: string; view
   const bid = bidLabel(hand, id)
   return (
     <div className={`sk-seat ${pos} ${turn ? 'turn' : ''} ${p?.connected === false ? 'offline' : ''}`}>
-      <div className="sk-backs">
+      <div className="sk-backs" style={{ '--n': hand.counts[id] || 2.6 } as CSSProperties}>
         {Array.from({ length: hand.counts[id] ?? 0 }, (_, i) => (
           <CardBack key={i} />
         ))}

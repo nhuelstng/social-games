@@ -50,6 +50,10 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
   einladen und Reloads automatisch rejoinen. Schafkopf (`ui/schafkopf/`):
   Wirtsstube-Look (Entwurf B1 + Wirtshausschild „Eisenring mit Sau“, siehe
   `proposals/schafkopf/`), ab 900px Desktop-Layout mit Tafel und Spielzettel.
+  Startmenü (`Menu.tsx`, `clockwork.ts`, `stube.tsx`): geschnitztes Uhrenhaus in der
+  Stube. Das Uhrwerk ist ein echtes Räderwerk (Federhaus → Mittelrad → Hemmung →
+  Pendel), alle Winkel folgen aus einem Schlag pro Sekunde; Zähnezahlen, Modul und
+  Positionen nur zusammen ändern.
 - `window.__sg` – Automations-Hook (`snapshot()`, `send(intent)`) für E2E und
   den MCP-Server; zeigt nur, was der Spieler ohnehin sieht.
 

@@ -52,6 +52,12 @@ export function App() {
     return () => removeEventListener('hashchange', onHash)
   }, [active])
 
+  // The browser's own bars match the room: wood for the menu and Schafkopf, night for Imposter.
+  const night = !menu && (active?.game ?? game) !== 'schafkopf'
+  useEffect(() => {
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', night ? '#1a2233' : '#3a2a20')
+  }, [night])
+
   // Automation hook for e2e tests and the agent MCP server (mcp-server/). It only
   // exposes what this player can already see, and sends intents like a tap would.
   useEffect(() => {

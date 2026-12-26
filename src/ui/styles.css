@@ -18,6 +18,8 @@
   --shadow: 2px 4px 0 rgba(0, 0, 0, 0.35);
   --safe-b: env(safe-area-inset-bottom, 0px);
   --safe-t: env(safe-area-inset-top, 0px);
+  /* wood panelling of the Wirtsstube, shared by the menu and the Schafkopf screens */
+  --planks: repeating-linear-gradient(90deg, #3a2a20 0 46px, #33251c 46px 48px, #4b3627 48px 49px, #3a2a20 49px 94px, #2e2119 94px 96px);
   color-scheme: dark;
 }
 
@@ -41,6 +43,11 @@ body {
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior: none;
+}
+
+/* The same wood behind the page, so overscroll and browser bars never show an edge. */
+body:has(.cw-screen, .sk-screen, .sk-home) {
+  background: var(--planks);
 }
 
 button {
@@ -780,79 +787,70 @@ button.slip:active:not(:disabled) {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 14px;
-  padding: calc(22px + var(--safe-t)) 20px calc(22px + var(--safe-b));
-  background: radial-gradient(120% 70% at 50% 38%, #26334f 0%, var(--night) 55%, #131a28 100%);
+  gap: 12px;
+  padding: calc(56px + var(--safe-t)) 20px calc(58px + var(--safe-b));
+  background:
+    radial-gradient(90% 60% at 50% 36%, rgba(226, 150, 84, 0.28), transparent),
+    var(--planks);
   -webkit-tap-highlight-color: transparent;
 }
-.cw-sky {
+.cw-stube {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  overflow: hidden;
 }
-.cw-star {
+.cw-bunting {
   position: absolute;
-  border-radius: 50%;
-  background: var(--moon);
-  opacity: 0.55;
-}
-.cw-star.tw {
-  animation: cw-tw 4s ease-in-out infinite;
-}
-@keyframes cw-tw {
-  50% {
-    opacity: 0.1;
-  }
-}
-.cw-crescent {
-  position: absolute;
-  left: max(18px, calc(50% - 560px));
-  top: calc(26px + var(--safe-t));
-  width: 46px;
-  height: 46px;
-  border-radius: 50%;
-  box-shadow: inset -11px 5px 0 0 var(--moon);
-  transform: rotate(-20deg);
-}
-.cw-mist {
-  position: absolute;
-  left: -50%;
-  width: 200%;
-  height: 140px;
-  pointer-events: none;
-  will-change: transform;
-  background: radial-gradient(closest-side, rgba(201, 194, 178, 0.1), transparent) 0 0 / 520px 140px repeat-x;
-  animation: cw-drift 70s linear infinite alternate;
-}
-.cw-mist.back {
-  top: 30%;
-  opacity: 0.9;
-}
-.cw-mist.front {
-  bottom: 26%;
-  opacity: 0.7;
-  animation-duration: 55s;
-  animation-direction: alternate-reverse;
-  z-index: 3;
-}
-@keyframes cw-drift {
-  to {
-    transform: translateX(25%);
-  }
-}
-.cw-hills {
-  position: absolute;
+  top: var(--safe-t);
   left: 0;
-  right: 0;
-  bottom: 0;
-  height: 22vh;
 }
-.cw-hills svg {
+.cw-window,
+.cw-stube .sk-w {
+  display: none;
+}
+.cw-table {
   position: absolute;
-  bottom: 0;
-  width: 100%;
-  height: 100%;
+  inset: auto 0 0;
+  height: calc(44px + var(--safe-b));
+  border-top: 7px solid #a97b41;
+  background: conic-gradient(from 45deg, #e9e1cc 0 25%, #5b7bb0 0 50%, #e9e1cc 0 75%, #5b7bb0 0) 50% 0 / 24px 24px;
+  box-shadow: 0 -4px 0 rgba(0, 0, 0, 0.25);
+}
+.cw-table svg {
+  position: absolute;
+  bottom: calc(100% + 5px);
+}
+.cw-mug {
+  left: max(10px, calc(50% - 330px));
+  width: 36px;
+}
+.cw-pretzel {
+  right: max(8px, calc(50% - 340px));
+  width: 56px;
+}
+@media (max-height: 800px) and (max-width: 899px) {
+  .cw-table svg {
+    display: none;
+  }
+}
+@media (min-width: 1000px) {
+  .cw-window {
+    display: block;
+    position: absolute;
+    left: calc(25% - 180px);
+    top: 20%;
+    width: 240px;
+  }
+  .cw-stube .sk-w {
+    display: block;
+    position: absolute;
+    right: calc(25% - 180px);
+    top: 38%;
+  }
+  .cw-stube .sk-w svg {
+    width: 240px;
+    height: auto;
+  }
 }
 .cw-title {
   position: relative;
@@ -865,8 +863,9 @@ button.slip:active:not(:disabled) {
 }
 
 .cw-clock {
-  --s: min(92vw, 520px, calc(100dvh - 350px));
-  margin-top: calc(var(--s) * 0.04);
+  --s: min(88vw, 520px, max(220px, calc((100dvh - 424px) / 1.2)));
+  /* room for the gable */
+  margin-top: calc(var(--s) * 0.19);
   position: relative;
   z-index: 2;
   width: var(--s);
@@ -888,50 +887,20 @@ button.slip:active:not(:disabled) {
   height: 100%;
   overflow: visible;
 }
-.cw-g {
+.cw-part {
   position: absolute;
   will-change: transform;
-  animation: cw-spin var(--d) linear infinite;
 }
-.cw-g.rev {
-  animation-direction: reverse;
-}
-.cw-g.tick {
-  animation-timing-function: steps(var(--steps));
-}
-.cw-g svg {
+.cw-part svg {
   display: block;
   width: 100%;
   height: 100%;
   overflow: visible;
 }
-@keyframes cw-spin {
-  from {
-    transform: rotate(var(--o, 0deg));
-  }
-  to {
-    transform: rotate(calc(var(--o, 0deg) + 360deg));
-  }
-}
-.cw-anchor {
-  position: absolute;
-  will-change: transform;
-  transform-origin: 50% 10%;
-  animation: cw-rock 2s ease-in-out infinite alternate;
-}
-@keyframes cw-rock {
-  from {
-    transform: rotate(-9deg);
-  }
-  to {
-    transform: rotate(9deg);
-  }
-}
 .cw-seconds {
   position: absolute;
   inset: 0;
   will-change: transform;
-  animation: cw-spin 60s steps(60) infinite;
   pointer-events: none;
 }
 .cw-seconds svg {
@@ -992,9 +961,10 @@ button.slip:active:not(:disabled) {
 }
 .cw-slot.game .cw-face {
   background: var(--paper);
+  border: 2px solid var(--ember);
 }
 .cw-slot.sealed .cw-face {
-  background: var(--l3);
+  background: #8a6238;
 }
 
 .cw-info {
@@ -1006,7 +976,8 @@ button.slip:active:not(:disabled) {
   gap: 8px;
   text-align: center;
   align-items: center;
-  min-height: 248px;
+  min-height: 232px;
+  margin-top: 6px;
 }
 .cw-info h2 {
   font-size: 36px;
@@ -1032,21 +1003,26 @@ button.slip:active:not(:disabled) {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cw-g,
-  .cw-anchor,
-  .cw-seconds,
-  .cw-mist,
-  .cw-star.tw,
   .cw-hand.nod {
-    animation: none !important;
+    animation: none;
   }
 }
-.cw-paused .cw-g,
-.cw-paused .cw-anchor,
-.cw-paused .cw-seconds,
-.cw-paused .cw-mist,
-.cw-paused .cw-star {
-  animation-play-state: paused;
+
+@media (max-height: 720px) {
+  .cw-screen {
+    padding-block: calc(44px + var(--safe-t)) calc(38px + var(--safe-b));
+    gap: 6px;
+  }
+  .cw-title {
+    font-size: 24px;
+    line-height: 1.2;
+  }
+  .cw-clock {
+    --s: min(88vw, max(200px, calc((100dvh - 350px) / 1.2)));
+  }
+  .cw-table {
+    height: calc(26px + var(--safe-b));
+  }
 }
 
 .back-link {

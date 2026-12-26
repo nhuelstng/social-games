@@ -12,17 +12,17 @@
   --bw: 22px; /* card backs */
   position: relative;
   min-height: 100dvh;
-  max-width: 520px;
-  margin: 0 auto;
+  /* one column in the middle, but the wood fills the window */
+  --side: max(12px, calc(50% - 248px));
   display: flex;
   flex-direction: column;
-  padding: calc(10px + var(--safe-t)) 12px calc(12px + var(--safe-b));
+  padding: calc(10px + var(--safe-t)) var(--side) calc(12px + var(--safe-b));
   color: var(--paper);
   isolation: isolate;
   overflow: clip;
   background:
     linear-gradient(to bottom, transparent 0 var(--rail), #1f1712 var(--rail) calc(var(--rail) + 8px), transparent 0),
-    repeating-linear-gradient(90deg, #3a2a20 0 46px, #33251c 46px 48px, #4b3627 48px 49px, #3a2a20 49px 94px, #2e2119 94px 96px);
+    var(--planks);
 }
 .sk-screen::after {
   content: '';
@@ -30,12 +30,7 @@
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background:
-    radial-gradient(ellipse at 50% 55%, rgba(241, 227, 192, 0.14), transparent 60%),
-    linear-gradient(transparent 70%, rgba(0, 0, 0, 0.35));
-}
-body:has(.sk-screen) {
-  background: var(--wood-d, #2b1f19);
+  background: radial-gradient(ellipse at 50% 55%, rgba(241, 227, 192, 0.14), transparent 60%);
 }
 
 /* ---------- top bar + wall ---------- */
@@ -288,13 +283,14 @@ body:has(.sk-screen) {
   content: '';
   position: absolute;
   left: 50%;
-  top: 0;
-  bottom: 0;
+  /* hangs over the near edge of the table; `round` keeps every Raute whole */
+  top: 4px;
+  bottom: -12px;
   width: 46%;
   transform: translateX(-50%);
-  background: conic-gradient(from 45deg, #e9e1cc 0 25%, #7f97bb 0 50%, #e9e1cc 0 75%, #7f97bb 0) 0 0 / 18px 18px;
-  box-shadow: inset 0 0 0 6px #e9e1cc;
-  opacity: 0.72;
+  border: 6px solid #b9ae98;
+  background: conic-gradient(from 45deg, #bfb49e 0 25%, #74839c 0 50%, #bfb49e 0 75%, #74839c 0) 0 0 / 18px 18px round padding-box;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35);
 }
 .sk-surface::after {
   content: '';
@@ -341,8 +337,9 @@ body:has(.sk-screen) {
 }
 .sk-seat.left .sk-backs,
 .sk-seat.right .sk-backs {
+  /* turned a quarter: make room for the length of the fan (--n cards), not its width */
   transform: rotate(90deg);
-  margin: calc(var(--bw) * 0.5) 0;
+  margin: calc(var(--bw) * (var(--n) * 0.38 - 0.98) / 2 + 1px) 0;
 }
 .sk-tag,
 .sk-my-seat {
@@ -806,8 +803,8 @@ body:has(.sk-screen) {
 .sk-actions {
   position: sticky;
   bottom: 0;
-  margin: 0 -12px;
-  padding: 26px 12px calc(6px + var(--safe-b));
+  margin: 0 calc(var(--side) * -1);
+  padding: 26px var(--side) calc(6px + var(--safe-b));
   background: linear-gradient(transparent, rgba(31, 23, 18, 0.96) 40%);
   z-index: 4;
 }
@@ -832,7 +829,7 @@ body:has(.sk-screen) {
 .sk-home {
   background:
     linear-gradient(to bottom, transparent 0 150px, #1f1712 150px 158px, transparent 0),
-    repeating-linear-gradient(90deg, #3a2a20 0 46px, #33251c 46px 48px, #4b3627 48px 49px, #3a2a20 49px 94px, #2e2119 94px 96px);
+    var(--planks);
 }
 .sk-home-wall {
   position: absolute;
@@ -871,7 +868,7 @@ body:has(.sk-screen) {
     --tw: 80px;
     --hw: 96px;
     --bw: 30px;
-    max-width: none;
+    --side: 12px;
     padding: 16px 28px 20px;
     display: grid;
     column-gap: 28px;
@@ -919,7 +916,7 @@ body:has(.sk-screen) {
     align-self: stretch;
   }
   .sk-table {
-    min-height: clamp(380px, calc(100dvh - 480px), 620px);
+    min-height: 270px;
     margin-top: 14px;
   }
   .sk-surface::before {
@@ -946,7 +943,7 @@ body:has(.sk-screen) {
   .sk-phase-bid .sk-table,
   .sk-phase-knock .sk-table {
     flex: 1;
-    min-height: clamp(300px, calc(100dvh - 640px), 520px);
+    min-height: 230px;
   }
   .sk-hand-card:not(:disabled):hover {
     translate: 0 -14px;
@@ -1116,7 +1113,7 @@ body:has(.sk-screen) {
   .sk-home {
     background:
       linear-gradient(to bottom, transparent 0 190px, #1f1712 190px 198px, transparent 0),
-      repeating-linear-gradient(90deg, #3a2a20 0 46px, #33251c 46px 48px, #4b3627 48px 49px, #3a2a20 49px 94px, #2e2119 94px 96px);
+      var(--planks);
   }
   .sk-home-sign {
     width: 160px;
@@ -1147,4 +1144,63 @@ body:has(.sk-screen) {
   align-self: flex-start;
   min-height: 34px;
   font-size: 13.5px;
+}
+
+/* ---------- short windows: shrink the room so the table and the hand still fit ---------- */
+
+@media (max-height: 770px) and (max-width: 899px) {
+  .sk-screen {
+    --tw: 50px;
+  }
+  .sk-table {
+    min-height: 288px;
+  }
+  .sk-seat.top {
+    flex-direction: row;
+    max-width: 90%;
+  }
+  .sk-phase-bid .sk-table,
+  .sk-phase-knock .sk-table {
+    min-height: 190px;
+  }
+  .sk-hand {
+    margin-top: 16px;
+  }
+}
+@media (max-height: 900px) and (min-width: 900px) {
+  .sk-screen {
+    --rail: 134px;
+    --tw: 60px;
+    --hw: 78px;
+    --bw: 24px;
+    padding-block: 12px;
+    grid-template-rows: auto 96px 1fr;
+  }
+  .sk-wall {
+    height: 96px;
+  }
+  .sk-wall .sk-w:not(.sk-sign) svg {
+    transform: scale(0.95);
+  }
+  .sk-sign svg {
+    width: 92px;
+    height: 94px;
+  }
+  .sk-phase-bid .sk-table,
+  .sk-phase-knock .sk-table {
+    min-height: 190px;
+  }
+}
+/* Pass and Play stay in reach when the bidding panel is taller than the window */
+.sk-bid > .sk-ask-row {
+  position: sticky;
+  bottom: 0;
+  padding: 6px 0;
+  background: #211812;
+  z-index: 2;
+}
+@media (max-width: 380px) {
+  .sk-screen {
+    --hw: 60px;
+  }
 }

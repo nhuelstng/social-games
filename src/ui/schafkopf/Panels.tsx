@@ -75,6 +75,7 @@ export function MiniSlate({ view }: { view: SkView }) {
 export function Note({ view, hand, send }: { view: SkView; hand: HandView; send: (i: SkIntent) => void }) {
   const c = hand.contract
   const isHost = view.me === view.hostId
+  const first = hand.seats[(hand.dealer + 1) % 4]
   return (
     <aside className="sk-side sk-note" aria-label="This game">
       {c ? (
@@ -100,7 +101,7 @@ export function Note({ view, hand, send }: { view: SkView; hand: HandView; send:
         <>
           <h3>{hand.phase === 'knock' ? 'Knocking' : 'Bidding'}</h3>
           <p className="sk-called">
-            <span>{nameOf(view, hand.seats[(hand.dealer + 1) % 4])} speaks first.</span>
+            <span>{first === view.me ? 'You speak' : `${nameOf(view, first)} speaks`} first.</span>
           </p>
         </>
       )}
