@@ -1,0 +1,70 @@
+/* Oane geht no: dark panelling, bottle-green wall, one lamp. Bierdeckel for paper.
+   Only what the name screen needs; the rest is in boazn.css. */
+.bz-home,
+.bz-room {
+  --wall: #22362b;
+  --wall-d: #17251d;
+  --wood: #5a3320;
+  --wood-d: #38200f;
+  --wood-l: #7d4a2b;
+  --lamp: #f2b84b;
+  --mat: #f3e6c8;
+  --red: #b3261e;
+  --bz-ink: #2b1a12;
+
+  --moon: #f7dfa6;
+  --soft: #d9ccae;
+  --muted: #b9ab8c;
+  --l1: var(--wall-d);
+  --l3: var(--wood);
+  --ember: var(--lamp);
+  --paper: var(--mat);
+  --paper-ink: var(--bz-ink);
+  background:
+    radial-gradient(ellipse 90% 460px at 50% 0, rgba(242, 184, 75, 0.3), transparent),
+    var(--wall);
+}
+.bz-home .btn,
+.bz-room .btn {
+  clip-path: none;
+  border-radius: 10px;
+}
+.bz-home .form-error {
+  color: #ffb199;
+}
+.bz-home .content {
+  padding-bottom: 230px;
+}
+.bz-face {
+  display: block;
+  overflow: visible;
+}
+.bz-stube {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.bz-stube .three {
+  position: absolute;
+  bottom: 52px;
+  left: 50%;
+  width: min(420px, 100%);
+  transform: translateX(-50%);
+  display: flex;
+  justify-content: space-around;
+}
+.bz-stube .bz-face {
+  width: 30%;
+}
+.bz-stube .bar {
+  position: absolute;
+  inset: auto 0 0;
+  height: 60px;
+  background: linear-gradient(var(--wood-l) 0 10px, var(--wood) 10px);
+  box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.4);
+}
+.bz-is-lobby .bz-stube {
+  display: none;
+}
