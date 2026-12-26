@@ -9,9 +9,10 @@ import { Garage } from './Garage'
 import { loadFont } from './kit'
 import { RaceView } from './RaceView'
 import { Pic } from './Pic'
-import { assign, type Binding, loadBindings, pads, saveBindings, settle } from './hands'
+import { assign, type Binding, hasTouch, loadBindings, pads, saveBindings, settle } from './hands'
 import { HandsList } from './Hands'
 import { seatsOf } from './Seats'
+import { StickSide } from './Stick'
 import { Volume } from './Volume'
 import { clock } from './words'
 import './kart.css'
@@ -124,6 +125,7 @@ export default function KartRoom({ code, session, snap, onLeave }: Props) {
                 Controls
               </button>
             )}
+            {hasTouch() && <StickSide />}
             <Volume />
             <button className="kt-btn quiet" onClick={onLeave}>
               {isHost ? 'Close the room' : 'Leave the room'}

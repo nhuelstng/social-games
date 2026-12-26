@@ -9,6 +9,7 @@ import { type KartIntent, type KartView, ownerOf, type Race, seatOf } from '../.
 import type { Session } from '../../net/session'
 import { sound } from './audio'
 import { Controls, type Device } from './input'
+import { type Side, useStickSide } from './Stick'
 import { useSound } from './Volume'
 import { loadFont, rng } from './kit'
 import { outline } from './outline'
@@ -100,6 +101,7 @@ export function RaceView({ session, view, race, bindings, onMenu }: { session: S
   const [hands, setHands] = useState<{ device: Device; half: KeyHalf }[]>([])
   const [shouts, setShouts] = useState<(Shout | null)[]>([])
   const { muted } = useSound()
+  const side = useStickSide()
   const bindingsRef = useRef(bindings)
   bindingsRef.current = bindings
   const rebind = useRef(() => {})
@@ -421,11 +423,8 @@ export function RaceView({ session, view, race, bindings, onMenu }: { session: S
           }
           if (knob) {
             const s = ctl.stick
-            knob.hidden = !s
-            if (s) {
-              knob.style.transform = `translate(${s.x}px,${s.y}px)`
-              ;(knob.firstElementChild as HTMLElement).style.transform = `translate(${s.dx}px,${s.dy}px)`
-            }
+            knob.classList.toggle('held', !!s)
+            ;(knob.firstElementChild as HTMLElement).style.transform = s ? `translate(${s.dx}px,${s.dy}px)` : ''
           }
           return it
         })
@@ -521,7 +520,7 @@ export function RaceView({ session, view, race, bindings, onMenu }: { session: S
   )
 
   return (
-    <div className={`kt-race ${count > 1 ? 'split' : ''} ${over ? 'over' : ''}`} ref={box}>
+    <div className={`kt-race stick-${side} ${count > 1 ? 'split' : ''} ${over ? 'over' : ''}`} ref={box}>
       {rects.slice(0, count).map((rect, n) => (
         <Pane
           key={n}
@@ -534,6 +533,7 @@ export function RaceView({ session, view, race, bindings, onMenu }: { session: S
           shout={shouts[n] ?? null}
           device={hands[n]?.device ?? 'keys'}
           half={hands[n]?.half ?? 'all'}
+          side={side}
           ready={ready}
           tools={n === (count > 1 && wide ? 1 : 0) ? tools : null}
         />
@@ -575,11 +575,13 @@ interface PaneProps {
   shout: Shout | null
   device: Device
   half: KeyHalf
+  /** Where the steering stick is, for touch. */
+  side: Side
   ready: boolean
   tools: ReactNode
 }
 /** One driver's part of the screen: everything that is drawn over their picture. */
-function Pane({ rect, els, race, racer, split, hud, shout, device, half, ready, tools }: PaneProps) {
+function Pane({ rect, els, race, racer, split, hud, shout, device, half, side, ready, tools }: PaneProps) {
   const watching = racer < 0, me = race.racers[racer], over = race.results !== null
   const rollIcon = hud.item === 'rolling' ? ITEMS[Math.floor(hud.ms / 90 + 1e6) % ITEMS.length].id : hud.item
   const full = hud.item && hud.item !== 'rolling' ? ITEMS[itemIndex(hud.item)] : null
@@ -639,11 +641,13 @@ function Pane({ rect, els, race, racer, split, hud, shout, device, half, ready, 
           </button>
         </div>
       )}
-      <div ref={(e) => void (els.knob = e)} className="kt-stick" hidden>
-        <i />
-      </div>
+      {!over && !watching && (
+        <div ref={(e) => void (els.knob = e)} className="kt-stick" aria-hidden>
+          <i />
+        </div>
+      )}
 
-      {ready && hud.count === null && hud.ms < 0 && !watching && <Briefing device={device} half={half} />}
+      {ready && hud.count === null && hud.ms < 0 && !watching && <Briefing device={device} half={half} side={side} />}
       {hud.count !== null && !over && (
         <div className="kt-count" key={hud.count} role="status">
           {['Auf geht’s!', 'Drei', 'Zwoa', 'Oans'][hud.count]}
@@ -657,7 +661,7 @@ function Pane({ rect, els, race, racer, split, hud, shout, device, half, ready, 
       {hud.padGone && !over && !hud.finished ? (
         <div className="kt-shout">Gamepad lost. Press a button on it, or choose something else in the menu.</div>
       ) : (
-        hud.idle && !hud.count && <div className="kt-shout">{device === 'keys' && half && half !== 'all' ? `Hold ${LAYOUTS[half].up} to drive` : GO[device]}</div>
+        hud.idle && !hud.count && <div className="kt-shout">{device === 'keys' && half && half !== 'all' ? `Hold ${LAYOUTS[half].up} to drive` : device === 'touch' ? `Push your ${side} thumb forward to drive` : GO[device]}</div>
       )}
       {hud.wrongWay && !hud.finished && <div className="kt-shout big">Umdrehn!</div>}
       {hud.finished && !over && <div className="kt-note">You came in {place(hud.place)}. Waiting for the others to get home.</div>}
@@ -666,13 +670,14 @@ function Pane({ rect, els, race, racer, split, hud, shout, device, half, ready, 
   )
 }
 
-const GO: Record<Device, string> = { touch: 'Push your left thumb forward to drive', keys: 'Hold ↑ to drive', pad: 'Hold the right trigger to drive' }
+const GO = { keys: 'Hold ↑ to drive', pad: 'Hold the right trigger to drive' }
 
-export function Briefing({ device, half }: { device: Device; half: KeyHalf }) {
+export function Briefing({ device, half, side }: { device: Device; half: KeyHalf; side: Side }) {
+  const [steers, drifts] = side === 'left' ? ['Left', 'Right'] : ['Right', 'Left']
   const keys = half && half !== 'all' ? LAYOUTS[half] : { ...LAYOUTS.arrows, drift: 'Shift', item: 'Space' }
   const rows =
     device === 'touch'
-      ? [['Left thumb', 'push forward to drive, sideways to steer'], ['Right thumb', 'hold to drift, let go to boost'], ['Item button', 'throw; swipe it down to throw backwards'], ['Pull left thumb back', 'brake, then reverse']]
+      ? [[`${steers} thumb`, 'push forward to drive, sideways to steer'], [`${drifts} thumb`, 'hold to drift, let go to boost'], ['Item button', 'throw; swipe it down to throw backwards'], [`Pull ${side} thumb back`, 'brake, then reverse']]
       : device === 'pad'
         ? [['Right trigger or A', 'accelerate'], ['Stick', 'steer'], ['Shoulder buttons', 'hold to drift, let go to boost'], ['X, Y or B', 'throw item; with stick down, backwards'], ['Left trigger', 'brake, then reverse']]
         : [[keys.up, 'accelerate'], [keys.steer, 'steer'], [keys.drift, 'hold to drift, let go to boost'], [keys.item, 'throw item'], [keys.down, 'brake, or throw backwards']]
