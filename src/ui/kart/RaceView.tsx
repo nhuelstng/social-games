@@ -262,6 +262,16 @@ export function RaceView({ session, view, race, bindings, onMenu }: { session: S
                 boom: () => (sound.boom(), ctl.rumble(60, 0.5), scene?.kick(0.5, n)),
                 slide: () => (sound.whoosh(true), say(n, 'Huiii!')),
                 train: () => (sound.honk(), sound.crack(), ctl.rumble(140, 1), scene?.kick(1, n), say(n, look.train?.says ?? '')),
+                seared: () => (sound.squelch(), sound.crack(), ctl.rumble(120, 1), scene?.kick(0.9, n), scene?.burst(mine, ['#ffb52e', '#ff6a2a', '#8f4a1f'], 16), say(n, look.bar?.says ?? '')),
+                stamped: () => (sound.boom(), ctl.rumble(180, 1), scene?.kick(1.2, n), say(n, look.press?.says ?? '', true)),
+                bumper: () => (sound.boing(), sound.bell(2), ctl.rumble(50, 0.9), scene?.kick(0.5, n), scene?.burst(mine, ['#ffe14d', '#ff5a8a', '#6ad8ff'], 10), say(n, look.bumper?.says ?? '')),
+                launch: () => {
+                  sound.whoosh(true)
+                  ctl.rumble(120, 0.9)
+                  scene?.burst(mine, ['#ffffff', '#ffb52e', '#c9ccd0'], 26)
+                  tookOff[n] = rt.drivers[n].kart.s
+                  say(n, look.launch?.says ?? '')
+                },
                 thump: () => (sound.crack(), ctl.rumble(120, 1), scene?.kick(1, n), say(n, 'Trumpf!')),
               }
               fx[h.m]()

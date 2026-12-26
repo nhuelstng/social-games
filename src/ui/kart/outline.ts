@@ -21,7 +21,7 @@ export function outline(t: Track): Outline {
   const at = (x: number, z: number): [number, number] => [200 - ((x - x0) * k + ox), 200 - ((z - z0) * k + oz)]
   const line = (list: { x: number; z: number }[]) => 'M' + list.map((p) => at(p.x, p.z).map((c) => c.toFixed(1)).join(' ')).join('L')
   // Side roads are part of the picture too.
-  const forks = (t.def.forks ?? []).map((f) => line(Array.from({ length: 25 }, (_, i) => t.at(f.from + ((f.to - f.from) * i) / 24, f.side * (t.branchAt((f.from + ((f.to - f.from) * Math.min(23.9, Math.max(0.1, i))) / 24) * t.len)?.mid ?? 0)))))
+  const forks = (t.def.forks ?? []).map((f) => line(Array.from({ length: 25 }, (_, i) => t.at(f.from + ((f.to - f.from) * i) / 24, f.side * (t.branchAt((f.from + ((f.to - f.from) * Math.min(23.9, Math.max(0.1, i))) / 24) * t.len, f.side)?.mid ?? 0)))))
   const path = line(pts) + 'Z' + forks.join(''), finish = line([t.at(0, -9), t.at(0, 9)])
   const thick = forks.length ? 0.5 : 1
   let drawn: HTMLCanvasElement | null = null

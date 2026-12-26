@@ -1,9 +1,9 @@
 // How the special things of each course look (rules: game/kart/special.ts).
 // Moving parts follow the race time, so that what you see is what hits you.
 import * as THREE from 'three'
-import { bite, blow, boatAt, BOOTH, booths, crest, fuse, gateUp, jam as carsOf, PAD, rollers, type Special, swing, swingAt, TRAIN_W, trainAt } from '../../game/kart/special'
+import { barAt, bite, blow, boatAt, BOOTH, booths, crest, fuse, gateUp, jam as carsOf, LAUNCH, PAD, plateAt, PRESS, pressAt, rollers, type Special, swing, swingAt, TRAIN_W, trainAt } from '../../game/kart/special'
 import { FENCE, HALF, type Track } from '../../game/kart/track'
-import { bake, box, canvasTex, clamp, cone, cyl, G, L, live, M, rbox, rng, S, slab, smooth, sph, type Spot3, TAU, TEX, tube, type V } from './kit'
+import { bake, box, canvasTex, clamp, cone, cyl, G, L, live, M, rbox, rng, S, shape, slab, smooth, sph, type Spot3, TAU, TEX, tube, type V } from './kit'
 import { C } from './models'
 import { ripples } from './hazards'
 import { signTex } from './props'
@@ -609,6 +609,87 @@ function train(site: Site, x: Extract<Special, { kind: 'train' }>, root: THREE.O
   }
 }
 
+function bars(site: Site, x: Extract<Special, { kind: 'bars' }>, root: THREE.Object3D): Moving {
+  const { bar } = site.look, arms = x.posts.map((b) => {
+    const g = on(site.track, root, b.at * site.track.len, b.lat)
+    g.add(bar!.hub())
+    // A ring on the road shows how far they reach.
+    M(g, new THREE.RingGeometry(b.r + 0.2, b.r + 0.45, 44), new THREE.MeshBasicMaterial({ color: '#ffcf5a', transparent: true, opacity: 0.55, depthWrite: false }), [0, 0.08, 0], [-Math.PI / 2, 0, 0]).castShadow = false
+    const o = live(G(g))
+    for (let i = 0; i < b.arms; i++) {
+      const a = bar!.arm(b.r)
+      a.rotation.y = (-i / b.arms) * TAU
+      o.add(a)
+    }
+    return o
+  })
+  // Turned from ahead towards the right; models count to the left.
+  return (ms) => arms.forEach((o, i) => (o.rotation.y = -barAt(x.posts[i], ms)))
+}
+
+function press(site: Site, x: Extract<Special, { kind: 'press' }>, root: THREE.Object3D): Moving {
+  const { build, frame } = site.look.press!, g = on(site.track, root, x.at * site.track.len), beam = S(frame), W = FENCE + 1, H = 13.5
+  for (const s of [-1, 1]) M(g, box(1.3, H, 1.6), beam, [s * (W + 0.4), H / 2, 0]), M(g, box(2, 0.7, 2.4), beam, [s * (W + 0.4), 0.3, 0])
+  M(g, box(W * 2 + 2.2, 1.3, 1.8), beam, [0, H, 0])
+  const parts = x.lats.map((lat, i) => {
+    const mark = new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.3, depthWrite: false })
+    M(g, new THREE.PlaneGeometry(PRESS.w * 2, PRESS.l * 2), mark, [-lat, 0.09, 0], [-Math.PI / 2, 0, 0]).castShadow = false
+    const o = live(G(g, [-lat, 0, 0]))
+    o.add(build(i))
+    M(o, cyl(0.35, 0.35, 12, 8), C.iron, [0, 9.4, 0])
+    return { o, mark }
+  })
+  return (ms) => parts.forEach(({ o, mark }, i) => {
+    const u = pressAt(x, i, ms), fall = 0.16 / x.every
+    // Shakes, drops, lies there, and is hauled up again.
+    const up = u < x.down ? 0 : u > 1 - fall ? 1 - ((u - 1 + fall) / fall) ** 2 : smooth(x.down, x.down + 0.2, u)
+    o.position.y = up * 6.4 + (u > 0.8 && u < 1 - fall ? Math.sin(ms * 0.07) * 0.12 : 0) + 0.06
+    mark.opacity = u > 0.75 ? 0.25 + 0.4 * Math.abs(Math.sin(ms * 0.014)) : 0.16
+  })
+}
+
+function plates(site: Site, x: Extract<Special, { kind: 'plates' }>, root: THREE.Object3D): Moving {
+  const { track, look } = site, { build, pool, glow } = look.plates!, rows = Math.round(x.len / x.row), n = rows * x.cols.length, to = x.at + x.len / track.len, wide = Math.abs(x.cols[1] - x.cols[0]) - 0.25
+  const tex = canvasTex(256, 256, pool, [1, 1])
+  root.add(new THREE.Mesh(site.ribbon(-FENCE - 0.6, FENCE + 0.6, 0.08, 14, x.at, to), TEX(tex, glow ? { emissive: glow, emissiveMap: tex, emissiveIntensity: 0.9 } : {})))
+  for (const f of [x.at, to]) M(on(track, root, f * track.len, 0, 0.06), box(FENCE * 2 + 1.4, 0.2, 0.7), C.iron)
+  const all = fleet(root, [build(wide, x.row - 0.25)], n), spots = Array.from({ length: n }, (_, i) => track.spotAt(x.at * track.len + (Math.floor(i / x.cols.length) + 0.5) * x.row, x.cols[i % x.cols.length]))
+  return (ms, t) => {
+    spots.forEach((p, i) => {
+      const u = plateAt(x, Math.floor(i / x.cols.length), i % x.cols.length, Math.max(0, ms))
+      // It shakes before it goes, and is only firm once it is all the way up.
+      const down = u < x.gone ? Math.min(smooth(0, 0.05, u), smooth(x.gone, x.gone - 0.05, u)) : 0, shake = u > 0.84 ? Math.sin(ms * 0.05 + i) * 0.07 : 0
+      all.put(i, p.x + shake, p.y + 0.24 - down * 1.1 + shake * 0.6, p.z, Math.atan2(p.tx, p.tz))
+    })
+    all.done()
+    tex.offset.set(Math.sin(t * 0.25) * 0.05, t * 0.03)
+  }
+}
+
+function bumpers(site: Site, x: Extract<Special, { kind: 'bumpers' }>, root: THREE.Object3D) {
+  x.spots.forEach((b, i) => on(site.track, root, b.at * site.track.len, b.lat).add(site.look.bumper!.build(x.r, i)))
+}
+
+function launch(site: Site, x: Extract<Special, { kind: 'launch' }>, root: THREE.Object3D): Moving {
+  const { colors } = site.look.launch!, glow = colors.map((color) => new THREE.MeshBasicMaterial({ color })), a = shape([[-1.6, 0], [0, 1.2], [1.6, 0], [1.6, 0.8], [0, 2], [-1.6, 0.8]]), arrow = new THREE.ShapeGeometry(a)
+  const boards = x.spots.map((p) => {
+    const g = on(site.track, root, p.at * site.track.len, p.lat, 0.08)
+    M(g, box(LAUNCH.w + 0.3, 0.06, LAUNCH.len + 0.4), C.iron)
+    // The board stands up a little at its far end and trembles on its spring.
+    const o = live(G(g, [0, 0.06, -LAUNCH.len / 2]))
+    M(o, box(LAUNCH.w, 0.1, LAUNCH.len), S('#e8e4da'), [0, 0.05, LAUNCH.len / 2])
+    for (let i = 0; i < 3; i++) M(o, arrow, glow[i % 2], [0, 0.12, 0.4 + i * 1.55], [Math.PI / 2, 0, 0], [1, 1, -1]).castShadow = false
+    for (const s of [-1, 1]) M(g, cyl(0.16, 0.16, 0.5, 7), glow[0], [s * (LAUNCH.w / 2 + 0.1), 0.25, LAUNCH.len / 2])
+    return o
+  })
+  return (_, t) => {
+    const flip = Math.floor(t * 7) % 2
+    glow[flip].color.set(colors[0])
+    glow[1 - flip].color.set(colors[1])
+    for (const o of boards) o.rotation.x = -0.05 - Math.abs(Math.sin(t * 9)) * 0.015
+  }
+}
+
 function one(site: Site, x: Special, root: THREE.Object3D): Moving | void {
   switch (x.kind) {
     case 'hay':
@@ -653,6 +734,16 @@ function one(site: Site, x: Special, root: THREE.Object3D): Moving | void {
       return toll(site, x, root)
     case 'blast':
       return blast(site, x, root)
+    case 'bars':
+      return bars(site, x, root)
+    case 'press':
+      return press(site, x, root)
+    case 'plates':
+      return plates(site, x, root)
+    case 'bumpers':
+      return bumpers(site, x, root)
+    case 'launch':
+      return launch(site, x, root)
   }
 }
 export function buildSpecials(site: Site, root: THREE.Object3D): Moving {

@@ -4,6 +4,7 @@ export const muenchen: MapDef & { id: 'muenchen' } = {
   id: 'muenchen',
   name: 'München',
   note: 'City tour on a Föhn day. Surf the Eisbach, dodge the tram.',
+  level: 'simple',
   points: [
     [0, 0, -96], [56, 0, -98], [112, 0, -92], [132, 1, -50], [104, 2, -14], [120, 3, 32], [150, 3, 78], [118, 2, 122], [62, 2, 116],
     [36, 1, 74], [2, 1, 52], [-34, 2, 84], [-78, 3, 122], [-132, 2, 106], [-140, 1, 52], [-98, 0, 22], [-88, 0, -20], [-128, 0, -56], [-104, 0, -98], [-52, 0, -98],

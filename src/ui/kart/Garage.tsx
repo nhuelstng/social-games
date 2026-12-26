@@ -5,7 +5,8 @@ import { type BotLevel, type KartIntent, type KartView, ownerOf, seatId } from '
 import { Share } from '../Lobby'
 import { sound } from './audio'
 import { buildKart } from './models'
-import { type MapId, MAPS, trackOf } from '../../game/kart/maps'
+import { LEVELS, type MapId, MAPS, trackOf } from '../../game/kart/maps'
+import type { Level } from '../../game/kart/track'
 import { LOOKS } from './maps'
 import { loadFont } from './kit'
 import { outline } from './outline'
@@ -144,19 +145,29 @@ export function Garage({ view, send, bindings, onBind }: { view: KartView; send:
 
         <div className="kt-maps" role="radiogroup" aria-label="Course">
           <span className="kt-label">Where to?</span>
-          {MAPS.map((m) => {
-            const o = outline(trackOf(m.id))
-            return (
-              <button key={m.id} role="radio" aria-checked={map === m.id} disabled={!isHost} onClick={() => send({ type: 'settings', settings: { map: m.id } })}>
-                <svg viewBox="0 0 200 200" style={{ background: `linear-gradient(${LOOKS[m.id].sky.map(([, c]) => c).join()})` }} aria-hidden>
-                  <path d={o.path} style={{ strokeWidth: 13 * o.thick }} />
-                  <path className="finish" d={o.finish} />
-                </svg>
-                <b>{m.name}</b>
-                <small>{m.note}</small>
-              </button>
-            )
-          })}
+          {LEVELS.map((l) => (
+            <div key={l.id} className="kt-level" role="group" aria-labelledby={`kt-level-${l.id}`}>
+              <p id={`kt-level-${l.id}`}>
+                <LevelMark of={l.id} />
+                <b>{l.name}</b>
+                <small>{l.note}</small>
+              </p>
+              {MAPS.filter((m) => m.level === l.id).map((m) => {
+                const o = outline(trackOf(m.id))
+                return (
+                  <button key={m.id} role="radio" aria-checked={map === m.id} disabled={!isHost} onClick={() => send({ type: 'settings', settings: { map: m.id } })}>
+                    <svg viewBox="0 0 200 200" style={{ background: `linear-gradient(${LOOKS[m.id].sky.map(([, c]) => c).join()})` }} aria-hidden>
+                      <path d={o.path} style={{ strokeWidth: 13 * o.thick }} />
+                      <path className="finish" d={o.finish} />
+                    </svg>
+                    <LevelMark of={l.id} />
+                    <b>{m.name}</b>
+                    <small>{m.note}</small>
+                  </button>
+                )
+              })}
+            </div>
+          ))}
         </div>
         <Choice label="Laps" value={view.settings.laps} options={LAPS.map((n) => [n, String(n)])} on={(laps) => send({ type: 'settings', settings: { laps } })} editable={isHost} />
         <Choice label="Locals on the road" value={view.settings.bots} options={BOTS} on={(b) => send({ type: 'settings', settings: { bots: b } })} editable={isHost} />
@@ -301,4 +312,13 @@ function Turntable({ driver, vehicle }: Pick<KartView['picks'][string], 'driver'
     void stage.current?.showSoon(buildKart(driver, vehicle, 1).root)
   }, [driver, vehicle])
   return <div ref={box} className="kt-turntable" />
+}
+
+/** As on a piste: blue circle, red square, black diamond. */
+function LevelMark({ of }: { of: Level }) {
+  return (
+    <svg className={`kt-mark ${of}`} viewBox="0 0 20 20" aria-hidden>
+      {of === 'simple' ? <circle cx="10" cy="10" r="8" /> : of === 'medium' ? <rect x="3" y="3" width="14" height="14" rx="1.5" /> : <path d="M10 0.8 19.2 10 10 19.2 0.8 10z" />}
+    </svg>
+  )
 }

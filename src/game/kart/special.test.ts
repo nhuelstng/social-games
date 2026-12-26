@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { VEHICLES } from './catalog'
 import { MAPS, type MapId, trackOf } from './maps'
-import { DT, gridKart, type Input, type Kart, type Moment, step } from './physics'
+import { bump, DT, gridKart, type Input, type Kart, type Moment, step } from './physics'
 import { FALL_S, LIFT_S } from './fall'
-import { bite, blow, boatAt, crest, fuse, gateUp, jam, JAM, lane as rescueLane, passable, rollers, type Special, swingAt, trainAt } from './special'
+import { barGap, bite, blow, boatAt, crest, fuse, gateUp, jam, JAM, lane as rescueLane, passable, plateAt, pressAt, rollers, type Special, swingAt, trainAt } from './special'
 
 const GAS: Input = { steer: 0, drift: false, gas: true, brake: false }
 /** Puts a kart on the road `before` metres ahead of a point and drives it for some seconds, held in its lane. */
@@ -177,11 +177,86 @@ describe('what makes each course special', () => {
   })
 })
 
+describe('the complex courses', () => {
+  it('Maggus Dungeon: a skewer sears whoever it sweeps over, and there is always a moment to get past', () => {
+    const [b] = special('dungeon', 'bars').posts, every = Math.abs(b.every) * 1000, runs = (lat: number) => Array.from({ length: 24 }, (_, i) => ride('dungeon', b.at, 10, lat, { secs: 0.75, ms: (i / 24) * every }).seen.includes('seared'))
+    expect(barGap(b, 0, 0, 0)).toBe(0)
+    expect(barGap(b, 3, 0, 0)).toBeCloseTo(0)
+    expect(barGap(b, 0, 3, every / 4)).toBeCloseTo(0)
+    for (const lat of [-5, 5]) {
+      expect(runs(lat)).toContain(true)
+      expect(runs(lat)).toContain(false)
+    }
+    // Hugging the edge of the road, out of its reach.
+    expect(runs(7.9)).not.toContain(true)
+  })
+  it('Maggus Dungeon: one lane is always free of the rubber stamps, and the others hurt', () => {
+    for (const x of trackOf('dungeon').def.specials) {
+      if (x.kind !== 'press') continue
+      const free = (ms: number) => x.lats.map((_, i) => pressAt(x, i, ms) >= x.down)
+      for (let ms = 0; ms < x.every * 1000; ms += 40) expect(free(ms)).toContain(true)
+      // Under it as it lands, in front of it when it is down, and past it once it is up.
+      const at = (u: number) => u * x.every * 1000 + x.every * 1000 - 380
+      expect(ride('dungeon', x.at, 10, x.lats[0], { secs: 0.6, ms: at(0.01) }).seen).toContain('stamped')
+      expect(ride('dungeon', x.at, 10, x.lats[0], { secs: 0.6, ms: at(x.down * 0.6) }).seen).toContain('fence')
+      const clear = ride('dungeon', x.at, 10, x.lats[0], { secs: 0.6, ms: at((1 + x.down) / 2) })
+      expect(clear.seen).not.toContain('stamped')
+      expect(clear.gone).toBeGreaterThan(4)
+    }
+  })
+  it.each(['dungeon', 'flipper'] as const)('%s: every row of plates keeps two of three up, and one lane carries you all the way', (id) => {
+    const x = any(id, 'plates')
+    for (let ms = 0; ms < x.every * 1000; ms += 100) {
+      for (let row = 0; row < x.len / x.row; row++) expect(x.cols.filter((_, c) => plateAt(x, row, c, ms) >= x.gone).length).toBeGreaterThanOrEqual(2)
+      const over = x.cols.map((lat) => ride(id, x.at, 8, lat, { secs: 2.1, ms }))
+      expect(over.some((r) => !r.seen.includes('fall') && r.gone > x.len), `at ${ms} ms`).toBe(true)
+    }
+    const all = x.cols.flatMap((lat) => [0, 1, 2, 3].map((q) => ride(id, x.at, 8, lat, { secs: 2.1, ms: q * x.every * 250 }).seen.includes('fall')))
+    expect(all).toContain(true)
+  })
+  it('Wirtshausflipper: bumpers throw you off to the side you came from, and nobody gets stuck on one', () => {
+    const x = special('flipper', 'bumpers')
+    for (const b of x.spots) for (const off of [-1.4, 0, 1.4]) {
+      const r = ride('flipper', b.at, 14, b.lat + off, { secs: 3 })
+      expect(r.seen, `${b.at}`).toContain('bumper')
+      expect(r.gone, `${b.at} from ${off}`).toBeGreaterThan(6)
+    }
+  })
+  it('Zehn Minuten: take-off carries you over the first crossing', () => {
+    const track = trackOf('flughafen'), x = special('flughafen', 'launch'), p = x.spots[1]
+    const r = ride('flughafen', p.at, 20, p.lat, { secs: 3 }), next = Math.min(...track.crossings.flatMap((c) => [c.a, c.b]).map((s) => s - p.at * track.len).filter((d) => d > 0))
+    expect(r.seen).toContain('launch')
+    expect(r.path.filter((q) => Math.abs(q.s - next) < 6).every((q) => q.y > 2)).toBe(true)
+    expect(r.seen).toContain('land')
+  })
+  it('where a course crosses itself, karts from the other road can hit you', () => {
+    for (const { id } of MAPS) {
+      const track = trackOf(id)
+      for (const c of track.crossings) {
+        const [p, q] = [track.spotAt(c.a), track.spotAt(c.b)], k = { ...gridKart(track, 0), x: p.x, y: p.y, z: p.z }
+        expect(bump(k, 1, { x: q.x + 0.5, y: q.y, z: q.z, weight: 1 }), id).toBeGreaterThan(0)
+      }
+    }
+    expect(trackOf('flughafen').crossings).toHaveLength(4)
+  })
+  it('a road can split into three, each with fences of its own', () => {
+    for (const id of ['dungeon', 'flipper', 'flughafen'] as const) {
+      const track = trackOf(id), [a, b] = track.def.forks!, s = ((a.from + a.to) / 2) * track.len
+      expect(track.forksAt(s)).toEqual([a, b])
+      const lanes = [-22, 0, 22].map((lat) => track.laneAt(s, lat))
+      expect(lanes.map((l) => l.branch?.fork)).toEqual([a, undefined, b])
+      expect(lanes[0].hi).toBeLessThan(lanes[1].lo)
+      expect(lanes[1].hi).toBeLessThan(lanes[2].lo)
+      expect(lanes[1].hi - lanes[1].lo).toBeGreaterThan(17)
+    }
+  })
+})
+
 describe('side roads', () => {
   const all = MAPS.flatMap((m) => (m.forks ?? []).map((f) => ({ id: m.id as MapId, f })))
   it('carry you at their own height, and nothing on the main road reaches you there', () => {
     for (const { id, f } of all) {
-      const track = trackOf(id), s = ((f.from + f.to) / 2) * track.len, { mid } = track.branchAt(s)!
+      const track = trackOf(id), s = ((f.from + f.to) / 2) * track.len, { mid } = track.branchAt(s, f.side)!
       expect(track.laneAt(s, f.side * mid).branch, id).toBeTruthy()
       expect(track.laneAt(s, 0).branch, id).toBeFalsy()
       expect(track.offMain(s, f.side * mid), id).toBe(true)
@@ -192,7 +267,7 @@ describe('side roads', () => {
     const gaps = all.filter(({ f }) => f.gap)
     expect(gaps.length).toBeGreaterThan(1)
     for (const { id, f } of gaps) {
-      const track = trackOf(id), at = f.from + (f.to - f.from) * 0.6, b = track.branchAt(at * track.len)!, side = f.side * b.mid
+      const track = trackOf(id), at = f.from + (f.to - f.from) * 0.6, b = track.branchAt(at * track.len, f.side)!, side = f.side * b.mid
       // Steering off the side road, towards the main one.
       const p = track.spotAt(at * track.len, side), k: Kart = { ...gridKart(track, 0), x: p.x, y: p.y, z: p.z, s: at * track.len, lat: side, dir: Math.atan2(p.tx, p.tz) + f.side * 0.9, v: 20, lap: 1 }
       const seen: Moment[] = []

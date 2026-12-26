@@ -4,6 +4,7 @@ export const kasladen: MapDef & { id: 'kasladen' } = {
   id: 'kasladen',
   name: 'Kasladen',
   note: 'A mouse’s dream. Through the holes, not into them.',
+  level: 'medium',
   points: [
     [0, 0, -96], [54, 0, -98], [108, 0, -88], [130, 1, -42], [104, 3, 0], [108, 5, 46], [134, 6, 88], [110, 6, 126], [60, 5, 131],
     [8, 5, 131], [-38, 4, 126], [-56, 3, 90], [-34, 2, 52], [-56, 1, 18], [-108, 1, 34], [-146, 0, 8], [-132, 0, -44], [-100, 0, -88],

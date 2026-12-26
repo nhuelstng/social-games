@@ -268,10 +268,13 @@ export class HostRace {
 
   /** The nearest place on the paving, on whichever road of a fork this is. */
   private onRoad(s: number, lat: number, room = 0) {
-    const { branch: b } = this.track.laneAt(s, lat), wider = this.track.branchAt(s)
+    const { branch: b } = this.track.laneAt(s, lat)
     if (b) return b.fork.side * Math.max(b.mid - b.fork.w + room, Math.min(b.mid + b.fork.w - room, lat * b.fork.side))
     // Where the side road has not parted yet, it is all one road.
-    const reach = (side: number) => (wider && !wider.island && wider.fork.side === side ? wider.mid + wider.fork.w : HALF) - room
+    const reach = (side: number) => {
+      const wider = this.track.branchAt(s, side)
+      return (wider && !wider.island ? wider.mid + wider.fork.w : HALF) - room
+    }
     return Math.max(-reach(-1), Math.min(reach(1), lat))
   }
 

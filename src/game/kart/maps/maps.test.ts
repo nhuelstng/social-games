@@ -28,20 +28,34 @@ describe.each(MAPS.map((m) => [m.id, m] as const))('map %s', (id, def) => {
         const apart = Math.hypot(t.x[i] - t.x[j], t.z[i] - t.z[j])
         const both = reach(i, j) + reach(j, i)
         if (apart > both + 2 || Math.abs(t.gapS(s(i), s(j))) < Math.max(60, both * 2.2)) continue
+        // Two roads at the same height may cross, but squarely, on the level and on a straight.
+        if (t.crossings.some((c) => (Math.abs(t.gapS(c.a, s(i))) < 45 && Math.abs(t.gapS(c.b, s(j))) < 45) || (Math.abs(t.gapS(c.b, s(i))) < 45 && Math.abs(t.gapS(c.a, s(j))) < 45))) continue
         const [low, high] = t.y[i] < t.y[j] ? [i, j] : [j, i], at = `${where(low)} and ${where(high)}`
         expect(t.y[high] - t.y[low], `road meets itself ${at}`).toBeGreaterThan(CLEAR)
         expect(t.bridgeAt(s(high)), `the upper road needs a bridge ${at}`).toBe(true)
         expect(t.rampAt(s(low)), `a ramp under the bridge ${at}`).toBe(0)
       }
   })
+  it('crosses itself squarely, on the level, with nothing in the way', () => {
+    for (const c of t.crossings) {
+      const [p, q] = [c.a, c.b].map((x) => t.spotAt(x)), name = `crossing at ${(c.a / t.len).toFixed(3)} and ${(c.b / t.len).toFixed(3)}`
+      expect(Math.abs(p.tx * q.tx + p.tz * q.tz), `${name} is too slanted`).toBeLessThan(0.4)
+      expect(Math.abs(p.y - q.y), `${name}: one road is higher`).toBeLessThan(0.3)
+      for (const x of [c.a, c.b])
+        for (let d = -16; d <= 16; d += 2) {
+          expect(Math.abs(t.spotAt(x + d).k), `${name} is in a bend`).toBeLessThan(0.02)
+          expect(t.rampAt(x + d) || t.forksAt(x + d).length || t.openAt(x + d, 1) || t.openAt(x + d, -1) || t.bridgeAt(x + d), `${name} has something else there`).toBeFalsy()
+        }
+    }
+  })
   it('forks where there is room: apart, no steeper than a road, and with a way back', () => {
     const list = def.forks ?? []
     list.forEach((f, i) => {
       expect((f.to - f.from) * t.len, 'too short to swing out, climb and come back').toBeGreaterThan(2 * (30 + (f.off - HALF) * 2) + (f.rise ? 40 : 10))
       expect(f.off - f.w, 'no room for an island').toBeGreaterThan(HALF + 4)
-      for (const o of list.slice(i + 1)) expect(o.from - f.to).toBeGreaterThan(35 / t.len)
+      for (const o of list.slice(i + 1).filter((o) => o.side === f.side)) expect(o.from - f.to).toBeGreaterThan(35 / t.len)
       for (let q = f.from; q < f.to; q += 0.002) {
-        const b = t.branchAt(q * t.len)!, e = t.edge(q * t.len, f.side)
+        const b = t.branchAt(q * t.len, f.side)!, e = t.edge(q * t.len, f.side)
         expect(e * t.at(q).k * f.side, `the side road at ${q.toFixed(3)} reaches past the middle of the bend`).toBeLessThan(0.85)
         expect(Math.abs(t.at(q, b.mid * f.side).slope), `side road too steep at ${q.toFixed(3)}`).toBeLessThan(0.33)
       }
@@ -129,7 +143,7 @@ describe.each(MAPS.map((m) => [m.id, m] as const))('map %s', (id, def) => {
 
   it('throws even a kart that creeps off a tall ramp clear of its edge, where the camera can see it', () => {
     for (const r of def.ramps.filter((r) => r.h > 3)) {
-      const lip = r.at * t.len + r.len, lat = r.fork ? t.branchAt(lip)!.mid * t.branchAt(lip)!.fork.side : 0, at = t.spotAt(lip - 1, lat)
+      const lip = r.at * t.len + r.len, b = r.fork && t.branchAt(lip, r.fork === true ? 0 : r.fork), lat = b ? b.mid * b.fork.side : 0, at = t.spotAt(lip - 1, lat)
       const k = Object.assign(gridKart(t, 0), { x: at.x, y: at.y, z: at.z, s: lip - 1, lat, dir: Math.atan2(at.tx, at.tz), v: 5 })
       let landed = 0
       for (let i = 0; i < 240 && !landed; i++) if (step(k, { steer: 0, drift: false, gas: false, brake: false }, { track: t, stats: VEHICLES[0].stats, ms: 0, flowers: 0 }).includes('land')) landed = t.gapS(lip, k.s)
@@ -144,7 +158,7 @@ describe.each(MAPS.map((m) => [m.id, m] as const))('map %s', (id, def) => {
     for (let n = 0; n < 60 * 90; n++) {
       if (n % 20 === 0) i = { steer: rnd() * 2 - 1, drift: rnd() > 0.5, gas: rnd() > 0.2, brake: rnd() > 0.9 }
       step(k, i, { track: t, stats: VEHICLES[0].stats, ms: (n * 1000) / 60, flowers: 0 })
-      if (k.sunk > 0) expect(t.dropAt(k.s, k.lat) || t.holeAt(k.s, k.lat) || def.specials.some((x) => x.kind === 'vat' || x.kind === 'ferry'), `fell ${where((k.s / t.len) * t.n)}`).toBeTruthy()
+      if (k.sunk > 0) expect(t.dropAt(k.s, k.lat) || t.holeAt(k.s, k.lat) || def.specials.some((x) => x.kind === 'vat' || x.kind === 'ferry' || x.kind === 'plates'), `fell ${where((k.s / t.len) * t.n)}`).toBeTruthy()
       else expect(Math.abs(k.lat)).toBeLessThanOrEqual(t.edge(k.s, k.lat))
       expect(k.y).toBeGreaterThan(t.spotAt(k.s, k.lat).y - 25)
       expect(Number.isFinite(k.x + k.y + k.z + k.v)).toBe(true)

@@ -4,6 +4,7 @@ export const sudhaus: MapDef & { id: 'sudhaus' } = {
   id: 'sudhaus',
   name: 'Sudhaus',
   note: 'Kettles, barrels and a bottling line. Don’t fall into the beer.',
+  level: 'medium',
   points: [
     [0, 0, -104], [60, 0, -104], [116, 1, -100], [144, 3, -60], [118, 4, -22], [64, 4, -20], [22, 4, -6], [34, 4, 34], [84, 3, 44],
     [126, 2, 72], [112, 1, 118], [58, 1, 128], [-10, 1, 124], [-78, 0, 122], [-128, 0, 98], [-132, 0, 46], [-86, 0, 20], [-74, 0, -22],

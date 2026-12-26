@@ -4,7 +4,7 @@
 // kart and the race time, so everybody sees the same without a word on the wire.
 import { fall } from './fall'
 import { boost, KART_R, type Kart, type Moment, spinOut } from './physics'
-import type { Fork, Track } from './track'
+import { type Fork, HALF, type Track } from './track'
 
 /** `at`, `from` and `to` are shares of the lap, lengths are metres, times are seconds. */
 export type Special =
@@ -50,7 +50,17 @@ export type Special =
   | { kind: 'ferry'; at: number; len: number; w: number; boats: { lat: number; reach: number; every: number }[] }
   /** A train that comes towards you on its own track, and stops halfway for a while. */
   | { kind: 'train'; from: number; to: number; lat: number; long: number; v: number; every: number; wait: number }
-export type SpecialMoment = 'bounce' | 'surf' | 'disc' | 'telemark' | 'cheese' | 'crunch' | 'thump' | 'pad' | 'rolled' | 'swung' | 'gust' | 'honk' | 'siren' | 'barrier' | 'rock' | 'blast' | 'boom' | 'slide' | 'train'
+  /** Arms that turn around a post, `r` metres long, once in `every` seconds; backwards if that is negative. */
+  | { kind: 'bars'; posts: { at: number; lat: number; r: number; every: number; arms: number }[] }
+  /** Heavy blocks over the lanes that come down one after the other and lie there for a share of the time. */
+  | { kind: 'press'; at: number; lats: number[]; every: number; down: number }
+  /** Plates across a pit, `row` metres long. In every row they sink one after the other, for a share `gone` below 1/3. */
+  | { kind: 'plates'; at: number; len: number; row: number; cols: number[]; every: number; gone: number }
+  /** Round posts that throw you back, `r` metres around each. */
+  | { kind: 'bumpers'; r: number; spots: { at: number; lat: number }[] }
+  /** Catapults: up at `up` m/s and forwards at `v`. */
+  | { kind: 'launch'; up: number; v: number; spots: { at: number; lat: number }[] }
+export type SpecialMoment = 'seared' | 'stamped' | 'bumper' | 'launch' | 'bounce' | 'surf' | 'disc' | 'telemark' | 'cheese' | 'crunch' | 'thump' | 'pad' | 'rolled' | 'swung' | 'gust' | 'honk' | 'siren' | 'barrier' | 'rock' | 'blast' | 'boom' | 'slide' | 'train'
 
 /** How much smaller than the hole a kart has to be. */
 const RIND = 0.9
@@ -118,6 +128,31 @@ export function trainAt(track: Track, x: Of<'train'>, ms: number): { gone: numbe
 }
 export const TRAIN_W = 1.5
 
+type Bar = Of<'bars'>['posts'][number]
+/** How far the first arm has turned from straight ahead towards the right. */
+export const barAt = (b: Bar, ms: number) => ((ms / 1000 / b.every) * TURN) % TURN
+export const BAR_W = 0.6
+/** Metres from a place beside the post (`ds` along the road, `dl` to the right) to the nearest arm. */
+export function barGap(b: Bar, ds: number, dl: number, ms: number): number {
+  let gap = Math.hypot(ds, dl)
+  for (let i = 0; i < b.arms; i++) {
+    const a = barAt(b, ms) + (i / b.arms) * TURN, c = Math.cos(a), s = Math.sin(a), along = Math.max(0, Math.min(b.r, ds * c + dl * s))
+    gap = Math.min(gap, Math.hypot(ds - along * c, dl - along * s))
+  }
+  return gap
+}
+export const PRESS = { l: 2.3, w: 2.2 }
+/** 0 … 1 through a block's round; it hits the road at 0 and lies there until `down`. */
+export const pressAt = (x: Of<'press'>, lane: number, ms: number) => share(ms, x.every, lane / x.lats.length)
+/** 0 … 1 through a plate's round; it is under until `gone`. */
+export const plateAt = (x: Of<'plates'>, row: number, col: number, ms: number) => share(ms, x.every, col / x.cols.length - row * 0.07)
+/** The plate under a place, or none beside them. */
+export const plateOn = (track: Track, x: Of<'plates'>, s: number, lat: number): { row: number; col: number } | null => {
+  const d = track.wrapS(s - x.at * track.len)
+  return d < x.len && Math.abs(lat) < HALF + 0.4 ? { row: Math.floor(d / x.row), col: x.cols.indexOf(nearest(x.cols, (c) => c, lat)) } : null
+}
+export const LAUNCH = { len: 5.4, w: 4 }
+
 const within = (track: Track, s: number, from: number, metres: number) => track.wrapS(s - from * track.len) < metres
 const inside = (track: Track, s: number, x: { from: number; to: number }) => within(track, s, x.from, (x.to - x.from) * track.len)
 
@@ -182,6 +217,33 @@ export function block(k: Kart, track: Track, to: { s: number; lat: number }, ms:
       k.boost = 0
       return { s, lat: to.lat }
     }
+    if (x.kind === 'press' && near(track, to.s, { from: x.at, to: x.at }, 8))
+      x.lats.forEach((lat, i) => {
+        const u = pressAt(x, i, ms), ds = Math.abs(track.gapS(x.at * track.len, to.s))
+        if (u >= x.down || k.y > track.spotAt(to.s, to.lat).y + 3) return
+        // Whoever is under it while it comes down, or drives into it later.
+        if (u * x.every < 0.12 && ds < PRESS.l && Math.abs(to.lat - lat) < PRESS.w) {
+          if (k.spin <= 0) out.push('stamped')
+          spinOut(k, 1)
+          k.v *= 0.1
+        } else if (k.spin <= 0) to = solid(k, track, to, { s: x.at * track.len, lat }, PRESS, 'fence', out)
+      })
+    if (x.kind === 'bumpers')
+      for (const b of x.spots) {
+        const ds = track.gapS(b.at * track.len, to.s), dl = to.lat - b.lat, d = Math.hypot(ds, dl), r = x.r + KART_R * 0.8
+        if (d >= r || (k.air && k.y > track.spotAt(to.s, to.lat).y + 2)) continue
+        // Off the post at once, and on with a good shove. Never quite straight back, or you would meet again.
+        const p = track.spotAt(b.at * track.len, b.lat), way = Math.sign(dl) || 1, u = d > 0.1 ? ds / d : -0.7, w = d > 0.1 ? dl / d : 0.7 * way
+        const side = Math.abs(w) < 0.35 ? 0.35 * way : w, out2 = 17
+        k.x = p.x + p.tx * u * r - p.tz * w * r
+        k.z = p.z + p.tz * u * r + p.tx * w * r
+        k.kx = (p.tx * u - p.tz * side) * out2
+        k.kz = (p.tz * u + p.tx * side) * out2
+        k.v *= 0.72
+        k.drift = 0
+        out.push('bumper')
+        to = { s: track.wrapS(b.at * track.len + u * r), lat: b.lat + w * r }
+      }
     if (off) continue
     if (x.kind === 'jam' && !k.air && near(track, to.s, x, 6)) for (const c of jam(track, x, ms)) to = solid(k, track, to, c, JAM, 'honk', out)
     if (x.kind === 'toll') {
@@ -264,6 +326,19 @@ function one(x: Special, k: Kart, track: Track, ms: number, dt: number, landed: 
     k.kz += p.tx * way * 17
     out.push('swung')
   }
+  if (x.kind === 'bars' && k.spin <= 0 && k.star <= 0 && height < 1.7)
+    for (const b of x.posts) {
+      const ds = track.gapS(b.at * track.len, k.s), dl = k.lat - b.lat
+      if (Math.abs(ds) > b.r + 2 || barGap(b, ds, dl, ms) > BAR_W + KART_R * 0.5) continue
+      // Swept along the way it turns.
+      const p = track.spotAt(k.s), d = Math.max(1, Math.hypot(ds, dl)), way = Math.sign(b.every), u = (-dl / d) * way, w = (ds / d) * way
+      spinOut(k, 0.85)
+      k.v *= 0.5
+      k.kx += (p.tx * u - p.tz * w) * 13
+      k.kz += (p.tz * u + p.tx * w) * 13
+      out.push('seared')
+      break
+    }
   // Heard from further away: the lane opens, the rock goes up.
   if (x.kind === 'jam' && near(track, k.s, x, 70) && share(ms, x.every) >= 0.42 && share(ms - dt * 1000, x.every) < 0.42) out.push('siren')
   if (x.kind === 'blast' && Math.abs(track.gapS(k.s, x.at * track.len)) < 130 && !fuse(x, ms).shut && fuse(x, ms - dt * 1000).shut) out.push('boom')
@@ -287,6 +362,20 @@ function one(x: Special, k: Kart, track: Track, ms: number, dt: number, landed: 
     case 'pads':
       if (k.boost < 0.5 && k.spin <= 0 && x.spots.some((p) => Math.abs(p.lat - k.lat) < PAD.w / 2 + 0.4 && Math.abs(track.gapS(p.at * track.len, k.s)) < PAD.len / 2)) boost(k, 0.9, 1.36), out.push('pad')
       break
+    case 'launch':
+      if (k.spin > 0 || !x.spots.some((p) => Math.abs(p.lat - k.lat) < LAUNCH.w / 2 + 0.3 && Math.abs(track.gapS(p.at * track.len, k.s)) < LAUNCH.len / 2)) break
+      boost(k, 1.7, 1.45)
+      k.v = Math.max(k.v, x.v)
+      k.drift = 0
+      up(x.up, 'launch')
+      break
+    case 'plates': {
+      const p = k.star > 0 || track.offMain(k.s, k.lat) || !within(track, k.s, x.at, x.len) ? null : plateOn(track, x, k.s, k.lat)
+      if (k.star > 0 || track.offMain(k.s, k.lat) || !within(track, k.s, x.at, x.len) || (p && plateAt(x, p.row, p.col, ms) >= x.gone)) break
+      fall(k, 0.2)
+      out.push('fall')
+      break
+    }
     case 'hay':
       if (x.lats.some((lat) => track.near(k, { s: x.at * track.len, lat }, x.r))) k.v = Math.max(k.v, 12), up(x.up, 'bounce')
       break
@@ -349,6 +438,7 @@ export function hazards(track: Track, k: Kart, ms: number, reach: number): Dodge
       const d = track.gapS(k.s, x.at * len)
       if (d > 0 && d < reach) out.push({ s: k.s + d, lat: swingAt(x, ms + (d / Math.max(10, k.v)) * 1000), w: x.r + 2 })
     }
+    if (x.kind === 'bumpers') for (const b of x.spots) next(b.at * len - 1, 2, b.lat, x.r + 1.9)
     if (x.kind === 'train') next(x.from * len, (x.to - x.from) * len, x.lat, TRAIN_W + 1.8)
   }
   return out
@@ -367,6 +457,37 @@ export function aim(track: Track, k: Kart, lat: number, ms: number): number {
         // In the middle, or between the cars and the fence; no changing sides halfway.
         if (d > 8) return wide ? 0 : (k.lat < 0 ? -1 : 1) * 5.6
         return Math.abs(k.lat) < 4 ? 0 : Math.sign(k.lat) * (wide ? 8.4 : 5.6)
+      }
+      case 'bars': {
+        const b = x.posts.find((p) => gap(p.at) > -p.r && gap(p.at) < 42 && Math.abs(p.lat - k.lat) < 14)
+        if (!b) break
+        // Drive every lane in the mind first, and take the one with the most air.
+        const d = gap(b.at), v = Math.max(12, k.v)
+        const clear = (l: number) => {
+          let least = 9
+          for (let ds = Math.max(-d, -b.r - 1); ds <= b.r + 1; ds += 0.8) least = Math.min(least, barGap(b, ds, l - b.lat, ms + ((ds + d) / v) * 1000))
+          return Math.min(least, 2.4) - Math.abs(l - k.lat) * (d < 14 ? 0.12 : 0.03)
+        }
+        return [-6.6, -5.2, -3.8, 3.8, 5.2, 6.6].reduce((a, l) => (clear(l) > clear(a) ? l : a))
+      }
+      case 'press': {
+        const d = gap(x.at)
+        if (d < -2 || d > 55) break
+        const open = x.lats.filter((_, i) => [-300, 0, 300].every((e) => pressAt(x, i, then(d) + e) >= x.down))
+        if (open.length) return nearest(open, (l) => l, k.lat)
+        break
+      }
+      case 'plates': {
+        const d = gap(x.at)
+        if (d > 50 || d < -x.len) break
+        const first = Math.max(0, Math.floor(-d / x.row)), rows = Array.from({ length: 9 }, (_, i) => first + i).filter((r) => r * x.row < x.len)
+        const worth = (col: number) => rows.reduce((n, r, i) => n + ([-200, 150, 400].every((e) => plateAt(x, r, col, then(d + r * x.row) + e) >= x.gone) ? 0 : -12 + i), 0) - Math.abs(x.cols[col] - k.lat) * 0.4
+        return x.cols[x.cols.reduce((a, _, i) => (worth(i) > worth(a) ? i : a), 0)]
+      }
+      case 'launch': {
+        const p = x.spots.find((p) => gap(p.at) > 0 && gap(p.at) < 40 && Math.abs(p.lat - k.lat) < 4.5)
+        if (p) return p.lat
+        break
       }
       case 'toll': {
         const d = gap(x.at)

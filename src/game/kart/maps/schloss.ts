@@ -4,6 +4,7 @@ export const schloss: MapDef & { id: 'schloss' } = {
   id: 'schloss',
   name: 'Neuschwanstein',
   note: 'Through the throne room, round the tower, over the gorge, and across a lake by swan.',
+  level: 'complex',
   points: [
     [-40, 4, -200], [30, 4, -201], [100, 5, -195], [158, 8, -166], [184, 12, -112], [186, 15, -50], [180, 18, 10], [160, 21, 62],
     [146, 23, 100], [138.5, 25.2, 118.5], [120, 26.6, 126], [101.5, 28, 118.5], [94, 29.4, 100], [101.5, 30.8, 81.5], [120, 32.2, 74], [138.5, 33.6, 81.5], [146, 35, 100], [138.5, 36.4, 118.5],

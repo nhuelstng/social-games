@@ -29,7 +29,7 @@ export function fall(k: Kart, keep = 1) {
 /** A little before the place where it went wrong, with firm ground underneath and ahead. */
 export function rescue(track: Track, s: number, lat: number): { s: number; lat: number } {
   // Each basin of beer or water, with the ways across it.
-  const vat = track.def.specials.flatMap((x) => (x.kind === 'vat' ? [{ at: x.at, len: x.len, lats: x.planks.map((p) => p.lat) }] : x.kind === 'ferry' ? [{ at: x.at, len: x.len, lats: x.boats.map((b) => b.lat) }] : [])).find((x) => Math.abs(track.gapS(x.at * track.len, s)) < 120)
+  const vat = track.def.specials.flatMap((x) => (x.kind === 'vat' ? [{ at: x.at, len: x.len, lats: x.planks.map((p) => p.lat) }] : x.kind === 'ferry' ? [{ at: x.at, len: x.len, lats: x.boats.map((b) => b.lat) }] : x.kind === 'plates' ? [{ at: x.at, len: x.len, lats: x.cols }] : [])).find((x) => Math.abs(track.gapS(x.at * track.len, s)) < 120)
   const bad = (q: number) =>
     track.rampAt(q, lat) > 0 || track.rampAt(q + 2, lat) > 0 || (vat && track.wrapS(q + 7 - vat.at * track.len) < vat.len + 7) || track.def.holes?.some((h) => Math.abs(track.gapS(q, h.at * track.len)) < 9)
   let back = 5
@@ -37,7 +37,7 @@ export function rescue(track: Track, s: number, lat: number): { s: number; lat: 
   const at = track.wrapS(s - back)
   if (vat && Math.abs(track.gapS(at, vat.at * track.len)) < 12) return { s: at, lat: nearest(vat.lats, lat) }
   // On the side road, or beside where it will part: back to where you came from.
-  const { branch } = track.laneAt(s, lat), here = track.branchAt(at)
+  const { branch } = track.laneAt(s, lat), here = track.branchAt(at, lat)
   if (branch) return { s: at, lat: here && here.fork === branch.fork ? here.mid * here.fork.side : branch.fork.side * 3 }
   const lanes = [-4, 0, 4].filter((l) => [2, 8, 14, 20].every((d) => !track.holeAt(at + d, l, -1.2) && !track.softAt(at + d, l)))
   return { s: at, lat: nearest(lanes.length ? lanes : [0], lat * 0.5) }
