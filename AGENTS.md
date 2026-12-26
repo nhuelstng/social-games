@@ -108,6 +108,15 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
     `people.ts` = Stammgäste als Daten (Eigenheiten, Freunde, Feinde, Sprüche): neuer Gast = ein Eintrag dort, ein Gesicht in
     `ui/boazn/faces.tsx`. `day.ts` = Preise, Einrichtung, Lockmittel, Gemeinheiten, wer wohin geht. `bot.ts` = Wirte vom Computer,
     auch für wen offline ist. Tests (`boazn.test.ts`) halten fest, dass Menschenkenntnis mehr bringt als allen einzuschenken.
+  - Age of Bavaria (`bavaria/`): Echtzeitstrategie, 1–4 Leute, dazu Dörfer vom Computer; lobby → battle → over. `game.ts` hält nur Raum,
+    Völker und Ergebnis. Die Schlacht läuft daneben im **Gleichschritt** (`battle.ts`): Alle Geräte rechnen dieselbe `Sim` (`sim.ts`,
+    10 Ticks/s), über die Leitung gehen nur Befehle. Der Host nummeriert sie und schickt jede Sekunde eine Prüfsumme; passt sie nicht oder
+    fehlt etwas (Reload, spätes Beitreten), holt sich der Gast den ganzen Stand. Darum in `sim.ts`, `path.ts`, `land.ts` nur + − * / und `sqrt`:
+    kein `sin`, `hypot`, `Math.random`, keine Uhr, sonst laufen die Geräte auseinander. Braucht keinen schnellen Kanal, geht also auch über den Umweg.
+    `catalog.ts` = Einheiten, Gebäude, Zeitalter, Wunder und die acht Völker als Daten: neue Einheit = Zeile dort und eine Figur in
+    `ui/bavaria/units.ts`; neues Volk = Eintrag in `PEOPLES`, Baustil und Wahrzeichen in `ui/bavaria/houses.ts`, Wappen in `art.tsx`.
+    `bot.ts` = Bürgermeister vom Computer, auch für wen offline ist (rechnet nur beim Host). Nach Änderungen an Werten Völker gegeneinander
+    antreten lassen: `bots.test.ts`. Regeln: `sim.test.ts`, Netz (Verluste, Reload): `battle.test.ts`.
 - `src/net/` – host-autoritative Sessions über ein `Transport`-Interface.
   Der Host (Ersteller des Raums) hält den vollen State, Clients senden nur
   Intents. Jede View trägt `(epoch, seq)`; ältere werden verworfen. Stabile
@@ -153,6 +162,10 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
   `people.ts` = Leute und Speisen, `scene.ts` = Bild und Kamera, `ShiftView.tsx` = Bestellungen über den Tischen und Knöpfe
   (HTML über dem Canvas, `scene.project`), `words.ts` = Beschriftung und Tipps. Auch hier `?gfx=low|off`; `window.__wz` =
   laufende Schicht (`runtime.autopilot = true` arbeitet selbst).
+  Age of Bavaria (`ui/bavaria/`): three.js mit dem Baukasten des Karts. `scene.ts` = Bild, Kamera, Nebel, wer unter dem Finger liegt; gezeichnet
+  wird in `Pool`s (`pools.ts`, viele Kopien, jedes Bild neu gefüllt, nur was zu sehen ist). `input.ts` = Finger, Maus, Tasten → Wünsche,
+  `BattleView.tsx` macht daraus Befehle und zeigt alles am Rand, `advice.ts` = Tipps für Anfänger, `pics.ts` = Bilder für die Knöpfe.
+  `?gfx=low|off`; `window.__bv` = laufende Schlacht (`auto = true` lässt einen Bürgermeister für mich spielen).
 - `window.__sg` – Automations-Hook (`snapshot()`, `send(intent)`) für E2E und
   den MCP-Server; zeigt nur, was der Spieler ohnehin sieht.
 
@@ -168,7 +181,7 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
   Browser über echtes WebRTC), `e2e/kart_split.py` (3 Fahrer an einem Gerät gegen 2 an
   einem anderen, ebenso mit `WEBRTC=1`), `e2e/kart_controls.py` (4 Fahrer an einem Gerät, Steuerung
   zuweisen und tauschen, Lautstärke am Ausgang gemessen; `PADS=real` nimmt ein virtuelles Gamepad des Systems aus
-  `vpad.py`, braucht sudo ohne Passwort), `e2e/wiesn.py` (Ozapft, eine Schicht zu zweit mit Reloads, ebenso `WEBRTC=1`), `e2e/boazn.py` (Oane geht no, ein Abend, Rauferei, Finale, gemeinsame Boazn), `e2e/fastlane.py` (nur der schnelle Kanal) und
+  `vpad.py`, braucht sudo ohne Passwort), `e2e/wiesn.py` (Ozapft, eine Schicht zu zweit mit Reloads, ebenso `WEBRTC=1`), `e2e/boazn.py` (Oane geht no, ein Abend, Rauferei, Finale, gemeinsame Boazn), `e2e/bavaria.py` (Age of Bavaria, zu zweit, beide müssen dieselbe Schlacht rechnen, mit Reloads, ebenso `WEBRTC=1`), `e2e/fastlane.py` (nur der schnelle Kanal) und
   `e2e/detour.py` (Beitreten und Spielen ohne direkte Verbindung, über die Relays),
   `e2e/netlab.py` (Linux, sudo: zwei Spieler in virtuellen Netzen – gleiches WLAN, Gäste-WLAN, zwei Haushalte, strenge
   Router – gegen die deployte Seite oder `SG_BASE`; `HOST_BROWSER`/`GUEST_BROWSER` = chromium, firefox, webkit),
