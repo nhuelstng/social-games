@@ -85,7 +85,7 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
     für seine eigenen Karts. `RaceRuntime.drivers` = alle am Steuer dieses Geräts; wer
     womit lenkt (`ui/kart/hands.ts`: Touch, vier Tastenbelegungen, Gamepads, `auto` = was übrig ist) bleibt
     lokal, wird in der Garage oder im Menü gewählt (`Hands.tsx`) und gilt auch mitten im Rennen
-    sofort (`Controls.rebind`). Wer etwas Vergebenes nimmt, tauscht (`assign`). Eine Szene, eine Kamera pro Fahrer,
+    sofort (`Controls.rebind`). Der Touch-Knüppel steht fest (`.kt-stick`, `input.ts` misst von seiner Mitte); ob links oder rechts, stellt jeder im Menü ein (`Stick.tsx`). Wer etwas Vergebenes nimmt, tauscht (`assign`). Eine Szene, eine Kamera pro Fahrer,
     das HUD misst sich per Container-Query an seinem Bildteil.
   - Partyspiele (`party/` + je ein Ordner): Sitzplätze, Beitreten, Rauswurf und Rejoin kommen aus
     `defineParty` (`party/party.ts`), das Spiel liefert nur seine Regeln. `party/index.ts` findet

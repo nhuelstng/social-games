@@ -809,16 +809,25 @@ body:has(.kt-screen) {
   width: 108px;
   height: 108px;
 }
+/* Stays put, so the thumb learns where straight ahead is. input.ts measures from its middle. */
 .kt-stick {
   position: absolute;
-  left: -62px;
-  top: -62px;
+  left: calc(14px + var(--sl));
+  bottom: calc(42px + var(--safe-b));
   width: 124px;
   height: 124px;
   border: 4px solid rgba(251, 250, 242, 0.6);
   border-radius: 50%;
   background: rgba(18, 48, 92, 0.22);
   pointer-events: none;
+  opacity: 0.7;
+}
+.kt-stick.held {
+  opacity: 1;
+}
+/* Only out of sight: the first touch after keys still has to find its middle. */
+.kt-pane:not(.dev-touch) .kt-stick {
+  visibility: hidden;
 }
 .kt-stick i {
   position: absolute;
@@ -828,6 +837,31 @@ body:has(.kt-screen) {
   height: 56px;
   border-radius: 50%;
   background: rgba(251, 250, 242, 0.85);
+}
+/* The stick for the right thumb: everything the other thumb does changes sides. */
+.stick-right .dev-touch .kt-stick {
+  left: auto;
+  right: calc(14px + var(--sr));
+}
+.stick-right .dev-touch .kt-pads {
+  right: auto;
+  left: var(--sl);
+}
+.stick-right .dev-touch .kt-item,
+.stick-right .dev-touch .kt-itemname {
+  right: auto;
+  left: 0;
+}
+.stick-right .dev-touch .kt-drift {
+  left: auto;
+  right: 0;
+}
+.stick-right .dev-touch .kt-owner {
+  left: auto;
+  right: var(--sr);
+}
+.stick-right .dev-touch .kt-order {
+  left: calc(206px + var(--sl));
 }
 .kt-loading {
   position: absolute;
@@ -1000,6 +1034,9 @@ body:has(.kt-screen) {
     list-style: none;
     padding: 0;
     pointer-events: none;
+  }
+  .dev-touch .kt-order {
+    left: calc(156px + var(--sl));
   }
   .kt-map {
     width: 190px;
@@ -1342,6 +1379,9 @@ body:has(.kt-screen) {
   height: 22px;
   margin: 0;
   accent-color: var(--cobalt);
+}
+.kt-side {
+  grid-template-columns: 1fr 1fr;
 }
 .kt-add {
   min-height: 44px;

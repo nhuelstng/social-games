@@ -6,7 +6,7 @@ export type Device = 'touch' | 'keys' | 'pad'
 const REACH = 62 // px of thumb travel for full lock
 /** Shorter forwards and back, so gas and brake are both close. */
 const REACH_Y = 42
-const DEAD = 5
+const DEAD = 8
 
 type Act = 'left' | 'right' | 'up' | 'down' | 'drift' | 'item'
 export type Keys = Record<string, Act>
@@ -52,8 +52,8 @@ export class Controls {
   onDevice: (d: Device) => void = () => {}
   /** Any tap or key: the moment browsers allow sound. */
   onGesture: () => void = () => {}
-  /** Where the thumb went down and where it is, for drawing the stick. */
-  stick: { x: number; y: number; dx: number; dy: number } | null = null
+  /** How far the thumb is from the middle of the stick, which stays where the page draws it (`.kt-stick`). */
+  stick: { dx: number; dy: number } | null = null
 
   private keys: Keys = {}
   private binding: Binding = 'auto'
@@ -61,7 +61,7 @@ export class Controls {
   private bound = false
   private down = new Set<string>()
   private stickId = -1
-  private at = { left: 0, top: 0 }
+  private middle = { x: 0, y: 0 }
   private drifts = new Set<number>()
   private itemTouch: { id: number; y: number } | null = null
   private padItem = false
@@ -125,30 +125,25 @@ export class Controls {
     if (this.binding !== 'auto' && this.binding !== 'touch') return
     if (e.pointerType !== 'mouse') this.use('touch')
     e.preventDefault()
-    const at = this.el.getBoundingClientRect(), act = t.closest<HTMLElement>('[data-act]')?.dataset.act
+    const at = this.el.getBoundingClientRect(), r = this.el.querySelector('.kt-stick')?.getBoundingClientRect()
+    const middle = r && { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+    // How far across the picture, counted from the side the stick is on.
+    const across = (e.clientX - at.left) / at.width, right = !!middle && middle.x > at.left + at.width / 2
+    const act = t.closest<HTMLElement>('[data-act]')?.dataset.act
     if (act === 'item') this.itemTouch = { id: e.pointerId, y: e.clientY }
-    // The whole right side drifts, so nobody has to look for the button.
-    else if (act === 'drift' || e.clientX - at.left > at.width * 0.55) this.drifts.add(e.pointerId)
-    else if (this.stickId < 0) {
+    // The whole other side drifts, so nobody has to look for the button.
+    else if (act === 'drift' || (right ? 1 - across : across) > 0.55) this.drifts.add(e.pointerId)
+    // The whole side of the stick steers, but always measured from the stick: straight ahead is in the same place every time.
+    else if (this.stickId < 0 && middle) {
       this.stickId = e.pointerId
-      this.at = at
-      this.stick = { x: e.clientX - at.left, y: e.clientY - at.top, dx: 0, dy: 0 }
+      this.middle = middle
+      this.move(e)
     }
   }
   private move = (e: PointerEvent) => {
-    if (e.pointerId !== this.stickId || !this.stick) return
-    const s = this.stick
-    s.dx = e.clientX - this.at.left - s.x
-    s.dy = e.clientY - this.at.top - s.y
-    // The stick follows a thumb that wanders off, so turning back is instant.
-    if (Math.abs(s.dx) > REACH) {
-      s.x += s.dx - Math.sign(s.dx) * REACH
-      s.dx = Math.sign(s.dx) * REACH
-    }
-    if (Math.abs(s.dy) > REACH_Y) {
-      s.y += s.dy - Math.sign(s.dy) * REACH_Y
-      s.dy = Math.sign(s.dy) * REACH_Y
-    }
+    if (e.pointerId !== this.stickId) return
+    const within = (d: number, reach: number) => Math.max(-reach, Math.min(reach, d))
+    this.stick = { dx: within(e.clientX - this.middle.x, REACH), dy: within(e.clientY - this.middle.y, REACH_Y) }
   }
   private lift = (e: PointerEvent) => {
     if (e.type === 'pointerup') this.onGesture()
@@ -189,7 +184,7 @@ export class Controls {
     if (this.stick) {
       const { dx, dy } = this.stick, a = Math.max(0, Math.abs(dx) - DEAD) / (REACH - DEAD)
       steer = Math.sign(dx) * a ** 1.25
-      // A little forward is enough, and it holds until the thumb comes back to where it started.
+      // A little forward is enough, and it holds until the thumb comes back to the middle.
       gas ||= dy < (i.gas ? -4 : -10)
       brake ||= dy > REACH_Y * 0.7 && dy > Math.abs(dx) * 0.6
     }
