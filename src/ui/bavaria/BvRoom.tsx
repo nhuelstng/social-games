@@ -13,7 +13,7 @@ import { useSettled } from '../party/settled'
 import type { GameRoomProps } from '../Room'
 import { Arms, OldMap, PowerIcon } from './art'
 import { BattleView } from './BattleView'
-import { COLORS } from './scene'
+import { COLORS } from './stage'
 import './bavaria.css'
 
 const LEVEL_NAMES: Record<Level, string> = { easy: 'Easy-going', normal: 'Ambitious', hard: 'Ruthless' }

@@ -44,13 +44,7 @@ with sync_playwright() as p:
     first = p.chromium.launch(args=GL).new_context(viewport=size)
     host = watch(first.new_page(), "host")
     host.goto(f"{BASE}{QUERY}")
-    host.wait_for_timeout(900)  # the dial swings in first
-    for _ in range(8):
-        host.locator(".cw-slot.game").nth(2).click()
-        host.wait_for_timeout(500)
-        if host.locator(".cw-info h2").inner_text() == "Almabtrieb":
-            break
-    host.locator(".cw-play").click()
+    host.locator(".mn-sign", has_text="Almabtrieb").click()
     host.fill("input", "Mara")
     host.get_by_role("button", name="Create a room").click()
     host.wait_for_selector(".kt-pick img")

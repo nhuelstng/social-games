@@ -109,7 +109,7 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
     `ui/boazn/faces.tsx`. `day.ts` = Preise, Einrichtung, Lockmittel, Gemeinheiten, wer wohin geht. `bot.ts` = Wirte vom Computer,
     auch für wen offline ist. Tests (`boazn.test.ts`) halten fest, dass Menschenkenntnis mehr bringt als allen einzuschenken.
   - Age of Bavaria (`bavaria/`): Echtzeitstrategie, 1–4 Leute, dazu Dörfer vom Computer; lobby → battle → over. `game.ts` hält nur Raum,
-    Völker und Ergebnis. Die Schlacht läuft daneben im **Gleichschritt** (`battle.ts`): Alle Geräte rechnen dieselbe `Sim` (`sim.ts`,
+    Völker und Ergebnis. Die Schlacht läuft daneben im **Gleichschritt** (`game/lockstep.ts`, `battle.ts` sagt ihm nur, worum es geht): Alle Geräte rechnen dieselbe `Sim` (`sim.ts`,
     10 Ticks/s), über die Leitung gehen nur Befehle. Der Host nummeriert sie und schickt jede Sekunde eine Prüfsumme; passt sie nicht oder
     fehlt etwas (Reload, spätes Beitreten), holt sich der Gast den ganzen Stand. Darum in `sim.ts`, `path.ts`, `land.ts` nur + − * / und `sqrt`:
     kein `sin`, `hypot`, `Math.random`, keine Uhr, sonst laufen die Geräte auseinander. Braucht keinen schnellen Kanal, geht also auch über den Umweg.
@@ -117,6 +117,14 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
     `ui/bavaria/units.ts`; neues Volk = Eintrag in `PEOPLES`, Baustil und Wahrzeichen in `ui/bavaria/houses.ts`, Wappen in `art.tsx`.
     `bot.ts` = Bürgermeister vom Computer, auch für wen offline ist (rechnet nur beim Host). Nach Änderungen an Werten Völker gegeneinander
     antreten lassen: `bots.test.ts`. Regeln: `sim.test.ts`, Netz (Verluste, Reload): `battle.test.ts`.
+  - Bavaria Fortress (`fortress/`): Burgenspiel nach Art von Stronghold, 1–4 Leute; lobby → siege → over. Modus `hold`: alle in *einer* Burg
+    (`Side.ids`) gegen Wellen von Raubrittern (`horde`), `feud`: je eine Burg. Aufbau und Gleichschritt wie Age of Bavaria (`siege.ts`), es gelten
+    dieselben Rechenregeln (nur + − * / `sqrt`), und nichts darf neben dem Zustand gemerkt werden, was sich nicht aus ihm ergibt.
+    Wer kein Soldat ist, sucht sich selbst Arbeit (`employ`, `toil`: holen, arbeiten, liefern). `reasons` = warum die Stimmung steigt oder sinkt.
+    `ways.ts` = zwei Ebenen, Boden (0) und Mauerkrone (1); hinauf nur über eigene Türme, Tore und angelehnte Leitern. `route` = Weg für einen,
+    `field` = Weg zum Burgherrn durch alles hindurch (Mauern kosten, was das Einreißen kostet). `land.ts` = Länder, `catalog.ts` = Gebäude, Waren,
+    Leute, Wellen (`raid`) als Daten: neues Gebäude = Zeile dort und ein Modell in `ui/fortress/models.ts`. `bot.ts` = Verwalter vom Computer,
+    auch für Abwesende. Tests: `fortress.test.ts` (Regeln, Netz), `bots.test.ts` (nach Änderungen an Werten).
 - `src/net/` – host-autoritative Sessions über ein `Transport`-Interface.
   Der Host (Ersteller des Raums) hält den vollen State, Clients senden nur
   Intents. Jede View trägt `(epoch, seq)`; ältere werden verworfen. Stabile
@@ -140,8 +148,9 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
   Adresse, darum stimmen Reload, Einladung und Zurück-Taste überein. Schafkopf (`ui/schafkopf/`):
   Wirtsstube-Look (Entwurf B1 + Wirtshausschild „Eisenring mit Sau“, siehe
   `proposals/schafkopf/`), ab 900px Desktop-Layout mit Tafel und Spielzettel.
-  Startmenü (`Menu.tsx`, `clockwork.ts`, `stube.tsx`): geschnitztes Uhrenhaus in der
-  Stube. Das Uhrwerk ist ein echtes Räderwerk (Federhaus → Mittelrad → Hemmung →
+  Startseite (`Menu.tsx`): eine Wand voller Emailschilder, je Spiel eins, nach Stimmung sortiert (`KINDS` in `games.ts`) und nach
+  Gruppengröße gefiltert; Platz für beliebig viele Spiele. Ein Schild braucht `kind`, `players`, `short`, `sign` (Farbe). Die Uhr (`clockwork.ts`,
+  geschnitztes Uhrenhaus) entscheidet für Unentschlossene: zwölf passende Spiele am Ring, drehen, das oberste ist es. Das Uhrwerk ist ein echtes Räderwerk (Federhaus → Mittelrad → Hemmung →
   Pendel), alle Winkel folgen aus einem Schlag pro Sekunde; Zähnezahlen, Modul und
   Positionen nur zusammen ändern.
   Kart (`ui/kart/`): three.js, erst beim Öffnen eines Kart-Raums geladen. Welt,
@@ -166,6 +175,11 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
   wird in `Pool`s (`pools.ts`, viele Kopien, jedes Bild neu gefüllt, nur was zu sehen ist). `input.ts` = Finger, Maus, Tasten → Wünsche,
   `BattleView.tsx` macht daraus Befehle und zeigt alles am Rand, `advice.ts` = Tipps für Anfänger, `pics.ts` = Bilder für die Knöpfe.
   `?gfx=low|off`; `window.__bv` = laufende Schlacht (`auto = true` lässt einen Bürgermeister für mich spielen).
+  Was jedes große Spiel mit Karte braucht, liegt dort zum Mitbenutzen: `stage.ts` (`Stage`: Kamera, Licht, Leute aus Teilen, Balken, Pfeile),
+  `input.ts`, `LittleMap.tsx` (`MiniMap`), `panel.tsx` (Knöpfe), `pics.ts` (`takeShots`), `ground.ts` und die Klassen `bv-*`.
+  Bavaria Fortress (`ui/fortress/`) baut darauf auf: `scene.ts` (`SiegeScene`; setzt Mauern Feld für Feld zusammen, `hit` = welches Haus unter dem
+  Finger liegt, auch oben auf der Mauer), `models.ts` = Gebäude, Waren, Leute und Belagerungsgerät, `SiegeView.tsx` = alles am Rand,
+  `Books.tsx` = Haushalt und Lager, `advice.ts` = Tipps. `?gfx=low|off`; `window.__ft` (`auto = true` wie oben).
 - `window.__sg` – Automations-Hook (`snapshot()`, `send(intent)`) für E2E und
   den MCP-Server; zeigt nur, was der Spieler ohnehin sieht.
 
@@ -181,7 +195,7 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
   Browser über echtes WebRTC), `e2e/kart_split.py` (3 Fahrer an einem Gerät gegen 2 an
   einem anderen, ebenso mit `WEBRTC=1`), `e2e/kart_controls.py` (4 Fahrer an einem Gerät, Steuerung
   zuweisen und tauschen, Lautstärke am Ausgang gemessen; `PADS=real` nimmt ein virtuelles Gamepad des Systems aus
-  `vpad.py`, braucht sudo ohne Passwort), `e2e/wiesn.py` (Ozapft, eine Schicht zu zweit mit Reloads, ebenso `WEBRTC=1`), `e2e/boazn.py` (Oane geht no, ein Abend, Rauferei, Finale, gemeinsame Boazn), `e2e/bavaria.py` (Age of Bavaria, zu zweit, beide müssen dieselbe Schlacht rechnen, mit Reloads, ebenso `WEBRTC=1`), `e2e/fastlane.py` (nur der schnelle Kanal) und
+  `vpad.py`, braucht sudo ohne Passwort), `e2e/wiesn.py` (Ozapft, eine Schicht zu zweit mit Reloads, ebenso `WEBRTC=1`), `e2e/boazn.py` (Oane geht no, ein Abend, Rauferei, Finale, gemeinsame Boazn), `e2e/bavaria.py` (Age of Bavaria, zu zweit, beide müssen dieselbe Schlacht rechnen, mit Reloads, ebenso `WEBRTC=1`), `e2e/fortress.py` (Bavaria Fortress, zu zweit in einer Burg, ebenso), `e2e/fastlane.py` (nur der schnelle Kanal) und
   `e2e/detour.py` (Beitreten und Spielen ohne direkte Verbindung, über die Relays),
   `e2e/netlab.py` (Linux, sudo: zwei Spieler in virtuellen Netzen – gleiches WLAN, Gäste-WLAN, zwei Haushalte, strenge
   Router – gegen die deployte Seite oder `SG_BASE`; `HOST_BROWSER`/`GUEST_BROWSER` = chromium, firefox, webkit),
@@ -215,7 +229,7 @@ Keine gemeinsame Datei anfassen, nur zwei Ordner anlegen (Menü, Registry, Raum 
    nur vom Host; Zeiten als `endsAt` in Host-Zeit; wer offline ist, hält nie auf; `view` verrät nichts Fremdes.
 2. `src/game/<id>/sample.ts` exportiert `sample(view, rng)`: was ein zufällig tippender Spieler schickt. Damit spielt
    `party/party.test.ts` ganze Partien mit Kommen, Gehen und Unsinn vom Netz. Dazu eigene `<id>.test.ts` für die Regeln.
-3. `src/ui/<id>/info.tsx` exportiert `info: PartyUi` (Name, Texte, `icon` dunkel auf Creme, `Backdrop`, `homeClass`,
+3. `src/ui/<id>/info.tsx` exportiert `info: PartyUi` (Name, Texte, `icon` dunkel auf Creme, `kind`, `players`, `short`, `sign` fürs Schild auf der Startseite, `Backdrop`, `homeClass`,
    `Room` als `lazy`). Rahmen `ui/party/PartyRoom.tsx`, Bausteine `ui/party/kit.tsx`; eigene CSS-Klassen mit Präfix.
    Knöpfe, die den Schlussbildschirm für alle wegwerfen, erst nach `useSettled()` scharf schalten (`ui/party/settled.ts`).
 4. `e2e/<id>.py` auf Basis von `e2e/party.py`: ein ganzes Spiel über die Oberfläche (`SHOTS=<dir>`, `WEBRTC=1`).

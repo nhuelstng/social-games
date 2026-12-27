@@ -1,5 +1,6 @@
 /**
- * The main menu's clock: a carved Alpine house clock with an open movement.
+ * The clock in the menu: a carved Alpine house clock with an open movement. It decides
+ * for those who can't: spin the dial, and the game at the top is it.
  *
  * Every moving part sits in its own box, so the browser turns it on the GPU
  * without repainting. JavaScript only runs while the dial is dragged or snaps.
@@ -22,12 +23,13 @@ const RING = 166
 
 export interface DialGame {
   name: string
-  /** SVG markup for the slot (dark on cream). */
+  /** SVG markup, dark on cream. */
   icon: string
 }
 
 export interface Clockwork {
-  bring: (i: number) => void
+  /** Several times round, and slot `i` ends up at the top. */
+  spin: (i: number) => void
   destroy: () => void
 }
 
@@ -268,12 +270,12 @@ function edelweiss(x: number, y: number) {
   </g>`
 }
 
-const LOCK = `<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="7.5" r="3.4" fill="#2b1f19"/><path d="M8.2 9 L7.2 15.5 H12.8 L11.8 9Z" fill="#2b1f19"/></svg>`
-
 export function mountClockwork(
   clock: HTMLElement,
+  /** One per slot. */
   games: DialGame[],
-  onSelect: (i: number) => void,
+  /** The dial came to rest with slot `i` at the top, because somebody turned it. */
+  onSettle: (i: number) => void,
 ): Clockwork {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
   const rnd = noise()
@@ -339,20 +341,13 @@ export function mountClockwork(
       <circle cx="200" cy="200" r="144" fill="none" stroke="#c39a55" stroke-width="2.4"/>`,
     ),
   )
-  const slots: HTMLButtonElement[] = []
   for (let i = 0; i < SLOTS; i++) {
-    const g = games[i]
-    const b = document.createElement('button')
-    b.type = 'button'
-    b.className = 'cw-slot ' + (g ? 'game' : 'sealed')
-    b.setAttribute('aria-label', g ? g.name : 'Empty slot')
-    b.tabIndex = -1
+    const b = box('cw-slot')
     const [x, y] = polar(200, 200, RING, i * STEP)
     Object.assign(b.style, { left: `calc(${x / 4}% - 5.75%)`, top: `calc(${y / 4}% - 5.75%)` })
-    b.innerHTML = `<span class="cw-face">${g ? g.icon : LOCK}</span>`
+    b.innerHTML = `<span class="cw-face">${games[i].icon}</span>`
     b.dataset.i = String(i)
     dial.append(b)
-    slots.push(b)
   }
 
   // 5. the fixed pointer and main hand, which always point at the top hour, and the seconds hand
@@ -399,20 +394,24 @@ export function mountClockwork(
       hand.classList.add('nod')
     }
     shown = i
-    slots.forEach((s, j) => (s.tabIndex = j === i ? 0 : -1))
-    onSelect(i)
   }
   const easeOutBack = (t: number) => 1 + 2.2 * Math.pow(t - 1, 3) + 1.2 * Math.pow(t - 1, 2)
-  function turnTo(target: number, ms = 520) {
+  const slowDown = (t: number) => 1 - Math.pow(1 - t, 4)
+  function turnTo(target: number, ms = 520, ease = easeOutBack, tell = true) {
     cancelAnimationFrame(anim)
     clearTimeout(intro) // whoever turns the dial before it has swung in means it
-    if (reduced) return setA(target)
+    const rest = () => {
+      setA(target)
+      if (tell) onSettle(current())
+    }
+    if (reduced) return rest()
     const from = a
     const t0 = performance.now()
     const step = (now: number) => {
       const t = Math.min(1, (now - t0) / ms)
-      setA(from + (target - from) * easeOutBack(t))
-      if (t < 1) anim = requestAnimationFrame(step)
+      if (t >= 1) return rest()
+      setA(from + (target - from) * ease(t))
+      anim = requestAnimationFrame(step)
     }
     anim = requestAnimationFrame(step)
   }
@@ -462,7 +461,6 @@ export function mountClockwork(
     else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') turnTo(snapNear(a) + STEP, 380)
     else return
     e.preventDefault()
-    slots[current()]?.focus({ preventScroll: true })
   }
   clock.addEventListener('pointerdown', down)
   clock.addEventListener('pointermove', move)
@@ -471,12 +469,12 @@ export function mountClockwork(
   clock.addEventListener('wheel', wheel, { passive: false })
   clock.addEventListener('keydown', key)
 
-  // the dial swings into place once on arrival, by less than half a step: Play must never mean another game
+  // the dial swings into place once on arrival
   setA(reduced ? 0 : 0.45 * STEP)
-  if (!reduced) intro = window.setTimeout(() => turnTo(0, 900), 250)
+  if (!reduced) intro = window.setTimeout(() => turnTo(0, 900, easeOutBack, false), 250)
 
   return {
-    bring,
+    spin: (i) => turnTo(a - 1080 + norm(-i * STEP - a), 2600, slowDown),
     destroy() {
       clearTimeout(intro)
       cancelAnimationFrame(anim)

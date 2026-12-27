@@ -307,15 +307,7 @@ async def create_room(player: str, base_url: str = DEFAULT_BASE) -> str:
     async with _lock:
         page = _pages.get(player) or await _new_page(base_url)
         _pages[player] = page
-    await page.goto(_url(base_url) + "#/")
-    slot = page.locator(".cw-slot.game").nth(1)
-    await slot.wait_for(timeout=20000)
-    await page.wait_for_timeout(1200)  # let the dial finish its intro
-    await slot.click()
-    # the dial turns before the game under the pointer changes
-    await page.locator(".cw-info h2", has_text="Schafkopf").wait_for(timeout=10000)
-    await page.wait_for_timeout(400)
-    await page.get_by_role("button", name="Play").click()
+    await page.goto(_url(base_url) + "#/schafkopf")
     await page.locator("h1.title", has_text="Schafkopf").wait_for(timeout=10000)
     await page.get_by_placeholder("e.g. Mara").fill(player)
     await page.get_by_role("button", name="Create a room").click()

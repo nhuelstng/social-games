@@ -8,7 +8,8 @@ import { C, petals } from '../kart/palette'
 
 const GREEN = ['#7fae4b', '#8dba55', '#74a245'], STONE = ['#8f989f', '#a3aab0', '#7d868d'], SNOW = '#f7fbff', SAND = '#c9b98a', BED = '#5f8f8a', DRY = '#b7a878'
 
-export function buildGround(land: Land, low: boolean): THREE.Group {
+/** `paint`: a colour of its own for some tiles. */
+export function buildGround(land: Pick<Land, 'n' | 'tiles'> & { nodes: unknown[] }, low: boolean, paint?: (x: number, y: number) => string | null): THREE.Group {
   const root = new THREE.Group(), { n, tiles } = land, rnd = rng(land.nodes.length * 7919 + 13), EDGE = 26
   const tile = (x: number, y: number) => tiles[Math.max(0, Math.min(n - 1, y)) * n + Math.max(0, Math.min(n - 1, x))]
   // How deep inside rock or water a corner is: 0 on open ground.
@@ -38,6 +39,8 @@ export function buildGround(land: Land, low: boolean): THREE.Group {
     else if (rock[q]) c.set(h > 3.4 ? SNOW : STONE[Math.floor(b * 3)])
     else if (wet[q]) c.set(h > -0.2 ? SAND : BED)
     else c.set(mix > 0.75 ? DRY : GREEN[mix > 0.25 ? 1 : mix < -0.3 ? 2 : 0]).lerp(new THREE.Color(GREEN[1]), mix > 0.75 ? 0.65 : 0)
+    const own = paint && !out && paint(ix, iy)
+    if (own) c.set(own)
     c.offsetHSL(0, 0, (b - 0.5) * 0.02)
     col.push(c.r, c.g, c.b)
   }

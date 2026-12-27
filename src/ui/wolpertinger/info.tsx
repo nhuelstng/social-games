@@ -19,6 +19,10 @@ function Backdrop() {
 export const info: PartyUi = {
   id: 'wolpertinger',
   order: 10,
+  kind: 'talk',
+  players: [5, 15],
+  short: 'Who grows antlers at night?',
+  sign: '#24405f',
   name: 'Wolpertinger',
   icon: BEAST_BADGE,
   desc: 'Who among you grows antlers at night? A game of secret roles, lies and votes in a mountain village, for 5 to 15 people in one room.',

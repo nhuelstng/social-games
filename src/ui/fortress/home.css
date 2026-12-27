@@ -1,0 +1,23 @@
+/* Bavaria Fortress: pale stone, wine red, spruce. Shapes come from Age of Bavaria. */
+.bv-home.ft-home,
+.bv-room.ft-room {
+  --ink: #26313a;
+  --sheet: #f4f3ea;
+  --red: #8c2340;
+  --gilt: #d99a2b;
+  --tile: #dcd6c4;
+  --tile2: #cfdad9;
+  --land: #d5dfe0;
+  --soft: #3b4852;
+  --muted: #4c5a64;
+  --l1: #dfe6e5;
+  --l3: #7f939c;
+  background: #d5dfe0;
+}
+.ft-old::after {
+  background: linear-gradient(rgba(223, 230, 229, 0.95) 0 55%, rgba(223, 230, 229, 0.86) 74%, rgba(223, 230, 229, 0) 96%);
+}
+.bv-in-lobby .ft-old::after,
+.bv-in-over .ft-old::after {
+  background: rgba(223, 230, 229, 0.88);
+}

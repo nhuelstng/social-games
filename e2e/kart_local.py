@@ -43,10 +43,7 @@ with sync_playwright() as p:
     phone = b.new_context(viewport={"width": 390, "height": 780}, has_touch=True, is_mobile=True)
     host = watch(phone.new_page(), "host")
     host.goto(f"{BASE}{QUERY}")
-    host.wait_for_timeout(900)  # the dial swings in first
-    host.locator(".cw-slot.game").nth(2).click()
-    expect(host.locator(".cw-info h2")).to_have_text("Almabtrieb")
-    host.locator(".cw-play").click()
+    host.locator(".mn-sign", has_text="Almabtrieb").click()
     host.fill("input", "Mara")
     host.get_by_role("button", name="Create a room").click()
     host.wait_for_selector(".kt-pick img")

@@ -33,12 +33,10 @@ class Table:
         self.shared = None if WEBRTC else self._context()
         self.host = self._phone(self.names[0])
         self.host.goto(BASE + QUERY)
-        slot = self.host.get_by_role("button", name=self.game, exact=True)
-        slot.click()
-        expect(self.host.locator(".cw-info h2")).to_have_text(self.game)
-        self.host.wait_for_timeout(700)  # the dial swings round
+        sign = self.host.locator(".mn-sign", has_text=self.game).first
+        expect(sign).to_be_visible()
         self.shot(self.host, "00-menu")
-        self.host.locator(".cw-play").click()
+        sign.click()
         self.shot(self.host, "01-home")
         self.host.get_by_placeholder("e.g. Mara").fill(self.names[0])
         self.host.get_by_role("button", name="Create a room").click()

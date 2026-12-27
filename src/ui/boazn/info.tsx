@@ -6,6 +6,10 @@ import './home.css'
 export const info: PartyUi = {
   id: 'boazn',
   order: 17,
+  kind: 'build',
+  players: [1, 6],
+  short: 'Your own bar, and its regulars',
+  sign: '#8a4a22',
   name: 'Oane geht no',
   desc: 'You run a Boazn: six stools, twelve regulars, one neighbour with a telephone. Know your people, and know when to stop.',
   lede: 'A tiny bar, dark wood, and the same people as every night. Pour, listen, keep Kare away from Luggi, and decide how long this can still go well.',

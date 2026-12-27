@@ -11,7 +11,7 @@
   opacity: 1;
 }
 .bv-room .actions {
-  background: linear-gradient(transparent, #eef0d2 35%);
+  background: linear-gradient(transparent, var(--l1) 35%);
 }
 .bv-in-lobby .content,
 .bv-in-over .content {
@@ -174,7 +174,7 @@
   text-align: center;
   font-family: var(--display);
   font-size: 30px;
-  background: #dfe6c4;
+  background: var(--land, #dfe6c4);
 }
 .bv-top {
   position: absolute;
@@ -226,7 +226,7 @@
   color: var(--muted);
 }
 .bv-purse .on {
-  background: #f1ddaa;
+  background: var(--tile, #f1ddaa);
 }
 .bv-purse .full b {
   color: var(--red);
@@ -319,7 +319,7 @@
   border: 2px solid var(--ink);
   border-radius: 6px;
   color: var(--ink);
-  background: #f1ddaa;
+  background: var(--tile, #f1ddaa);
 }
 .bv-trade button:disabled {
   opacity: 0.5;
@@ -571,7 +571,7 @@
   border: 1.500px solid var(--ink);
   border-radius: 5px;
   overflow: hidden;
-  background: #f1ddaa;
+  background: var(--tile, #f1ddaa);
 }
 .bv-queue button > i {
   position: absolute;
@@ -610,7 +610,7 @@
   padding: 1px;
   border: 1.500px solid var(--ink);
   border-radius: 6px;
-  background: #f1ddaa;
+  background: var(--tile, #f1ddaa);
   color: var(--ink);
 }
 .bv-kinds b {
@@ -618,7 +618,7 @@
   right: 2px;
   bottom: 0;
   font-size: 15px;
-  -webkit-text-stroke: 3px #f1ddaa;
+  -webkit-text-stroke: 3px var(--tile, #f1ddaa);
   paint-order: stroke fill;
 }
 .bv-buttons {
@@ -640,10 +640,10 @@
   border: 2px solid var(--ink);
   border-radius: 6px;
   color: var(--ink);
-  background: #f1ddaa;
+  background: var(--tile, #f1ddaa);
 }
 .bv-action.plain {
-  background: #dfe3d0;
+  background: var(--tile2, #dfe3d0);
   width: 78px;
 }
 .bv-action > .bv-icon {

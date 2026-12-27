@@ -6,6 +6,10 @@ import './home.css'
 export const info: PartyUi = {
   id: 'kuchlchaos',
   order: 13,
+  kind: 'hands',
+  players: [2, 8],
+  short: 'Shout before the Dackel eats the sausage',
+  sign: '#2f7a6b',
   name: 'Kuchlchaos',
   desc: 'A shouting game for 2 to 8 cooks. Your orders need buttons that are on somebody else’s phone. Shout before the Dackel eats the sausage.',
   lede: 'Oktoberfest Saturday, and you all work in the same kitchen. Every phone has different knobs, and the orders on yours are mostly for somebody else. So shout: “Release the Dackel!”',

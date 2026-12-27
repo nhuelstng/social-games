@@ -21,10 +21,8 @@ with sync_playwright() as p:
 
     host = page("host")
     host.goto(BASE); host.wait_for_timeout(1200)
-    host.locator(".cw-slot.game").nth(1).click(); host.wait_for_timeout(700)
-    expect(host.locator(".cw-info h2")).to_have_text("Schafkopf")
     host.screenshot(path=f"{OUT}/sk-00-menu.png")
-    host.get_by_role("button", name="Play").click()
+    host.locator(".mn-sign", has_text="Schafkopf").click()
     host.screenshot(path=f"{OUT}/sk-01-home.png")
     host.get_by_placeholder("e.g. Mara").fill("Anna")
     host.get_by_role("button", name="Create a room").click()

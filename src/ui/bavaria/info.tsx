@@ -6,6 +6,10 @@ import './home.css'
 export const info: PartyUi = {
   id: 'bavaria',
   order: 18,
+  kind: 'build',
+  players: [1, 4],
+  short: 'Raise a village, send the Wolpertinger',
+  sign: '#4d6f2c',
   name: 'Age of Bavaria',
   desc: 'Build up a village, choose one of eight peoples from Bavaria and Austria, and send Landsknechte, Lipizzaners and a very angry Wolpertinger next door.',
   lede: 'A strategy game in real time. Gather Brotzeit, wood and salt, spin yarns in the Wirtshaus, and move from the Age of Farmers to the Age of Kings. Eight peoples, each with their own fighters, creature and miracle.',

@@ -14,6 +14,8 @@ export interface Limb {
   /** Which way it swings: +1 or -1 for walking; arms strike as well. */
   beat: number
   arm?: boolean
+  /** Strikes from behind over the top, like a trebuchet. */
+  over?: boolean
 }
 export interface Figure {
   body: THREE.Object3D
@@ -30,7 +32,7 @@ const LR = [-1, 1]
 const T = S('#ffffff')
 const STEEL = S('#aab4bf'), IRON = S('#59616c'), SKIN = S('#f1bf98'), WOOD = S('#7a4c26'), STRAW = S('#e6c25a')
 
-interface Dress {
+export interface Dress {
   coat?: string
   legs?: string
   hair?: string
@@ -117,7 +119,7 @@ function hat(o: P, team: P, k: Dress['hat'], y: number, hair: THREE.Material) {
   }
 }
 /** Somebody on two legs. */
-function person(d: Dress, k = 1): Figure {
+export function person(d: Dress, k = 1): Figure {
   const body = G(), team = G(), coat = S(d.coat ?? '#fbf7ea'), leg = S(d.legs ?? '#8a5a2e'), fat = d.belly ?? 1, limbs: Limb[] = []
   if (d.skirt) {
     M(team, cyl(0.12, 0.27, 0.42, 10), T, [0, 0.36, 0])

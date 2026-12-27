@@ -109,12 +109,7 @@ with sync_playwright() as p:
     page.add_init_script(f"({EAR})()")
     page.goto(f"{BASE}?local&gfx=off")
     page.wait_for_timeout(900)
-    for _ in range(8):
-        page.locator(".cw-slot.game").nth(2).click()
-        page.wait_for_timeout(500)
-        if page.locator(".cw-info h2").inner_text() == "Almabtrieb":
-            break
-    page.locator(".cw-play").click()
+    page.locator(".mn-sign", has_text="Almabtrieb").click()
     page.fill("input", "Mara")
     page.get_by_role("button", name="Create a room").click()
     page.wait_for_selector(".kt-maps button")

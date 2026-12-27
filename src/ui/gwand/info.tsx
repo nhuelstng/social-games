@@ -18,6 +18,10 @@ function Backdrop() {
 export const info: PartyUi = {
   id: 'gwand',
   order: 14,
+  kind: 'cards',
+  players: [1, 8],
+  short: 'A duel of village clubs',
+  sign: '#7a2f3d',
   name: 'Gwand',
   icon: BREECHES_BADGE,
   desc: 'A card duel between two village clubs. Fill your tables, send spies, start a song, and know when to stop. Lose two rounds and your Lederhosen come down.',

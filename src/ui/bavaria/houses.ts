@@ -13,7 +13,7 @@ export interface House {
   team: THREE.Object3D
   tall: number
 }
-interface Style {
+export interface Style {
   wall: Mat
   /** Upper floor. */
   upper: Mat
@@ -38,7 +38,7 @@ export const STYLES: Record<PeopleId, Style> = {
 }
 
 /** A house with a ridge along z: `w` wide, `d` deep, walls `h` high. Returns the height of the ridge. */
-function hut(o: P, s: Style, w: number, d: number, h: number, at: V = [0, 0, 0], { windows = 2, yaw = 0, wood = false } = {}) {
+export function hut(o: P, s: Style, w: number, d: number, h: number, at: V = [0, 0, 0], { windows = 2, yaw = 0, wood = false } = {}) {
   const g = G(o, at, [0, yaw, 0]), split = s.upper === s.wall ? h : h * 0.52, rise = (w / 2) * s.pitch
   M(g, box(w, split, d), wood ? s.beam : s.wall, [0, split / 2, 0])
   if (split < h) M(g, box(w * 1.03, h - split, d * 1.02), s.upper, [0, (h + split) / 2, 0])
@@ -66,22 +66,22 @@ function hut(o: P, s: Style, w: number, d: number, h: number, at: V = [0, 0, 0],
   }
   return h + rise
 }
-const chimney = (o: P, x: number, y: number, z: number) => (M(o, box(0.18, 0.4, 0.18), C.stone, [x, y, z]), M(o, box(0.23, 0.05, 0.23), C.dark, [x, y + 0.21, z]))
-function flag(body: P, team: P, x: number, y: number, z: number, h = 0.9) {
+export const chimney = (o: P, x: number, y: number, z: number) => (M(o, box(0.18, 0.4, 0.18), C.stone, [x, y, z]), M(o, box(0.23, 0.05, 0.23), C.dark, [x, y + 0.21, z]))
+export function flag(body: P, team: P, x: number, y: number, z: number, h = 0.9) {
   M(body, cyl(0.02, 0.025, h, 5), C.dark, [x, y + h / 2, z])
   M(team, box(0.42, 0.26, 0.02), T, [x + 0.22, y + h - 0.15, z])
 }
-function barrel(o: P, x: number, z: number, r = 0.14, lie = false) {
+export function barrel(o: P, x: number, z: number, r = 0.14, lie = false) {
   M(o, cyl(r, r, r * 2.3, 9), S('#a9682f'), [x, lie ? r : r * 1.15, z], lie ? [Math.PI / 2, 0, 0] : [0, 0, 0])
   for (const k of [-0.6, 0.6]) M(o, cyl(r * 1.05, r * 1.05, 0.035, 9), C.iron, lie ? [x, r, z + k * r] : [x, r * 1.15 + k * r, z], lie ? [Math.PI / 2, 0, 0] : [0, 0, 0])
 }
-function bench(o: P, x: number, z: number, yaw = 0) {
+export function bench(o: P, x: number, z: number, yaw = 0) {
   const g = G(o, [x, 0, z], [0, yaw, 0])
   M(g, box(0.9, 0.04, 0.26), C.pale, [0, 0.32, 0])
   for (const s of [-1, 1]) M(g, box(0.9, 0.04, 0.12), C.pale, [0, 0.19, s * 0.24])
   for (const q of [-0.28, 0.02, 0.3]) M(g, cyl(0.035, 0.04, 0.1, 6), C.gold, [q, 0.39, q > 0 ? 0.06 : -0.05]), M(g, sph(0.042, 6, 4), C.white, [q, 0.45, q > 0 ? 0.06 : -0.05])
 }
-const onion = (o: P, m: Mat, x: number, y: number, z: number, k: number) => {
+export const onion = (o: P, m: Mat, x: number, y: number, z: number, k: number) => {
   M(o, lathe([[0.95, 0], [1.05, 0.2], [0.8, 0.5], [0.65, 0.7], [1, 1.1], [1.08, 1.5], [0.8, 2], [0.28, 2.5], [0.1, 3], [0.02, 3.8]].map(([a, b]) => [a * k, b * k] as [number, number]), 12), m, [x, y, z])
   M(o, sph(0.13 * k, 6, 5), C.gold, [x, y + 3.75 * k, z])
 }
