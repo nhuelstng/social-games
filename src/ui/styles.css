@@ -876,9 +876,66 @@ button.slip:active:not(:disabled) {
   line-height: 1.05;
   color: var(--moon);
 }
-.mn-head p {
+.mn-head > p {
   margin: 12px 0 6px;
   color: var(--soft);
+}
+.mn-net {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--soft);
+  text-decoration: underline;
+  text-decoration-color: rgba(201, 194, 178, 0.4);
+  text-underline-offset: 4px;
+}
+.lamp {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+}
+.lamp.yes,
+.lamp.maybe,
+.lamp.no {
+  border: 0;
+}
+.lamp.yes {
+  background: #5fa34b;
+}
+.lamp.maybe {
+  background: #e09a1f;
+}
+.lamp.no {
+  background: #d9553b;
+}
+.lamp.busy {
+  animation: pulse 1.2s infinite;
+}
+.mn-check {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+.mn-check li {
+  display: grid;
+  grid-template-columns: 12px minmax(0, 1fr) auto;
+  gap: 2px 12px;
+  align-items: center;
+}
+.mn-check small {
+  grid-column: 2 / -1;
+  font-size: 14px;
+  color: #4b4436;
+}
+.sheet .mn-fine {
+  font-size: 14px;
 }
 .mn-people {
   display: flex;
@@ -1003,7 +1060,8 @@ button.slip:active:not(:disabled) {
   }
 }
 .mn-sign:focus-visible,
-.mn-people button:focus-visible {
+.mn-people button:focus-visible,
+.mn-net:focus-visible {
   outline: 3px solid #ffd27a;
   outline-offset: 3px;
 }

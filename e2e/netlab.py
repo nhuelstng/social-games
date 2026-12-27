@@ -147,7 +147,12 @@ def player(name, browser, sockdir):
         for line in sys.stdin:
             do, arg = json.loads(line)
             try:
-                if do == "create":
+                if do == "check":
+                    pg.goto(BASE)
+                    pg.locator(".mn-net").click()
+                    pg.wait_for_function("document.querySelector('.mn-net').dataset.verdict", timeout=20000)
+                    out = pg.locator(".mn-net").get_attribute("data-verdict")
+                elif do == "create":
                     pg.goto(f"{BASE}#/{arg}")
                     pg.get_by_placeholder("e.g. Mara").fill(name)
                     pg.get_by_role("button", name="Create a room").click()
@@ -261,6 +266,11 @@ def main(names):
             inside("wan", "--internet")
             host, guest = [inside(ns, "--player", n, b, sockdir) for ns, n, b in (("host", "Anna", browsers[0]), ("guest", "Bert", browsers[1]))]
             host.stdout.readline(), guest.stdout.readline()
+            # What the start page says about each of the two networks.
+            says, want = [ask(p, "check", None) for p in (host, guest)], ["strict" if name == "strict" else "good"] * 2
+            print(f"{'ok  ' if says == want else 'FAIL'} {name:10} start page says {says}", flush=True)
+            if says != want:
+                failed.append(f"{name}: start page")
             link = ask(host, "create", os.environ.get("GAME", "schafkopf"))
             got = ask(guest, "join", link) if isinstance(link, str) else link
             if isinstance(got, list):

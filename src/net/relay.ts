@@ -18,7 +18,7 @@ export interface Board {
 }
 
 /** All of these passed on a burst of large messages when tested (December 2026). */
-const RELAYS = [
+export const DETOUR_RELAYS = [
   'wss://relay.primal.net',
   'wss://relay.nostr.net',
   'wss://nostr.sathoarder.com',
@@ -43,7 +43,7 @@ function toB64(b: Uint8Array): string {
 }
 const fromB64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0))
 
-export function nostrBoard(code: string, urls = RELAYS): Board {
+export function nostrBoard(code: string, urls = DETOUR_RELAYS): Board {
   const signer = schnorr.keygen()
   const pubkey = hex(signer.publicKey)
   const topic = sha256(`nhuelstng-social-games-detour-${code}`).then(hex)

@@ -96,27 +96,50 @@ function tone(d: Desk, f: number, at: number, len: number, peak: number, type: O
   o.start(at)
   o.stop(at + len + 0.03)
 }
-function hiss(d: Desk, f: number, at: number, len: number, peak: number, q: number) {
-  const s = d.ctx.createBufferSource(), b = d.ctx.createBiquadFilter()
+/** A hand landing on something: noise that is loudest at once and dies away, without the sharp top. */
+function pat(d: Desk, f: number, at: number, len: number, peak: number, q: number, top: number) {
+  const s = d.ctx.createBufferSource(), b = d.ctx.createBiquadFilter(), soft = d.ctx.createBiquadFilter(), g = d.ctx.createGain()
   s.buffer = d.noise
   b.type = 'bandpass'
   b.frequency.value = f
   b.Q.value = q
-  s.connect(b).connect(env(d, at, peak, len, 0.002))
+  soft.type = 'lowpass'
+  soft.frequency.value = top
+  g.gain.setValueAtTime(0, at)
+  g.gain.linearRampToValueAtTime(peak, at + 0.004)
+  g.gain.setTargetAtTime(0, at + 0.004, len / 4)
+  s.connect(b).connect(soft).connect(g).connect(d.hands)
   s.start(at, Math.random() * 0.2)
-  s.stop(at + len + 0.03)
+  s.stop(at + len * 1.6)
+}
+/** The body below it: what makes a pat out of a hiss. */
+function thump(d: Desk, f: number, at: number, len: number, peak: number) {
+  const o = d.ctx.createOscillator(), g = d.ctx.createGain()
+  o.frequency.setValueAtTime(f, at)
+  o.frequency.exponentialRampToValueAtTime(f * 0.55, at + len)
+  g.gain.setValueAtTime(0, at)
+  g.gain.linearRampToValueAtTime(peak, at + 0.004)
+  g.gain.setTargetAtTime(0, at + 0.004, len / 4)
+  o.connect(g).connect(d.hands)
+  o.start(at)
+  o.stop(at + len * 1.6)
 }
 
-/** Skin on leather is dull, a shoe is hard, hands are bright. */
+/** Skin on leather is dull, a shoe is a little harder, hands are brightest. All of them warm: there are hundreds in a song. */
 export function strike(d: Desk, at: number, lane: number, good = true, loud = 1) {
   if (!good) return tone(d, 120, at, 0.07, 0.2 * loud, 'triangle', 80, 0.003)
-  if (lane === CLAP) return [0, 0.009].forEach((late) => hiss(d, 1700, at + late, 0.09, 0.9 * loud, 0.9))
-  if (lane === 0 || lane === 3) {
-    hiss(d, 2600, at, 0.035, 0.6 * loud, 1.4)
-    return tone(d, lane ? 420 : 380, at, 0.06, 0.45 * loud, 'triangle', 200, 0.002)
+  if (lane === CLAP) {
+    // Two hands never land quite together.
+    pat(d, 1100, at, 0.07, 0.95 * loud, 0.8, 2800)
+    pat(d, 950, at + 0.011, 0.09, 0.8 * loud, 0.8, 2400)
+    return thump(d, 260, at, 0.05, 0.16 * loud)
   }
-  hiss(d, lane === 1 ? 850 : 1000, at, 0.07, 0.95 * loud, 0.8)
-  tone(d, 170, at, 0.06, 0.4 * loud, 'sine', 90, 0.002)
+  if (lane === 0 || lane === 3) {
+    pat(d, 1250, at, 0.05, 1 * loud, 1, 2800)
+    return thump(d, lane ? 330 : 295, at, 0.075, 0.36 * loud)
+  }
+  pat(d, lane === 1 ? 700 : 820, at, 0.08, 1.35 * loud, 0.7, 2100)
+  thump(d, lane === 1 ? 165 : 185, at, 0.1, 0.36 * loud)
 }
 /** A slap you hear at once. */
 export function slap(lane: number, good = true, loud = 1) {
