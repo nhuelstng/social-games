@@ -43,7 +43,7 @@ with sync_playwright() as p:
     phone = b.new_context(viewport={"width": 390, "height": 780}, has_touch=True, is_mobile=True)
     host = watch(phone.new_page(), "host")
     host.goto(f"{BASE}{QUERY}")
-    host.locator(".mn-sign", has_text="Almabtrieb").click()
+    host.locator(".fz", has_text="Almabtrieb").click()
     host.fill("input", "Mara")
     host.get_by_role("button", name="Create a room").click()
     host.wait_for_selector(".kt-pick img")

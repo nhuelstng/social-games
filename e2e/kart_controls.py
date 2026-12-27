@@ -109,7 +109,7 @@ with sync_playwright() as p:
     page.add_init_script(f"({EAR})()")
     page.goto(f"{BASE}?local&gfx=off")
     page.wait_for_timeout(900)
-    page.locator(".mn-sign", has_text="Almabtrieb").click()
+    page.locator(".fz", has_text="Almabtrieb").click()
     page.fill("input", "Mara")
     page.get_by_role("button", name="Create a room").click()
     page.wait_for_selector(".kt-maps button")

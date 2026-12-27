@@ -33,7 +33,7 @@ class Table:
         self.shared = None if WEBRTC else self._context()
         self.host = self._phone(self.names[0])
         self.host.goto(BASE + QUERY)
-        sign = self.host.locator(".mn-sign", has_text=self.game).first
+        sign = self.host.locator(".fz", has_text=self.game).first
         expect(sign).to_be_visible()
         self.shot(self.host, "00-menu")
         sign.click()

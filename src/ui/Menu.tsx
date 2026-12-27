@@ -1,7 +1,8 @@
-// The start page: a wall of enamel signs, one per game, on shelves by mood. Any number of
+// The start page: beer mats on a table, one per game, sorted by mood. Any number of
 // games fits. The clock next to it is for groups that can't decide.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { type Clockwork, mountClockwork, SLOTS } from './clockwork'
+import { Fuizl } from './Fuizl'
 import { GAMES, type GameInfo, KINDS, suits } from './games'
 import { Network } from './Network'
 import { Bunting, StubeTable } from './stube'
@@ -18,7 +19,6 @@ const remembered = (): number | null => {
     return null
   }
 }
-const seats = ([a, b]: GameInfo['players']) => (a === b ? `${a}` : `${a}–${b}`)
 
 export function Menu({ onPlay }: { onPlay: (game: GameInfo) => void }) {
   const [people, setPeople] = useState(remembered)
@@ -59,12 +59,7 @@ export function Menu({ onPlay }: { onPlay: (game: GameInfo) => void }) {
                 <ul>
                   {list.map((g) => (
                     <li key={g.id}>
-                      <button className="mn-sign" style={{ background: g.sign }} aria-label={g.name} onClick={() => onPlay(g)}>
-                        <span className="mn-badge" aria-hidden dangerouslySetInnerHTML={{ __html: g.icon }} />
-                        <b>{g.name}</b>
-                        <span className="mn-short">{g.short}</span>
-                        <span className="mn-seats" aria-label={`${seats(g.players)} players`}>{seats(g.players)}</span>
-                      </button>
+                      <Fuizl game={g} nth={GAMES.indexOf(g)} onPlay={() => onPlay(g)} />
                     </li>
                   ))}
                 </ul>
