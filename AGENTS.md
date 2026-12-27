@@ -175,6 +175,9 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
 - Umweg (`detour.ts`, `relay.ts`): Kommt 5 s lang keine direkte Verbindung zustande (VPN, Gäste-WLAN, strenge Router),
   laufen die Nachrichten verschlüsselt (ECDH je Gerätepaar) über öffentliche Nostr-Relays. Reicht für alle Spiele
   außer Kart, Ozapft und Maibaumdiebe, die `sendFast` brauchen; die sagen es dem Spieler (`Snapshot.detour`).
+- Netzwerk-Check (`probe.ts`, `ui/Network.tsx`): Knopf „Check my network“ im Startmenü, läuft nur auf Wunsch. Fragt dieselben Relays und
+  STUN-Server wie ein Raum und sagt getrennt, ob Partyspiele und Echtzeitspiele (`LIVE` in `ui/games.ts`) gehen sollten. Er sieht nur die
+  eigene Seite; ob ein Gäste-WLAN Geräte trennt, kann er nicht wissen. Tests: `probe.test.ts`, `e2e/network.py`, und `e2e/netlab.py` vergleicht ihn mit echten Routern.
 - Verbindungsbericht (`report.ts`): „Copy connection details“ erscheint, wenn das Beitreten dauert oder ein Spiel die
   direkte Verbindung vermisst. Der Text landet in Chats: nie Adressen, Namen oder Raumcode hineinschreiben.
 - Transports: `trystero.ts` (WebRTC, Signaling über öffentliche Nostr-Relays,

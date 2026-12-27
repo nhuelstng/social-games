@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { type Clockwork, mountClockwork, SLOTS } from './clockwork'
 import { GAMES, type GameInfo, KINDS, suits } from './games'
+import { Network } from './Network'
 import { Bunting, StubeTable } from './stube'
 
 const PEOPLE = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const
@@ -37,6 +38,7 @@ export function Menu({ onPlay }: { onPlay: (game: GameInfo) => void }) {
       <div className="mn-page">
         <header className="mn-head">
           <h1>What shall we play?</h1>
+          <Network />
           <p id="mn-people">How many are you?</p>
           <div className="mn-people" role="radiogroup" aria-labelledby="mn-people">
             <button role="radio" aria-checked={!people} onClick={() => choose(null)}>Any</button>
