@@ -10,7 +10,8 @@ import { Ask } from './Ask'
 import { End } from './End'
 import { remember, seen } from './memory'
 import { Show } from './Show'
-import { GLASS, KIND } from './words'
+import { GLASS } from './words'
+import { Rules } from './rules'
 import './hock.css'
 
 type Intent = HockIntent | SeatIntent
@@ -155,20 +156,5 @@ function Lobby({ view, send }: Screen) {
       <Choice label="How many cards" value={cards} disabled={!host} onPick={(v) => set({ cards: v })} options={LENGTHS.map((n) => [n, `${n}`] as const)} />
       <p className="hk-small">A stroke is one small sip, of whatever you like. Passing is always fine and costs nothing.</p>
     </PartyLobby>
-  )
-}
-
-function Rules() {
-  return (
-    <>
-      <p>A card comes up, everybody answers on their own phone, and then you see who drinks. A sip is a stroke on your Fuizl. Nobody wins, and nobody gets a prize for many strokes.</p>
-      <ul className="hk-rules">
-        {Object.entries(KIND).map(([k, { name, how, color }]) => (
-          <li key={k}><b style={{ color }}>{name}</b> {how}</li>
-        ))}
-      </ul>
-      <p>Don’t like a question? Pass. It costs nothing, and nobody may ask why. If a card is about you, you can swap it for another.</p>
-      <p>Sips are small, and Spezi and water count the same. For grown-ups, and nobody drives home.</p>
-    </>
   )
 }

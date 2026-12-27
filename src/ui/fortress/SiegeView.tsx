@@ -22,7 +22,7 @@ import { advice } from './advice'
 import { Mood, Picture } from './art'
 import { Household, Storehouse } from './Books'
 import { buildHouse, TROOPS } from './models'
-import { RULES } from './rules'
+import { Rules } from './rules'
 import { type Ghost, SiegeScene } from './scene'
 
 const store: Storage = LOCAL_MODE ? sessionStorage : localStorage
@@ -774,7 +774,7 @@ function SiegeMenu({ room, view, run, hints, setHints, game, playing, onClose, o
         </label>
         <details>
           <summary>How to play</summary>
-          {RULES}
+          <Rules />
         </details>
         <Volume />
         <button className="btn ghost" onClick={room.onLeave}>{host ? 'Close the room for everyone' : 'Leave the room'}</button>

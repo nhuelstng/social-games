@@ -10,7 +10,9 @@ import { loadFont } from './kit'
 import { RaceView } from './RaceView'
 import { Pic } from './Pic'
 import { assign, type Binding, hasTouch, loadBindings, pads, saveBindings, settle } from './hands'
+import { RulesSheet } from '../Rules'
 import { HandsList } from './Hands'
+import { Rules } from './rules'
 import { seatsOf } from './Seats'
 import { StickSide } from './Stick'
 import { Volume } from './Volume'
@@ -27,7 +29,7 @@ interface Props {
 export default function KartRoom({ code, session, snap, onLeave }: Props) {
   const { status } = snap
   const view = snap.view?.game === 'kart' ? (snap.view as unknown as KartView) : null
-  const [menu, setMenu] = useState<false | 'main' | 'hands'>(false)
+  const [menu, setMenu] = useState<false | 'main' | 'hands' | 'rules'>(false)
   useWakeLock(true)
   const send = (i: KartIntent) => session.send(i)
   const race = view?.race ?? null
@@ -103,6 +105,11 @@ export default function KartRoom({ code, session, snap, onLeave }: Props) {
           </div>
         </div>
       )}
+      {menu === 'rules' && (
+        <RulesSheet onClose={() => setMenu(false)}>
+          <Rules />
+        </RulesSheet>
+      )}
       {menu === 'main' && (
         <div className="kt-veil" onClick={() => setMenu(false)}>
           <div className="kt-sheet" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
@@ -125,6 +132,9 @@ export default function KartRoom({ code, session, snap, onLeave }: Props) {
                 Controls
               </button>
             )}
+            <button className="kt-btn quiet" onClick={() => setMenu('rules')}>
+              How to play
+            </button>
             {hasTouch() && <StickSide />}
             <Volume />
             <button className="kt-btn quiet" onClick={onLeave}>

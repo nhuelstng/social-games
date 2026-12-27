@@ -283,7 +283,8 @@ Keine gemeinsame Datei anfassen, nur zwei Ordner anlegen (Menü, Registry, Raum 
 2. `src/game/<id>/sample.ts` exportiert `sample(view, rng)`: was ein zufällig tippender Spieler schickt. Damit spielt
    `party/party.test.ts` ganze Partien mit Kommen, Gehen und Unsinn vom Netz. Dazu eigene `<id>.test.ts` für die Regeln.
 3. `src/ui/<id>/info.tsx` exportiert `info: PartyUi` (Name, Texte, `icon` dunkel auf Creme, `kind`, `players`, `short`, `sign` fürs Fuizl auf der Startseite, `Backdrop`, `homeClass`,
-   `Room` als `lazy`). Rahmen `ui/party/PartyRoom.tsx`, Bausteine `ui/party/kit.tsx`; eigene CSS-Klassen mit Präfix.
+   `Room` als `lazy`) und `src/ui/<id>/rules.tsx` exportiert `Rules` (Spielregeln ohne Props: stehen auf der Seite des Spiels, bevor es
+   einen Raum gibt, und im Raum; `ui/Rules.tsx` findet sie, `rules.test.tsx` vermisst sie). Rahmen `ui/party/PartyRoom.tsx`, Bausteine `ui/party/kit.tsx`; eigene CSS-Klassen mit Präfix.
    Knöpfe, die den Schlussbildschirm für alle wegwerfen, erst nach `useSettled()` scharf schalten (`ui/party/settled.ts`).
 4. `e2e/<id>.py` auf Basis von `e2e/party.py`: ein ganzes Spiel über die Oberfläche (`SHOTS=<dir>`, `WEBRTC=1`).
 

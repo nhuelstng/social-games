@@ -801,6 +801,24 @@ button.slip:active:not(:disabled) {
   color: var(--paper-ink);
 }
 
+/* ---------- rules ---------- */
+
+.pt-rules {
+  max-height: 86dvh;
+  overflow-y: auto;
+}
+.pt-rules li {
+  color: #4b4436;
+  margin-bottom: 6px;
+}
+.pt-rules ul,
+.pt-rules ol {
+  padding-left: 20px;
+}
+.pt-rules h4 {
+  font: 700 21px var(--serif);
+}
+
 /* ---------- motion ---------- */
 
 @keyframes pulse {
@@ -1274,10 +1292,16 @@ button.slip:active:not(:disabled) {
   margin: -12px 0 -4px;
   padding: 8px 0;
 }
-.share-game {
-  align-self: flex-start;
+.home-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 22px;
   margin: -14px 0 -10px;
+}
+.home-links .link {
+  margin: 0;
   padding: 10px 0;
+  min-height: 44px;
   color: var(--soft);
   text-decoration: underline;
   text-underline-offset: 4px;

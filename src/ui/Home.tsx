@@ -7,6 +7,7 @@ import type { GameInfo } from './games'
 import { Alps } from './kart/art'
 import './kart/home.css'
 import { partyUi } from './party'
+import { GameRules, RulesSheet } from './Rules'
 import { Sign } from './schafkopf/art'
 import { useShare } from './share'
 
@@ -23,6 +24,7 @@ export function Home({ invitedCode, game, onCreate, onJoin, onBack }: Props) {
   const [name, setName] = useState(savedName)
   const [code, setCode] = useState(invitedCode ?? '')
   const [nudge, setNudge] = useState<'name' | 'code' | null>(null)
+  const [rules, setRules] = useState(false)
   const party = partyUi(game?.id)
   const nameRef = useRef<HTMLInputElement>(null)
   const codeRef = useRef<HTMLInputElement>(null)
@@ -69,7 +71,14 @@ export function Home({ invitedCode, game, onCreate, onJoin, onBack }: Props) {
         ) : (
           <p className="lede">{game?.lede}</p>
         )}
-        {game && !invitedCode && <ShareGame game={game} />}
+        {game && (
+          <div className="home-links">
+            <button className="link" aria-haspopup="dialog" onClick={() => setRules(true)}>
+              How to play
+            </button>
+            {!invitedCode && <ShareGame game={game} />}
+          </div>
+        )}
 
         <label className="field">
           <span className="label">Your name</span>
@@ -129,6 +138,11 @@ export function Home({ invitedCode, game, onCreate, onJoin, onBack }: Props) {
           </>
         )}
       </div>
+      {rules && game && (
+        <RulesSheet onClose={() => setRules(false)}>
+          <GameRules game={game.id} />
+        </RulesSheet>
+      )}
     </main>
   )
 }
@@ -137,7 +151,7 @@ export function Home({ invitedCode, game, onCreate, onJoin, onBack }: Props) {
 function ShareGame({ game }: { game: GameInfo }) {
   const [share, copied] = useShare({ title: game.name, text: `${game.name}: ${game.desc}`, url: linkTo({ code: null, game: game.id }) })
   return (
-    <button className="link share-game" onClick={share}>
+    <button className="link" onClick={share}>
       <span aria-live="polite">{copied ? 'Link copied' : 'Share this game'}</span>
     </button>
   )

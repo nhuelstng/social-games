@@ -3,6 +3,7 @@ import { type ReactNode, useState } from 'react'
 import type { PartyIntent, PartyView } from '../../game/party/party'
 import { useHostNow, useWakeLock } from '../hooks'
 import { Music } from '../music/Music'
+import { RulesSheet } from '../Rules'
 import { Connecting, type GameRoomProps, LeaveSheet, Status } from '../Room'
 import './party.css'
 
@@ -23,7 +24,7 @@ interface Props<V, I> extends GameRoomProps {
   where?: (view: V) => string | null
   /** Shown while looking for the room. */
   art?: ReactNode
-  /** The rules, for the "Rules" sheet. */
+  /** The rules, for the "Rules" sheet: `Rules` from the game's `rules.tsx`, which its page shows as well. */
   rules: ReactNode
   children: (screen: PartyScreen<V, I>) => ReactNode
 }
@@ -72,15 +73,7 @@ export function PartyRoom<V extends PartyView, I extends PartyIntent>({
         <LeaveSheet code={code} isHost={session.isHost} onLeave={onLeave} onStay={() => setSheet(null)} />
       )}
       {sheet === 'rules' && (
-        <div className="sheet-backdrop" onClick={() => setSheet(null)}>
-          <div className="sheet pt-rules" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
-            <h3>How to play</h3>
-            {rules}
-            <button className="btn primary" onClick={() => setSheet(null)}>
-              Got it
-            </button>
-          </div>
-        </div>
+        <RulesSheet onClose={() => setSheet(null)}>{rules}</RulesSheet>
       )}
     </main>
   )
