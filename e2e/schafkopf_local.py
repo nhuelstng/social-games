@@ -22,7 +22,7 @@ with sync_playwright() as p:
     host = page("host")
     host.goto(BASE); host.wait_for_timeout(1200)
     host.screenshot(path=f"{OUT}/sk-00-menu.png")
-    host.locator(".mn-sign", has_text="Schafkopf").click()
+    host.locator(".fz", has_text="Schafkopf").click()
     host.screenshot(path=f"{OUT}/sk-01-home.png")
     host.get_by_placeholder("e.g. Mara").fill("Anna")
     host.get_by_role("button", name="Create a room").click()

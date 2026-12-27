@@ -44,7 +44,7 @@ with sync_playwright() as p:
     first = p.chromium.launch(args=GL).new_context(viewport=size)
     host = watch(first.new_page(), "host")
     host.goto(f"{BASE}{QUERY}")
-    host.locator(".mn-sign", has_text="Almabtrieb").click()
+    host.locator(".fz", has_text="Almabtrieb").click()
     host.fill("input", "Mara")
     host.get_by_role("button", name="Create a room").click()
     host.wait_for_selector(".kt-pick img")

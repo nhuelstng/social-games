@@ -55,12 +55,12 @@ with sync_playwright() as p:
     expect(pg.get_by_text("What shall we play?")).to_be_visible()
 
     # The group decides what hangs on the wall, and the clock only picks from that.
-    signs = pg.locator(".mn-sign")
+    signs = pg.locator(".fz")
     every = signs.count()
     pg.get_by_role("radio", name="10 or more").click()
     assert 0 < signs.count() < every, (signs.count(), every)
     expect(pg.get_by_role("button", name="Schafkopf", exact=True)).to_have_count(0)
-    names = set(pg.locator(".mn-sign b").all_inner_texts())
+    names = set(pg.locator(".fz-name").all_text_contents())
     pg.get_by_role("button", name="Turn the clock").click()
     expect(pg.get_by_role("button", name="Play it")).to_be_visible(timeout=8_000)
     assert pg.locator(".mn-said h2").inner_text() in names
