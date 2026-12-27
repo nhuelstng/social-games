@@ -163,6 +163,11 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
     meldet, was fehlt. Das Notizbuch bleibt auf dem Gerät (`notes.ts`).
   - Plattln-Lieder: ein Eintrag in `SONGS` (`plattln/songs.ts`, Schreibweise im Kopf der Datei), immer hinten anhängen: Die Schläge hängen
     am Platz in der Liste.
+  - Hock di her (`hock/`): Trinkspiel zum Kennenlernen, 3–12 Leute. Jede Karte gilt für alle zugleich: ask → show → … → over.
+    `cards.ts` = alle Fragen (neue immer hinten anhängen, `n`/`f`/`s` = nur für Neue / nur für Freunde / frech), `sipsFor` in
+    `game.ts` = wer trinkt. Ein Strich auf dem Fuizl ist ein kleiner Schluck von irgendwas; Passen kostet nichts, viel trinken
+    bringt nichts. Was jemand bei `zahl` antwortet, verlässt den Host nie. Neue Kartenart: `Kind`, `clean`, `sipsFor`,
+    `WEIGHTS`, dazu Text in `ui/hock/words.ts` und je ein Fall in `Ask.tsx` und `Show.tsx`.
 - `src/net/` – host-autoritative Sessions über ein `Transport`-Interface.
   Der Host (Ersteller des Raums) hält den vollen State, Clients senden nur
   Intents. Jede View trägt `(epoch, seq)`; ältere werden verworfen. Stabile
@@ -243,7 +248,7 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
   Browser über echtes WebRTC), `e2e/kart_split.py` (3 Fahrer an einem Gerät gegen 2 an
   einem anderen, ebenso mit `WEBRTC=1`), `e2e/kart_controls.py` (4 Fahrer an einem Gerät, Steuerung
   zuweisen und tauschen, Lautstärke am Ausgang gemessen; `PADS=real` nimmt ein virtuelles Gamepad des Systems aus
-  `vpad.py`, braucht sudo ohne Passwort), `e2e/wiesn.py` (Ozapft, eine Schicht zu zweit mit Reloads, ebenso `WEBRTC=1`), `e2e/boazn.py` (Oane geht no, ein Abend, Rauferei, Finale, gemeinsame Boazn), `e2e/bavaria.py` (Age of Bavaria, zu zweit, beide müssen dieselbe Schlacht rechnen, mit Reloads, ebenso `WEBRTC=1`), `e2e/fortress.py` (Bavaria Fortress, zu zweit in einer Burg, ebenso), `e2e/plattln.py` (ein Lied zu zweit mit Reload und Zuschauer; `window.__pl.auto = 40` plattelt selbst, höchstens 40 ms daneben), `e2e/gmoa.py` (eine Partie; braucht den Dev-Server, weil die Seite sich ihren Computergegner als Modul holt), `e2e/watten.py` (Watten, ein ganzes Match zu zweit gegeneinander, mit Reload und spätem Gast), `e2e/eisstock.py` (`PART=teams|alone`), `e2e/maibaum.py` (Maibaumdiebe, `MAP=`, `TOGETHER=1`, `WEBRTC=1`), `e2e/bockerl.py` (Bockerlbahn, eine ganze Partie), `e2e/tatort.py` (Tatort Stammtisch, ein ganzer Fall, `N=3…8`), `e2e/music.py` (Musikbox an, aus, Wechsel, am Ausgang gemessen), `e2e/fastlane.py` (nur der schnelle Kanal) und
+  `vpad.py`, braucht sudo ohne Passwort), `e2e/wiesn.py` (Ozapft, eine Schicht zu zweit mit Reloads, ebenso `WEBRTC=1`), `e2e/boazn.py` (Oane geht no, ein Abend, Rauferei, Finale, gemeinsame Boazn), `e2e/bavaria.py` (Age of Bavaria, zu zweit, beide müssen dieselbe Schlacht rechnen, mit Reloads, ebenso `WEBRTC=1`), `e2e/fortress.py` (Bavaria Fortress, zu zweit in einer Burg, ebenso), `e2e/plattln.py` (ein Lied zu zweit mit Reload und Zuschauer; `window.__pl.auto = 40` plattelt selbst, höchstens 40 ms daneben), `e2e/gmoa.py` (eine Partie; braucht den Dev-Server, weil die Seite sich ihren Computergegner als Modul holt), `e2e/watten.py` (Watten, ein ganzes Match zu zweit gegeneinander, mit Reload und spätem Gast), `e2e/eisstock.py` (`PART=teams|alone`), `e2e/maibaum.py` (Maibaumdiebe, `MAP=`, `TOGETHER=1`, `WEBRTC=1`), `e2e/bockerl.py` (Bockerlbahn, eine ganze Partie), `e2e/tatort.py` (Tatort Stammtisch, ein ganzer Fall, `N=3…8`), `e2e/music.py` (Musikbox an, aus, Wechsel, am Ausgang gemessen), `e2e/hock.py` (Hock di her, ein Abend und jede Kartenart einmal), `e2e/fastlane.py` (nur der schnelle Kanal) und
   `e2e/detour.py` (Beitreten und Spielen ohne direkte Verbindung, über die Relays),
   `e2e/netlab.py` (Linux, sudo: zwei Spieler in virtuellen Netzen – gleiches WLAN, Gäste-WLAN, zwei Haushalte, strenge
   Router – gegen die deployte Seite oder `SG_BASE`; `HOST_BROWSER`/`GUEST_BROWSER` = chromium, firefox, webkit),

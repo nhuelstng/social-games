@@ -1,0 +1,606 @@
+/* The room of "Hock di her". Palette, table and mats are in home.css. */
+.hk-room .topbar {
+  padding-inline: 16px;
+}
+.hk-room .link {
+  min-height: 44px;
+  color: #fff1d6;
+}
+.hk-room .actions {
+  background: linear-gradient(transparent, rgba(58, 28, 10, 0.94) 34%);
+}
+.hk-room .btn.primary:disabled {
+  background: #a87a3c;
+  color: #33200f;
+  opacity: 0.75;
+}
+.hk-room .chip {
+  min-height: 44px;
+}
+.hk-small {
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--soft);
+  text-wrap: pretty;
+}
+.hk-rules {
+  list-style: none;
+  padding: 0 !important;
+}
+
+/* ---------- lobby ---------- */
+.hk-glasses {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.hk-glasses button {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 10px 4px 8px;
+  border: 2px solid transparent;
+  border-radius: 14px;
+  background: rgba(255, 238, 205, 0.13);
+  color: var(--moon);
+  font: 600 15px var(--sans);
+}
+.hk-glasses .on {
+  border-color: var(--ember);
+  background: rgba(255, 238, 205, 0.26);
+}
+
+/* ---------- everybody's mat ---------- */
+.hk-mats {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  max-width: 680px;
+  margin-inline: auto;
+  padding: 6px 12px 8px;
+}
+.hk-mats li {
+  width: calc((100% - 40px) / 6);
+  max-width: 88px;
+  min-width: 0;
+  text-align: center;
+}
+.hk-mats:not(.many):has(li:nth-child(5):last-child, li:nth-child(4):last-child, li:nth-child(3):last-child) li {
+  width: calc((100% - 32px) / 5);
+}
+.hk-mats .hk-glass {
+  width: 46%;
+  height: 52%;
+  transition: opacity 0.3s, transform 0.3s;
+}
+.hk-drink {
+  transition: transform 1.2s 0.6s ease-out;
+}
+.hk-mats .thinks .hk-glass {
+  opacity: 0.22;
+  transform: translateY(-3px);
+}
+.hk-mats .away {
+  opacity: 0.45;
+}
+.hk-mats .drinks .hk-mat {
+  outline: 3px solid var(--ember);
+  outline-offset: 2px;
+}
+.hk-mats .drinks .hk-glass {
+  animation: hk-lift 1.1s 0.5s ease-in-out;
+}
+.hk-mat-name {
+  display: block;
+  margin-top: 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  color: var(--soft);
+}
+.hk-mats .me .hk-mat-name {
+  font-weight: 700;
+  color: var(--ember);
+}
+.hk-stroke.new {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  stroke-width: 5;
+  animation: hk-draw 0.25s forwards;
+}
+@keyframes hk-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes hk-lift {
+  40%,
+  60% {
+    transform: translateY(-9px) rotate(-16deg);
+  }
+}
+
+.hk-mats .hk-stroke {
+  stroke-width: 6;
+}
+
+/* ---------- the card ---------- */
+.hk-room .hk-play {
+  gap: 12px;
+  padding: 6px 16px 24px;
+}
+.hk-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 0 16px 18px;
+  overflow: hidden;
+  border-radius: 14px;
+  background: linear-gradient(#fdf8ea, #f6ecd5);
+  color: #33200f;
+  box-shadow: 0 2px 0 #cbb88e, 3px 9px 16px rgba(20, 8, 0, 0.5);
+  animation: hk-deal 0.35s ease-out;
+}
+@keyframes hk-deal {
+  from {
+    transform: translateY(26px) rotate(2deg);
+    opacity: 0;
+  }
+}
+.hk-card header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  margin-inline: -16px;
+  padding: 6px 16px;
+  background: var(--k);
+  color: #fff6e2;
+}
+.hk-card header > b {
+  flex: 1;
+  font: 700 23px/1.1 var(--serif);
+}
+.hk-card header > span {
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.hk-card .timer {
+  margin: 0;
+  gap: 6px;
+  color: inherit;
+}
+.hk-card .timer .dial {
+  width: 28px;
+  height: 28px;
+}
+.hk-card .timer b {
+  font-size: 19px;
+  color: inherit;
+}
+.hk-card :is(h2, h3) {
+  color: inherit;
+}
+.hk-card h2 {
+  font: 700 clamp(25px, 7.2vw, 32px) / 1.15 var(--serif);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.hk-card h2 small {
+  display: block;
+  margin-bottom: 4px;
+  font: 700 16px var(--sans);
+  color: var(--k);
+}
+.hk-how,
+.hk-card .hk-note {
+  font-size: 15px;
+  line-height: 1.4;
+  color: #6b4d30;
+  text-wrap: pretty;
+}
+.hk-play > .hk-note {
+  text-align: center;
+  font-size: 15px;
+  color: var(--soft);
+}
+.hk-options {
+  display: grid;
+  gap: 9px;
+}
+.hk-options.n2 {
+  grid-template-columns: 1fr 1fr;
+}
+.hk-options button,
+.hk-people button,
+.hk-numbers button {
+  min-height: 54px;
+  padding: 10px 14px;
+  border: 2px solid color-mix(in srgb, var(--k, #2f6b46) 40%, transparent);
+  border-radius: 11px;
+  background: #fffdf6;
+  color: #33200f;
+  font: 700 17px/1.25 var(--sans);
+  overflow-wrap: anywhere;
+}
+.hk-options.n2 button {
+  min-height: 76px;
+  font-size: 19px;
+}
+.hk-options .on,
+.hk-people .on,
+.hk-numbers .on {
+  background: var(--k, #2f6b46);
+  border-color: var(--k, #2f6b46);
+  color: #fff6e2;
+}
+.hk-room button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.hk-options button:disabled {
+  opacity: 0.5;
+}
+.hk-people {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.hk-people button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 10px;
+  text-align: left;
+  min-width: 0;
+}
+.hk-people button > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 16px;
+}
+.hk-people .hk-dot {
+  width: 20px;
+}
+.hk-numbers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(48px, 1fr));
+  gap: 8px;
+}
+.hk-numbers button {
+  min-height: 48px;
+  padding: 0;
+}
+.hk-dot {
+  flex: none;
+  display: inline-block;
+  width: 26px;
+}
+.hk-dot .hk-mat {
+  box-shadow: 0 1px 2px rgba(20, 8, 0, 0.4);
+}
+.hk-dot circle:first-child {
+  stroke-width: 34;
+}
+.hk-foot {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0 14px;
+}
+.hk-foot .btn {
+  min-height: 46px;
+  padding: 6px 8px;
+  color: #fff1d6;
+}
+.hk-secret {
+  padding: 14px 16px;
+  border-radius: 11px;
+  background: #2f6b46;
+  color: #fff6e2;
+  line-height: 1.4;
+}
+.hk-secret.lie {
+  background: #a5341d;
+}
+.hk-secret b {
+  display: block;
+  font: 700 28px/1.1 var(--serif);
+}
+
+/* Prost! */
+.hk-prost {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 8px;
+  min-height: min(46dvh, 340px);
+  padding: 16px;
+  border: 0;
+  border-radius: 12px;
+  background: #ddccaa;
+  color: #33200f;
+  touch-action: manipulation;
+  user-select: none;
+}
+.hk-prost b {
+  font: 700 50px/1 var(--serif);
+}
+.hk-prost small {
+  font-size: 17px;
+}
+.hk-prost.go {
+  background: #f2b43a;
+}
+.hk-prost.go b {
+  font-size: 68px;
+}
+
+/* ---------- what came of it ---------- */
+.hk-sides {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+}
+.hk-sides section,
+.hk-rows li,
+.hk-guesses li {
+  border-radius: 11px;
+  background: #fffdf6;
+  box-shadow: inset 0 0 0 1.5px rgba(93, 58, 30, 0.22);
+}
+.hk-sides section {
+  padding: 11px 12px 13px;
+  min-width: 0;
+}
+.hk-card .hit {
+  background: #ffe3a3;
+  box-shadow: inset 0 0 0 2px #c98d1c;
+}
+.hk-sides h3 {
+  margin-bottom: 8px;
+  font: 700 19px/1.15 var(--serif);
+}
+.hk-names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  font-size: 16px;
+}
+.hk-names > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.hk-names .hk-dot {
+  width: 18px;
+}
+.hk-names em {
+  color: #6b4d30;
+}
+.hk-rows,
+.hk-guesses,
+.hk-awards {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 7px;
+}
+.hk-rows li {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 9px 13px;
+}
+.hk-rows li > span:not(.hk-dot) {
+  flex: 1;
+  min-width: 0;
+}
+.hk-rows small {
+  display: block;
+  font-size: 14px;
+  color: #6b4d30;
+}
+.hk-rows strong {
+  font: 700 23px var(--serif);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.hk-rows .true {
+  background: #dcecd6;
+  box-shadow: inset 0 0 0 2px #2f6b46;
+}
+.hk-rows .true strong {
+  color: #2f6b46;
+}
+.hk-count {
+  font-size: 19px;
+}
+.hk-count b {
+  font: 700 58px/1 var(--serif);
+  font-variant-numeric: lining-nums;
+  color: var(--k);
+}
+.hk-guesses {
+  display: flex;
+  flex-wrap: wrap;
+}
+.hk-guesses li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 11px;
+}
+.hk-guesses .hk-dot {
+  width: 18px;
+}
+.hk-talk {
+  padding-left: 12px;
+  border-left: 4px solid var(--k);
+  font-size: 17px;
+  line-height: 1.4;
+}
+.hk-stamp {
+  align-self: center;
+  padding: 6px 20px 9px;
+  border: 4px double #2f6b46;
+  border-radius: 10px;
+  rotate: -4deg;
+  text-align: center;
+  font: 700 38px/1 var(--serif);
+  color: #2f6b46;
+  animation: hk-stamp 0.35s 0.3s backwards;
+}
+.hk-stamp.lie {
+  border-color: #a5341d;
+  color: #a5341d;
+}
+.hk-stamp small {
+  display: block;
+  font: 600 15px var(--sans);
+}
+@keyframes hk-stamp {
+  from {
+    transform: scale(2.2);
+    opacity: 0;
+  }
+}
+.hk-water {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  padding-top: 18px;
+  text-align: center;
+}
+.hk-water .hk-talk {
+  border: 0;
+  padding: 0;
+}
+.hk-verdict {
+  display: grid;
+  gap: 2px;
+  padding: 11px 16px;
+  border-radius: 12px;
+  background: rgba(40, 18, 4, 0.62);
+  text-align: center;
+}
+.hk-verdict b {
+  font: 700 26px/1.1 var(--serif);
+}
+.hk-verdict.mine {
+  background: var(--ember);
+  color: #33200f;
+}
+
+/* ---------- the house rule ---------- */
+.hk-rule {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  max-width: var(--col, 600px);
+  margin-inline: auto;
+  padding: 9px 16px calc(10px + var(--safe-b));
+  background: #2b1407;
+  color: #fff1d6;
+  font-size: 15px;
+  line-height: 1.35;
+}
+.hk-rule > p {
+  flex: 1;
+  min-width: 0;
+}
+.hk-rule > .btn {
+  flex: none;
+  box-shadow: none;
+}
+
+/* ---------- the end ---------- */
+.hk-end {
+  gap: 18px;
+}
+.hk-mine {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  text-align: center;
+}
+.hk-mine .hk-mat {
+  width: min(56vw, 230px);
+  margin-bottom: 12px;
+}
+.hk-mine h1 {
+  font: 700 42px/1 var(--serif);
+}
+.hk-awards li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 11px 14px;
+  border-radius: 12px;
+  background: linear-gradient(#fdf8ea, #f6ecd5);
+  color: #4d3420;
+  font-size: 15px;
+  line-height: 1.35;
+  box-shadow: 0 2px 0 #cbb88e, 2px 5px 9px rgba(20, 8, 0, 0.4);
+}
+.hk-awards li > span:last-child {
+  min-width: 0;
+}
+.hk-awards small {
+  display: block;
+  font: 700 15px var(--sans);
+  color: #2f6b46;
+}
+.hk-awards b {
+  display: block;
+  font: 700 23px/1.15 var(--serif);
+  color: #33200f;
+  overflow-wrap: anywhere;
+}
+.hk-award-mats {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  width: 82px;
+}
+.hk-award-mats .hk-mat {
+  width: 50px;
+}
+.hk-award-mats .hk-mat + .hk-mat {
+  margin-left: -18px;
+}
+
+@media (min-width: 900px) {
+  .hk-mats {
+    max-width: 900px;
+    gap: 12px;
+  }
+  .hk-mats li {
+    width: 88px;
+  }
+  .hk-mats:not(.many) li {
+    width: 112px;
+    max-width: 112px;
+  }
+  .hk-options:not(.n2):has(button:nth-child(4)) {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hk-card,
+  .hk-stamp,
+  .hk-mats .drinks .hk-glass {
+    animation: none;
+  }
+  .hk-stroke.new {
+    animation-duration: 0.01s;
+  }
+}
