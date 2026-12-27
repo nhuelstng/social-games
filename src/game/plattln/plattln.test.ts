@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { PartyIntent } from '../party/party'
 import { botId, botReport, type Dance, emptyReport, game, judged, LEAD_IN, type PlState, points, shownAt, slapsOf, standings } from './game'
 import { Judge, Recorder } from './judge'
-import { chart, ECHO, FIG_BARS, FIG_MIN, figSlots, figure, FIGS, LEVELS, sheet, slapsIn, SONGS, stock } from './songs'
+import { chart, ECHO, FIG_BARS, FIG_MIN, figSlots, figure, FIGS, LEVELS, sheet, slaps, slapsIn, SONGS, stock } from './songs'
 
 const env = (now: number, x = 0.5) => ({ now, rng: () => x })
 const act = (s: PlState, by: string, intent: object, now = 0) => game.reduce(s, { type: 'intent', by, intent: intent as PartyIntent }, env(now))
@@ -20,10 +20,24 @@ describe.each(SONGS.map((s) => [s.id, s] as const))('song %s', (id, song) => {
   it('has full bars of known chords and notes', () => {
     for (const b of sh.bars) {
       expect([4, 6]).toContain(b.slots)
-      expect(['C', 'F', 'G']).toContain(b.chord)
-      for (const n of b.notes) expect(n).toMatch(/^([a-g][3-6]|-|\.)$/)
+      expect(['C', 'F', 'G', 'A', 'B', 'D', 'E', 'Am', 'Dm']).toContain(b.chord)
+      for (const n of [...b.notes, ...(b.up?.notes ?? [])]) expect(n).toMatch(/^([a-g]#?[2-6]|-|\.)(,([a-g]#?[2-6]|-|\.))?$/)
     }
-    for (const t of [song.a, song.b]) expect(t.split('|')).toHaveLength(8)
+    for (const t of [song.a, song.b, song.c]) if (t) expect(t.split('|')).toHaveLength(8)
+  })
+  it('has three figures, a beginning and an end, and plays every tune', () => {
+    expect(new Set(sh.bars.filter((b) => b.fig >= 0).map((b) => b.fig)).size).toBe(FIGS)
+    expect(sh.bars.filter((b) => b.part === 'copy')).toHaveLength(FIGS * FIG_BARS)
+    for (const t of ['a', 'b', 'c'] as const) expect(sh.bars.some((b) => b.tune === t)).toBe(!!song[t])
+    expect(sh.bars.filter((b) => b.part === 'dance' && b.last)).toHaveLength(8)
+  })
+  it('slaps on the eighths of the music', () => {
+    for (const l of LEVELS) for (const s of slaps(id, l, [0, 1, 2].map((f) => stock(id, 3, f)))) {
+      const b = [...sh.bars].reverse().find((b) => b.t <= s.t + 0.001)!
+      const slot = (s.t - b.t) / b.slot
+      expect(Math.abs(slot - Math.round(slot))).toBeLessThan(1e-6)
+      expect(Math.round(slot)).toBeLessThan(b.slots)
+    }
   })
   it('lasts about a minute and a half, bars back to back', () => {
     expect(sh.ms).toBeGreaterThan(60_000)
@@ -46,11 +60,32 @@ describe.each(SONGS.map((s) => [s.id, s] as const))('song %s', (id, song) => {
     expect(echo.map((s) => s.lane)).toEqual(show.map((s) => s.lane))
     expect(copy.map((s) => s.lane)).toEqual(show.map((s) => s.lane))
     const bars = sh.bars.filter((b) => b.fig === 0)
+    // The same rhythm, only later. In a Zwiefacher too.
+    const later = bars[ECHO].t - bars[0].t
+    echo.forEach((s, i) => expect(s.t - show[i].t).toBeCloseTo(later, 6))
     expect(echo[0].t - show[0].t).toBeGreaterThanOrEqual(bars.slice(0, ECHO).reduce((n, b) => n + b.slots * b.slot, 0) - 700)
     expect(bars[FIG_BARS + ECHO].t - shownAt(id, 0)).toBeGreaterThan(1300)
     // Nothing else to slap meanwhile.
     const to = bars[bars.length - 1]
     expect(chart(id, 'hard').filter((s) => s.t >= bars[0].t && s.t < to.t + to.slots * to.slot)).toEqual([])
+  })
+})
+
+const KNOWN = [
+  ['landler', 0, 3867245952, 2032018825, 1001306095, 1363147901],
+  ['polka', 1, 450389489, 2667866333, 954324377, 4216769868],
+  ['zwiefach', 2, 1006296294, 2114896411, 416479053, 561383100],
+  ['galopp', 3, 4213130723, 1784225467, 3089475454, 3647629482],
+] as const
+describe('the songs people know by heart', () => {
+  // Taken before the later songs came. A new song in the middle of the list, or another
+  // way to roll the dice, would change what everybody has practised.
+  const print = (x: unknown) => [...JSON.stringify(x)].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261)
+  it.each(KNOWN)('%s has not changed', (id, i, tune, ...levels) => {
+    const s = SONGS[i]
+    expect(s.id).toBe(id)
+    expect(print([s.bpm, s.a, s.b, sheet(s.id).bars.map((b) => [Math.round(b.t), b.slots, b.part, b.fig])])).toBe(tune)
+    expect(LEVELS.map((l) => print(chart(s.id, l).map((x) => [Math.round(x.t), x.lane])))).toEqual(levels)
   })
 })
 

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { judged, LOOKS, type PlIntent, type PlView, reportOf, slapsOf, TOP } from '../../game/plattln/game'
-import { LEVELS, type Level, songOf, SONGS } from '../../game/plattln/songs'
+import { LEVELS, type Level, sheet, type Song, songOf, SONGS } from '../../game/plattln/songs'
 import type { SeatIntent } from '../../game/party/party'
 import { Choice, isHost, nameOf, PartyLobby } from '../party/kit'
 import { PartyRoom, type PartyScreen } from '../party/PartyRoom'
@@ -54,17 +54,24 @@ const LEVEL_TIP: Record<Level, string> = {
   hard: 'Four pads, and hardly a moment without a slap.',
 }
 
+/** How it counts, and how fast. */
+function beat(s: Song) {
+  const { bars, ms } = sheet(s.id), perMinute = (bars.length * 60_000) / ms
+  return `${[...new Set(bars.map((b) => `${b.slots / 2}/4`))].join(' and ')}, ${perMinute < 51 ? 'slow' : perMinute < 59 ? 'brisk' : 'fast'}`
+}
 function SongPick({ view, send }: Pick<Screen, 'view' | 'send'>) {
   const host = isHost(view)
+  const song = songOf(view.settings.song)
   return (
     <>
       <p className="label">Song</p>
+      <p className="pl-about" aria-live="polite">{song.about}</p>
       <ul className="pl-songs" role="radiogroup" aria-label="Song">
         {SONGS.map((x) => (
           <li key={x.id}>
-            <button role="radio" aria-checked={view.settings.song === x.id} aria-label={x.name} disabled={!host} onClick={() => send({ type: 'settings', settings: { song: x.id } })}>
+            <button role="radio" aria-checked={song === x} aria-label={x.name} disabled={!host} onClick={() => send({ type: 'settings', settings: { song: x.id } })}>
               <b>{x.name}</b>
-              <span>{x.about}</span>
+              <span>{beat(x)}</span>
             </button>
           </li>
         ))}
