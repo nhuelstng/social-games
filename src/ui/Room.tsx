@@ -6,6 +6,7 @@ import type { Session, Snapshot } from '../net/session'
 import { Mask, Scenery } from './art'
 import { useHostNow, useOnline, useSnapshot, useWakeLock } from './hooks'
 import { Lobby } from './Lobby'
+import { Music } from './music/Music'
 import { partyUi } from './party'
 import { Round } from './Round'
 import { SkRoom } from './schafkopf/SkRoom'
@@ -110,9 +111,12 @@ function ImposterRoom({ code, session, snap, onLeave }: GameRoomProps) {
           </span>
         )}
         <Status status={status} />
-        <button className="link" onClick={() => setConfirmLeave(true)}>
-          Leave
-        </button>
+        <span className="zg-bar-actions">
+          <Music game="imposter" />
+          <button className="link" onClick={() => setConfirmLeave(true)}>
+            Leave
+          </button>
+        </span>
       </header>
 
       {!view || status === 'closed' || status === 'full' ? (

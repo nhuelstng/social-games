@@ -272,6 +272,11 @@ button {
   color: var(--ember);
   animation: pulse 1.6s ease-in-out infinite;
 }
+.zg-bar-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+}
 .link {
   margin-left: auto;
   background: none;

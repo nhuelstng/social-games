@@ -2,6 +2,7 @@
 import { type ReactNode, useState } from 'react'
 import type { PartyIntent, PartyView } from '../../game/party/party'
 import { useHostNow, useWakeLock } from '../hooks'
+import { Music } from '../music/Music'
 import { Connecting, type GameRoomProps, LeaveSheet, Status } from '../Room'
 import './party.css'
 
@@ -51,6 +52,7 @@ export function PartyRoom<V extends PartyView, I extends PartyIntent>({
         )}
         <Status status={snap.status} />
         <span className="pt-bar-actions">
+          <Music game={game} />
           <button className="link" onClick={() => setSheet('rules')}>
             Rules
           </button>

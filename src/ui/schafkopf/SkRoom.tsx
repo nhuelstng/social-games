@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { SkIntent, SkView } from '../../game/schafkopf/types'
 import type { Session, Snapshot } from '../../net/session'
 import { useWakeLock } from '../hooks'
+import { Music } from '../music/Music'
 import { Connecting, Status } from '../Room'
 import { Sign, SIGN_ON_NIGHT } from './art'
 import { MiniSlate, Note, Rules, Slate } from './Panels'
@@ -37,6 +38,7 @@ export function SkRoom({ code, session, snap, onLeave }: Props) {
         </span>
         <Status status={status} />
         <span className="sk-bar-actions">
+          <Music game="schafkopf" />
           <button className="link" onClick={() => setSheet('rules')}>
             Rules
           </button>

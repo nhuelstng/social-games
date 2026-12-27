@@ -19,3 +19,21 @@
 .pt-rules ol {
   padding-left: 20px;
 }
+
+/* Room code, where we are, a note and two words have to share a small phone. */
+@media (max-width: 380px) {
+  .party > .topbar {
+    gap: 6px;
+    padding-inline: 16px;
+  }
+  .pt-bar-actions {
+    gap: 2px;
+  }
+  .pt-bar-actions .link {
+    padding-left: 8px;
+  }
+  .pt-bar-actions .mu-note.mu-note {
+    padding: 0;
+    margin-inline: -8px;
+  }
+}

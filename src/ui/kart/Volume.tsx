@@ -1,15 +1,16 @@
 // Sound settings of this device. Everybody sets their own; nothing of it travels.
 import { useSyncExternalStore } from 'react'
-import { type Bus, sound } from './audio'
+import { PieceSelect } from '../music/PieceSelect'
+import { type Bus, OOMPAH, sound } from './audio'
 
 /** The settings, up to date wherever they were changed. */
 export function useSound() {
   useSyncExternalStore(sound.subscribe, () => sound.changes)
-  return { muted: sound.muted, engine: sound.engine, volume: sound.volume }
+  return { muted: sound.muted, piece: sound.piece, engine: sound.engine, volume: sound.volume }
 }
 
 export function Volume() {
-  const { muted, engine, volume } = useSound()
+  const { muted, piece, engine, volume } = useSound()
   const row = (b: Bus, label: string) => {
     const v = muted ? 0 : Math.round(volume[b] * 100)
     return (
@@ -33,6 +34,10 @@ export function Volume() {
     <fieldset className="kt-sound">
       <legend>Sound on this device</legend>
       {row('music', 'Music')}
+      <label className="kt-vol kt-piece">
+        <span>Piece</span>
+        <PieceSelect value={piece} first={[OOMPAH, 'Oompah, as always']} onPick={(p) => (sound.unlock(), sound.setPiece(p))} />
+      </label>
       {row('fx', 'Effects')}
       <label className="kt-check">
         <input type="checkbox" role="switch" checked={engine} onChange={() => sound.setEngine(!engine)} />

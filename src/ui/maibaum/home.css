@@ -1,0 +1,100 @@
+/* Maibaumdiebe: a village by moonlight. Ink blue and violet, warm windows, a white and
+   blue pole. Loaded with the page, so only what the name screen needs; the rest is in mb.css. */
+.mb-home,
+.mb-room {
+  --night: #1a2148;
+  --l1: #141a3a;
+  --l2: #2a3466;
+  --l3: #4a5690;
+  --moon: #ffe2a0;
+  --soft: #cdd5ee;
+  --muted: #a9b3d4;
+  --ember: #f3b04c;
+  --ember-d: #c98426;
+  --paper: #f3ecda;
+  --paper-ink: #1c2240;
+  background: linear-gradient(#161c40, #2a3264 70%, #1a2148);
+}
+.mb-home .content {
+  position: relative;
+  padding-bottom: 250px;
+}
+.mb-hill {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.mb-hill::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 40%;
+  background-image: radial-gradient(#fff 1px, transparent 1.6px), radial-gradient(#cdd5ee 1px, transparent 1.4px);
+  background-size: 113px 97px, 71px 83px;
+  background-position: 20px 30px, 50px 60px;
+  opacity: 0.35;
+}
+.mb-moon {
+  position: absolute;
+  bottom: 205px;
+  right: 40px;
+  width: 74px;
+  height: 74px;
+  border-radius: 50%;
+  background: #f7ecc4;
+  box-shadow: 0 0 0 14px rgba(247, 236, 196, 0.06), 0 0 70px 20px rgba(247, 236, 196, 0.16);
+}
+.mb-hill svg {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 230px;
+}
+.mb-gang {
+  animation: mb-sneak 2.6s ease-in-out infinite;
+}
+@keyframes mb-sneak {
+  25% { transform: translate(5px, -4px); }
+  50% { transform: translate(10px, 0); }
+  75% { transform: translate(5px, -3px); }
+}
+@media (min-width: 900px) {
+  .mb-home > .content {
+    margin-left: max(6vw, calc(50% - 520px));
+    max-width: 480px;
+    padding-bottom: 60px;
+  }
+  .mb-hill svg {
+    height: 46vh;
+  }
+  /* Beside the form, not behind it. On a group of its own: Chromium draws it in the old place if the group also moves. */
+  .mb-gang-at {
+    transform: translate(322px, 72px) scale(0.75);
+  }
+  .mb-moon {
+    top: 60px;
+    bottom: auto;
+    right: max(24px, calc(50% - 460px));
+  }
+}
+@media (max-height: 700px) and (max-width: 899px) {
+  .mb-home .content {
+    padding-bottom: 170px;
+  }
+  .mb-hill svg {
+    height: 160px;
+  }
+}
+/* No room for the moon between the form and the roofs. */
+@media (max-height: 840px) and (max-width: 899px) {
+  .mb-moon {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mb-gang {
+    animation: none;
+  }
+}

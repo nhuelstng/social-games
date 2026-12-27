@@ -1,0 +1,81 @@
+/* The note in the top bar and its sheet; everything else is the shared look. */
+.mu-note.mu-note {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  min-height: 0;
+  margin-block: -4px;
+  padding: 0;
+}
+.mu-note svg {
+  width: 24px;
+  height: 24px;
+  fill: currentColor;
+}
+.mu-note path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.mu-note:not(.on) :is(path:not(.x), ellipse) {
+  opacity: 0.6;
+}
+.mu-note {
+  border-radius: 50%;
+}
+/* Wolpertinger has its village up there, and the steeple right behind the note. */
+.wp .mu-note {
+  background: radial-gradient(circle, color-mix(in srgb, var(--ground) 82%, transparent) 17px, transparent 18px);
+}
+.mu-back {
+  z-index: 60;
+}
+.mu-panel {
+  gap: 12px;
+}
+.mu-panel p {
+  margin: 0;
+}
+.mu-panel select {
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 2px solid #8a7c64;
+  border-radius: 6px;
+  background: #fff8e6;
+  color: var(--paper-ink);
+  font: 600 17px var(--sans);
+  text-overflow: ellipsis;
+}
+.mu-panel :focus-visible {
+  outline: 3px solid var(--ember);
+  outline-offset: 2px;
+}
+.mu-vol {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 14px;
+  font-weight: 600;
+}
+.mu-vol input {
+  width: 100%;
+  height: 44px;
+  accent-color: #a8452f;
+}
+.mu-two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.mu-two .btn {
+  width: auto;
+  padding-inline: 8px;
+  font-size: 18px;
+  background: #e2d6bb;
+  box-shadow: none;
+}

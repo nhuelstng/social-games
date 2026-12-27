@@ -1,5 +1,6 @@
 // Every sound is synthesised here: no files to load, nothing to license.
 import type { DriverId } from '../../game/kart/catalog'
+import type { Jukebox } from '../music/jukebox'
 
 type Wave = OscillatorType
 interface Tone {
@@ -20,6 +21,9 @@ interface Tone {
 
 const KEY = 'sg:kart:muted'
 const ENGINE = 'sg:kart:engine'
+const PIECE = 'sg:kart:piece'
+/** The band that has always been here, two strains in F. Everything else comes from the jukebox. */
+export const OOMPAH = 'oompah'
 const VOLUME = { music: 'sg:kart:music', fx: 'sg:kart:fx' }
 /** Slider position to loudness: ears count in ratios, so the lower half has to do more than half the work. */
 const LOUD = { music: 0.9, fx: 1 }
@@ -39,11 +43,18 @@ const level = (key: string, usual: number) => {
     return usual
   }
 }
-const keep = (key: string, v: number) => {
+const keep = (key: string, v: number | string) => {
   try {
     localStorage.setItem(key, String(v))
   } catch {
     /* private window */
+  }
+}
+const word = (key: string, usual: string) => {
+  try {
+    return localStorage.getItem(key) ?? usual
+  } catch {
+    return usual
   }
 }
 const hz = (midi: number) => 440 * 2 ** ((midi - 69) / 12)
@@ -72,6 +83,11 @@ export class Sound {
   engine = flag(ENGINE)
   /** 0 … 1, as set by whoever holds this device. */
   readonly volume: Record<Bus, number> = { music: level(VOLUME.music, 0.6), fx: level(VOLUME.fx, 1) }
+  /** What the music is: `oompah`, or a choice for the jukebox. */
+  piece = word(PIECE, OOMPAH)
+  private juke: Jukebox | null = null
+  private fetching = false
+  private tasting: ReturnType<typeof setInterval> | undefined
   private tasteTill = 0
   /** Counts up with every change of a setting, for `useSound`. */
   changes = 0
@@ -124,12 +140,49 @@ export class Sound {
     this.changed()
     this.taste(b)
   }
+  setPiece(p: string) {
+    this.piece = p
+    keep(PIECE, p)
+    if (this.muted) this.setMuted(false)
+    this.changed()
+    if (p === OOMPAH) this.juke?.stop()
+    this.tasteTill = 0
+    this.taste('music')
+  }
+  /** Keeps the jukebox playing. It is fetched the first time somebody asks for it. */
+  private jukebox() {
+    if (this.juke) {
+      this.juke.pace = this.hurry ? 1.15 : 1
+      this.juke.play(this.piece, 'kart')
+      return this.juke.tick(0.6)
+    }
+    if (this.fetching) return
+    this.fetching = true
+    void import('../music/jukebox').then(({ Jukebox: J }) => {
+      // The band is thicker than two voices and a tuba: as loud as the oompah it stays below horns and bells.
+      const softer = this.ctx!.createGain()
+      softer.gain.value = 0.65
+      softer.connect(this.music)
+      this.juke = new J(this.ctx!, softer, false)
+    }, () => {}).finally(() => (this.fetching = false))
+  }
   /** Something to judge the volume by when nothing is playing. */
   private taste(b: Bus) {
     const t = this.ctx?.currentTime ?? 0
     if (!this.ready || t < this.tasteTill || !this.volume[b] || (b === 'music' && this.playing)) return
     this.tasteTill = t + (b === 'music' ? 1.9 : 0.4)
     if (b === 'fx') return this.bell(1)
+    if (this.piece !== OOMPAH) {
+      this.tasteTill = 0
+      clearInterval(this.tasting)
+      const till = Date.now() + 5000
+      this.tasting = setInterval(() => {
+        if (!this.playing && Date.now() < till && this.piece !== OOMPAH) return this.jukebox()
+        clearInterval(this.tasting)
+        if (!this.playing) this.juke?.stop()
+      }, 100)
+      return
+    }
     this.nextAt = 0
     this.beat = 0
     this.oompah(t, 1.9)
@@ -462,7 +515,7 @@ export class Sound {
       if (n % 2 === 0) this.brass(n ? 36 : 41, 0.17, { vol: 0.75 * o.band })
       else for (const q of [60, 65, 69]) this.brass(q, 0.09, { vol: 0.2 * o.band })
     }
-    if (this.playing && this.volume.music) this.oompah(t)
+    if (this.playing && this.volume.music) this.piece === OOMPAH ? this.oompah(t) : this.jukebox()
   }
 
   /** Schedules the next stretch of the polka a little ahead of time. */
@@ -490,6 +543,7 @@ export class Sound {
   }
 
   stopRace() {
+    this.juke?.stop()
     this.playing = false
     this.hurry = false
     this.beat = 0

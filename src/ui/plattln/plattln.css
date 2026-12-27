@@ -121,21 +121,30 @@
   list-style: none;
   padding: 0;
   display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 8px;
+}
+.pl-about {
+  min-height: 2.6em;
+}
+.pl-songs li {
+  display: grid;
 }
 .pl-songs button {
   width: 100%;
   display: grid;
+  align-content: center;
   gap: 2px;
+  min-height: 62px;
   text-align: left;
-  padding: 10px 14px;
+  padding: 8px 10px;
   border-radius: 6px;
   border: 2px solid var(--l3);
   background: var(--l1);
   color: var(--paper);
 }
 .pl-songs b {
-  font: 700 21px/1.15 var(--serif);
+  font: 700 19px/1.1 var(--serif);
 }
 .pl-songs span {
   color: var(--soft);
