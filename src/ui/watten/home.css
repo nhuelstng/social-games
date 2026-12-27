@@ -1,0 +1,156 @@
+/* A beer garden after dark: plum sky, coloured bulbs under the chestnuts, an orange folding table. */
+.wt-home,
+.wt-room {
+  --night: #35213f;
+  --l1: #2a1a33;
+  --l2: #45304f;
+  --l3: #604470;
+  --moon: #ffeccb;
+  --soft: #e8d8e2;
+  --muted: #cbb4c8;
+  --ember: #ffb52e;
+  --ember-d: #d98a12;
+  --paper: #fdf3df;
+  --paper-ink: #2b1a2e;
+  --wood: #e08a3c;
+  --wood-d: #b8642a;
+  --krit: #7a2f8f;
+  --rechte: #b52a1e;
+  --schlag: #1f5fa8;
+  --trump: #2c6b3a;
+  background: radial-gradient(130% 520px at 50% -40px, #6a4170, transparent 75%), linear-gradient(#3d2648, #2a1a33);
+}
+.wt-sky {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+}
+.wt-leaves,
+.wt-garland {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 92px;
+}
+.wt-leaves {
+  opacity: 0.75;
+}
+.wt-garland {
+  top: 30px;
+  height: 64px;
+}
+.wt-bulb {
+  animation: wt-glow 4s ease-in-out infinite;
+}
+@keyframes wt-glow {
+  50% {
+    opacity: 0.72;
+  }
+}
+.wt-home .content {
+  padding-top: calc(96px + var(--safe-t));
+  padding-bottom: 250px;
+}
+
+/* ---------- faces ---------- */
+.wt-face {
+  display: block;
+  overflow: visible;
+}
+.wt-face .wt-shoulders,
+.wt-face .wt-pupil {
+  transition: transform 0.15s, cx 0.15s, cy 0.15s;
+}
+.wt-face .wt-tap {
+  animation: wt-drum 0.34s ease-in-out infinite alternate;
+}
+.wt-face .wt-scratch {
+  animation: wt-rub 0.3s ease-in-out infinite alternate;
+}
+@keyframes wt-drum {
+  to {
+    transform: translateY(6px);
+  }
+}
+@keyframes wt-rub {
+  to {
+    transform: translate(3px, 3px);
+  }
+}
+
+/* ---------- three at a table ---------- */
+.wt-company {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 4px;
+  width: min(100%, 460px);
+  margin: 0 auto;
+  padding-bottom: 34px;
+}
+.wt-company .wt-face {
+  width: 31%;
+  height: auto;
+}
+.wt-company .wt-face:nth-child(2) {
+  width: 37%;
+}
+.wt-plank {
+  position: absolute;
+  inset: auto -12px 0;
+  height: 48px;
+  border-radius: 6px 6px 0 0;
+  background: linear-gradient(#f2a759 0 5px, var(--wood) 5px 24px, var(--wood-d) 24px 26px, #d47d33 26px);
+  box-shadow: 0 -3px 0 rgba(43, 26, 46, 0.35);
+}
+.wt-at-home {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: -1;
+  pointer-events: none;
+}
+.wt-searching {
+  width: 280px;
+}
+@media (max-height: 700px) and (max-width: 899px) {
+  .wt-home .content {
+    padding-top: calc(76px + var(--safe-t));
+    padding-bottom: 170px;
+  }
+  .wt-at-home {
+    width: 300px;
+  }
+}
+@media (min-width: 900px) {
+  .wt-sky .wt-garland {
+    top: 0;
+    height: 7.5vw;
+  }
+  .wt-leaves {
+    width: 520px;
+    height: 143px;
+    overflow: visible;
+  }
+  .wt-home > .content {
+    margin-left: max(6vw, calc(50% - 540px));
+    max-width: 460px;
+    padding-bottom: 40px;
+  }
+  .wt-at-home {
+    left: auto;
+    right: max(2vw, calc(50% - 600px));
+    width: min(48vw, 640px);
+    margin: 0;
+  }
+  .wt-at-home .wt-plank {
+    height: 96px;
+    background: linear-gradient(#f2a759 0 7px, var(--wood) 7px 48px, var(--wood-d) 48px 51px, #d47d33 51px);
+  }
+  .wt-at-home {
+    padding-bottom: 80px;
+  }
+}

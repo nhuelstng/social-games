@@ -133,6 +133,36 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
     `field` = Weg zum Burgherrn durch alles hindurch (Mauern kosten, was das Einreißen kostet). `land.ts` = Länder, `catalog.ts` = Gebäude, Waren,
     Leute, Wellen (`raid`) als Daten: neues Gebäude = Zeile dort und ein Modell in `ui/fortress/models.ts`. `bot.ts` = Verwalter vom Computer,
     auch für Abwesende. Tests: `fortress.test.ts` (Regeln, Netz), `bots.test.ts` (nach Änderungen an Werten).
+  - Watten (`watten/`): Kritisch-Watten, immer vier Plätze, der Computer füllt auf; schlag → farbe → play → done, ein offenes
+    Gebot hält das Spiel an. `rules.ts` = ein Spiel (Rangfolge, Bieten, Gespannt, Deuten), `game.ts` = Plätze, Punkte, Uhren.
+    Deuten: `view` zeigt Gegnern nur, dass etwas gezuckt hat (ohne `kind`), bis sie rechtzeitig hinschauen. `bot.ts` spielt
+    erdachte Karten durch; `MATCHES=100 REPORT=<Datei>` misst die Stärke. Gesichter in `ui/watten/art.tsx`, gleiche Reihenfolge wie `FACES`.
+  - Eisstock (`eisstock/`): Stockschießen, 1–8 Leute in zwei Mannschaften oder jeder für sich, Computer füllt auf; aim → slide →
+    count → … → over. Über die Leitung geht nur der Wurf (`Shot`, ganze Zahlen); `ice.ts` rechnet daraus auf jedem Gerät dieselbe
+    Rutschpartie (nur + − * / und `sqrt`), der Host entscheidet. Braucht keinen schnellen Kanal.
+    `rinks.ts` = Bahnen als Daten (Pfosten, Flecken, Wellen, Banden, Wind), Aussehen in `ui/eisstock/world.ts`. `bot.ts` = Plan plus
+    menschliche Streuung (`ARMS`). `ui/eisstock/swing.ts` = vom Daumen zum Wurf, `run.ts` = was das Gerät gerade zeigt.
+    `SHOW=1 npx vitest run src/game/eisstock --silent=false` zeigt Siege und Dauer.
+  - Maibaumdiebe (`maibaum/`): 1–8 Leute, zwei Dörfer, zwei Nächte mit Seitenwechsel, Bots füllen auf. Aufgebaut wie Ozapft: `game.ts` hält Raum und
+    Ergebnis, `sim.ts` läuft beim Host, `night.ts` auf jedem Gerät. `World` = alles, was eine Seite wissen darf, auch ihre Bots (`bot.ts`) sehen nur das;
+    `seal.ts` verschlüsselt sie je Seite, weil `fast` an alle geht. Neues Dorf = Eintrag in `maps.ts`, `route.ts` sucht Wege für die Stange,
+    `maps.test.ts` prüft sie, `drill.ts` spielt Nächte für die Balance. UI (`ui/maibaum/`): 2D-Canvas (`scene.ts`, `paint.ts`, `figures.ts`),
+    `?gfx=low|off`, `window.__mb` (`runtime.autopilot = true`).
+  - Bockerlbahn (`bockerl/`): Eisenbahnspiel um 1880, 2–5 Bahnen (Computer füllt auf); plan (alle zugleich, geheim) → show → … → over. `land.ts` = Karte
+    als Punktnetz (Gelände ein Buchstabe pro Punkt, Orte, Flüsse; daraus Preise und Brücken), `rules.ts` = ein Jahr als `resolve(game, plans)`, kennt weder
+    Raum noch Uhr; `price`, `check`, `way` benutzt auch die UI. `bot.ts` = Direktoren mit Temperament (`STYLES`), auch für Abwesende. Halbe Pläne
+    liegen beim Host, niemand sonst sieht sie. Das Jahr spielt jedes Gerät ab `since` selbst ab (`script` in `YearShow.tsx`), braucht keinen schnellen Kanal.
+    Drei Expressstrecken je Partie (`FAR`, `prizes`): wer am Ende auf eigenem Gleis am schnellsten ist, kriegt `PRIZE`. Tunnel auch unter eigenem
+    altem Gleis (`dig`). Im letzten Jahr kommt der König: geheimes Gebot (`Plan.feast`, `FEAST`).
+    `SHOW=1 npx vitest run src/game/bockerl --silent=false` zeigt Siege je Platz und Temperament; nach Änderungen an Preisen ansehen.
+  - Tatort Stammtisch (`tatort/`): Krimi zum Reden, 3–8 Leute; case → talk 1 → search → talk 2 → alibi → talk 3 → accuse → reveal → over.
+    Ein Fall ist ein Gitter Person ↔ Ort ↔ Ding ↔ Streit, der Täter eine Zeile davon. `logic.ts` = was ein Hinweis ausschließt (dieselbe
+    Regel füllt das Notizbuch), `make.ts` = erfindet Fälle, die ohne den Täter genau eine Lösung haben; der Test rechnet mit einem
+    zweiten Löser nach. Texte liegen nur in der UI: `ui/tatort/words.ts` (Leute, Orte, Dinge; Gesicht in `faces.tsx`, Bild in `icons.tsx`),
+    `stories.ts` (Fall mit neun Streitigkeiten, Bild in `Paper.tsx`), `say.ts` (Hinweis → Bierdeckel). Neues: Id in `data.ts`, `tsc`
+    meldet, was fehlt. Das Notizbuch bleibt auf dem Gerät (`notes.ts`).
+  - Plattln-Lieder: ein Eintrag in `SONGS` (`plattln/songs.ts`, Schreibweise im Kopf der Datei), immer hinten anhängen: Die Schläge hängen
+    am Platz in der Liste.
 - `src/net/` – host-autoritative Sessions über ein `Transport`-Interface.
   Der Host (Ersteller des Raums) hält den vollen State, Clients senden nur
   Intents. Jede View trägt `(epoch, seq)`; ältere werden verworfen. Stabile
@@ -144,7 +174,7 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
   `event` (zuverlässig). Clients sprechen nur mit dem Host.
 - Umweg (`detour.ts`, `relay.ts`): Kommt 5 s lang keine direkte Verbindung zustande (VPN, Gäste-WLAN, strenge Router),
   laufen die Nachrichten verschlüsselt (ECDH je Gerätepaar) über öffentliche Nostr-Relays. Reicht für alle Spiele
-  außer Kart und Ozapft, die `sendFast` brauchen; die sagen es dem Spieler (`Snapshot.detour`).
+  außer Kart, Ozapft und Maibaumdiebe, die `sendFast` brauchen; die sagen es dem Spieler (`Snapshot.detour`).
 - Verbindungsbericht (`report.ts`): „Copy connection details“ erscheint, wenn das Beitreten dauert oder ein Spiel die
   direkte Verbindung vermisst. Der Text landet in Chats: nie Adressen, Namen oder Raumcode hineinschreiben.
 - Transports: `trystero.ts` (WebRTC, Signaling über öffentliche Nostr-Relays,
@@ -191,6 +221,10 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
   Bavaria Fortress (`ui/fortress/`) baut darauf auf: `scene.ts` (`SiegeScene`; setzt Mauern Feld für Feld zusammen, `hit` = welches Haus unter dem
   Finger liegt, auch oben auf der Mauer), `models.ts` = Gebäude, Waren, Leute und Belagerungsgerät, `SiegeView.tsx` = alles am Rand,
   `Books.tsx` = Haushalt und Lager, `advice.ts` = Tipps. `?gfx=low|off`; `window.__ft` (`auto = true` wie oben).
+- `src/ui/music/` – Instrumente (`instruments.ts`), wer was spielt (`arrange.ts`, rein), Stücke als Daten (`pieces.ts`), Musikbox (`jukebox.ts`).
+  Plattlns Kapelle nimmt dieselben Instrumente. Neues Stück = ein Eintrag in `PIECES`; `music.test.ts` prüft Akkorde, Sprünge, Umfang.
+  Was zu einem Spiel passt, steht in `SUITS`. Musik ist aus, bis jemand auf die Note tippt (`Music.tsx`, `room.ts`, `sg:music:*`);
+  Kart, Ozapft, Bavaria und Fortress wählen im Lautstärke-Menü (`sg:kart:piece`), Plattln hat keine Musikbox.
 - `window.__sg` – Automations-Hook (`snapshot()`, `send(intent)`) für E2E und
   den MCP-Server; zeigt nur, was der Spieler ohnehin sieht.
 
@@ -206,7 +240,7 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
   Browser über echtes WebRTC), `e2e/kart_split.py` (3 Fahrer an einem Gerät gegen 2 an
   einem anderen, ebenso mit `WEBRTC=1`), `e2e/kart_controls.py` (4 Fahrer an einem Gerät, Steuerung
   zuweisen und tauschen, Lautstärke am Ausgang gemessen; `PADS=real` nimmt ein virtuelles Gamepad des Systems aus
-  `vpad.py`, braucht sudo ohne Passwort), `e2e/wiesn.py` (Ozapft, eine Schicht zu zweit mit Reloads, ebenso `WEBRTC=1`), `e2e/boazn.py` (Oane geht no, ein Abend, Rauferei, Finale, gemeinsame Boazn), `e2e/bavaria.py` (Age of Bavaria, zu zweit, beide müssen dieselbe Schlacht rechnen, mit Reloads, ebenso `WEBRTC=1`), `e2e/fortress.py` (Bavaria Fortress, zu zweit in einer Burg, ebenso), `e2e/plattln.py` (ein Lied zu zweit mit Reload und Zuschauer; `window.__pl.auto = 40` plattelt selbst, höchstens 40 ms daneben), `e2e/gmoa.py` (eine Partie; braucht den Dev-Server, weil die Seite sich ihren Computergegner als Modul holt), `e2e/fastlane.py` (nur der schnelle Kanal) und
+  `vpad.py`, braucht sudo ohne Passwort), `e2e/wiesn.py` (Ozapft, eine Schicht zu zweit mit Reloads, ebenso `WEBRTC=1`), `e2e/boazn.py` (Oane geht no, ein Abend, Rauferei, Finale, gemeinsame Boazn), `e2e/bavaria.py` (Age of Bavaria, zu zweit, beide müssen dieselbe Schlacht rechnen, mit Reloads, ebenso `WEBRTC=1`), `e2e/fortress.py` (Bavaria Fortress, zu zweit in einer Burg, ebenso), `e2e/plattln.py` (ein Lied zu zweit mit Reload und Zuschauer; `window.__pl.auto = 40` plattelt selbst, höchstens 40 ms daneben), `e2e/gmoa.py` (eine Partie; braucht den Dev-Server, weil die Seite sich ihren Computergegner als Modul holt), `e2e/watten.py` (Watten, ein ganzes Match zu zweit gegeneinander, mit Reload und spätem Gast), `e2e/eisstock.py` (`PART=teams|alone`), `e2e/maibaum.py` (Maibaumdiebe, `MAP=`, `TOGETHER=1`, `WEBRTC=1`), `e2e/bockerl.py` (Bockerlbahn, eine ganze Partie), `e2e/tatort.py` (Tatort Stammtisch, ein ganzer Fall, `N=3…8`), `e2e/music.py` (Musikbox an, aus, Wechsel, am Ausgang gemessen), `e2e/fastlane.py` (nur der schnelle Kanal) und
   `e2e/detour.py` (Beitreten und Spielen ohne direkte Verbindung, über die Relays),
   `e2e/netlab.py` (Linux, sudo: zwei Spieler in virtuellen Netzen – gleiches WLAN, Gäste-WLAN, zwei Haushalte, strenge
   Router – gegen die deployte Seite oder `SG_BASE`; `HOST_BROWSER`/`GUEST_BROWSER` = chromium, firefox, webkit),

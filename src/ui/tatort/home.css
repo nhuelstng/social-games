@@ -1,0 +1,190 @@
+/* The Stammtisch from above, late at night, under one lamp: aubergine dark, mustard
+   light, red print on cream beer mats. Loads with the menu; the rest is in tatort.css. */
+.tt-home,
+.tt-room {
+  --night: #26172a;
+  --l1: #2f1d33;
+  --l2: #43293f;
+  --l3: #6b3d62;
+  --moon: #f6c95a;
+  --ember: #f0b429;
+  --ember-d: #c98a12;
+  --paper: #f7eeda;
+  --paper-ink: #2b1a29;
+  --muted: #c4b0bf;
+  --soft: #e2d3db;
+  --tt-red: #a81f2a;
+  background: radial-gradient(ellipse 90% 60% at 50% 8%, #6a4155 0%, #452a42 34%, #2c1a2f 66%, #22142a 100%);
+}
+.tt-home .btn.primary:not(:disabled),
+.tt-room .btn.primary:not(:disabled) {
+  color: #2b1a29;
+}
+
+.tt-back {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.tt-round {
+  position: absolute;
+  left: 50%;
+  bottom: -440px;
+  width: 640px;
+  height: 640px;
+  margin-left: -320px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 50% 12%, rgba(255, 214, 120, 0.42), transparent 46%),
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.14) 0 2px, transparent 2px 78px),
+    #7a4a3a;
+  box-shadow:
+    inset 0 0 0 12px #5c3530,
+    inset 0 0 0 15px rgba(0, 0, 0, 0.25),
+    0 -6px 50px rgba(255, 200, 90, 0.16),
+    0 14px 0 rgba(0, 0, 0, 0.35);
+}
+.tt-round > * {
+  position: absolute;
+}
+.tt-chalk-in {
+  stroke: #7c4c3a;
+}
+.tt-top-chalk,
+.tt-top-tent {
+  position: absolute;
+}
+.tt-top-chalk {
+  top: 58px;
+  right: 14px;
+  width: 116px;
+  transform: rotate(14deg);
+}
+.tt-top-chalk .tt-chalk-in {
+  stroke: #4b2f47;
+}
+.tt-top-tent {
+  top: 146px;
+  right: 98px;
+  width: 30px;
+}
+.tt-round-chalk {
+  width: 150px;
+  left: 250px;
+  top: 66px;
+  transform: rotate(-9deg);
+}
+.tt-round-t1 {
+  width: 38px;
+  left: 412px;
+  top: 74px;
+}
+.tt-round-t2 {
+  width: 34px;
+  left: 214px;
+  top: 158px;
+}
+.tt-round-m1 {
+  width: 70px;
+  left: 148px;
+  top: 96px;
+}
+.tt-round-m2 {
+  width: 66px;
+  left: 426px;
+  top: 122px;
+}
+.tt-round-m3 {
+  width: 66px;
+  left: 290px;
+  top: 14px;
+  display: none;
+}
+.tt-round-f1,
+.tt-round-f2,
+.tt-round-f3 {
+  filter: drop-shadow(2px 4px 0 rgba(0, 0, 0, 0.35));
+}
+.tt-round-f1 {
+  left: 170px;
+  top: -4px;
+  transform: rotate(-14deg);
+}
+.tt-round-f2 {
+  left: 284px;
+  top: -34px;
+}
+.tt-round-f3 {
+  left: 396px;
+  top: -6px;
+  transform: rotate(12deg);
+}
+.tt-home .content {
+  padding-bottom: 230px;
+}
+@media (max-height: 700px) and (max-width: 899px) {
+  .tt-home .title {
+    font-size: 40px;
+  }
+  .tt-top-chalk {
+    top: 50px;
+    width: 92px;
+  }
+  .tt-top-tent {
+    display: none;
+  }
+}
+@media (min-width: 900px) {
+  .tt-home .content {
+    transform: translateX(-250px);
+    max-width: 480px;
+    padding-top: 40px;
+    padding-bottom: 40px;
+  }
+  .tt-top-chalk,
+  .tt-top-tent {
+    display: none;
+  }
+  .tt-round {
+    left: auto;
+    right: max(-140px, calc(50% - 700px));
+    bottom: 50%;
+    margin: 0 0 -330px;
+  }
+  .tt-round-chalk {
+    width: 230px;
+    left: 206px;
+    top: 218px;
+  }
+  .tt-round-t1 {
+    width: 56px;
+    left: 450px;
+    top: 230px;
+  }
+  .tt-round-t2 {
+    width: 50px;
+    left: 160px;
+    top: 390px;
+  }
+  .tt-round-m1 {
+    width: 104px;
+    left: 92px;
+    top: 200px;
+  }
+  .tt-round-m2 {
+    width: 100px;
+    left: 440px;
+    top: 330px;
+  }
+  .tt-round-m3 {
+    display: block;
+    width: 100px;
+    left: 280px;
+    top: 470px;
+  }
+  .tt-round-f1 { left: 78px; top: 40px; }
+  .tt-round-f2 { left: 284px; top: -34px; }
+  .tt-round-f3 { left: 492px; top: 44px; }
+}
