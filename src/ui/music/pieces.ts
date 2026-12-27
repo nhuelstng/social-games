@@ -113,7 +113,7 @@ const SUITS: Record<string, StyleId> = {
   // drawing, writing, thinking
   'stille-post': 'stubn', gmoa: 'stubn', bockerl: 'stubn', schmarrn: 'wirtshaus',
   // work and beer
-  boazn: 'wirtshaus', kuchlchaos: 'wirtshaus', eisstock: 'wirtshaus',
+  boazn: 'wirtshaus', kuchlchaos: 'wirtshaus', eisstock: 'wirtshaus', hock: 'wirtshaus',
   // everything loud
   kart: 'blasmusi', wiesn: 'blasmusi', bavaria: 'blasmusi', fortress: 'blasmusi', maibaum: 'blasmusi',
 }
