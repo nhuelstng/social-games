@@ -1,0 +1,29 @@
+/* The list of music. Several games have it in their own sound settings, each in its own
+   colours, so everything it needs is here: cream paper and dark ink go with all of them. */
+.mu-pick {
+  appearance: none;
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: 8px 42px 8px 13px;
+  border: 2px solid #8a7c64;
+  border-radius: 8px;
+  background: #fff8e6 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 9'%3E%3Cpath d='M1.500 1.500 7 7l5.500-5.500' fill='none' stroke='%23573822' stroke-width='2.600' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 14px center / 14px 9px;
+  color: #2b2118;
+  color-scheme: light;
+  font: 600 17px/1.25 var(--sans);
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.mu-pick:focus-visible {
+  outline: 3px solid var(--ember, #e07a4f);
+  outline-offset: 2px;
+}
+.mu-pick :is(option, optgroup) {
+  background: #fff8e6;
+  color: #2b2118;
+}
+/* Next to the volume sliders it takes the room of slider and number. */
+.kt-piece .mu-pick {
+  grid-column: 2 / -1;
+}
