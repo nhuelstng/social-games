@@ -99,6 +99,14 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
     `game.ts` = der Abend darum herum. Neue Karte: eine Zeile in `cards.ts` und eine in `ui/gwand/people.tsx`
     (Gwand, Haare, Hut, was sie tragen), dann ins `deck` eines Vereins. Der Test „is a fair match“ lässt alle Vereine
     gegeneinander spielen und meldet, wenn einer zu stark wird.
+  - Plattln (`plattln/`): Schuhplattler im Takt, 1–8 Leute, dazu 0–3 vom Verein. `songs.ts` = Musik und Schläge als Daten: Melodie in
+    Achteln (Takte zu 6 oder 4, gemischt = Zwiefacher), daraus Takte, Schläge je Stufe und die drei Stellen, an denen jemand eine Figur
+    vormacht; neues Lied = ein Eintrag in `SONGS`. Musik und Wertung (`judge.ts`) laufen auf jedem Gerät selbst nach `startsAt`, der Host
+    bekommt nur Zählerstände, darum braucht es keinen schnellen Kanal. Eine Figur geht taktweise über die Leitung, die anderen sehen sie zwei Takte
+    später (`ECHO`), also wieder im Takt. Die vom Computer rechnet jedes Gerät aus dem Seed (`botReport`).
+  - Gmoa (`gmoa/`): Siedeln und Handeln, 2–6 Plätze (Computer füllt auf). `board.ts` = Land (Ecken, Kanten, Zahlen, Händler), `rules.ts` = ein Zug
+    (kennt weder Raum noch Uhr; die Fragen `farmSpots`, `roadSpots`, `rate` … benutzt auch die UI), `bot.ts` sieht nur, was ein Spieler am Platz sähe
+    (`Peek`), `game.ts` = Runde, Uhr, wer vertreten wird, wer welche Karten sieht. `SHOW=1 npx vitest run src/game/gmoa --silent=false` zeigt Dauer und Siege je Platz.
   - Geheimrat (`geheimrat/`): versteckte Rollen im Gemeinderat nach den Regeln von Secret Hitler (CC BY-NC-SA), 5–10 Leute.
     reveal → nominate → vote → mayor → clerk → decree (→ power) → … → over. Entscheidungen zu Abwesenden und
     Hinausgeworfenen stehen oben in `game.ts`, die Beschlüsse in `decrees.ts`. Tests: `geheimrat.test.ts`.
@@ -167,6 +175,9 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
   localStorage; 0 = aus). Motorgeräusch ist aus, bis man es dort einschaltet.
   `?gfx=low|off` für schwache Geräte bzw. Tests ohne GPU; `window.__kart` =
   laufendes Rennen (`runtime.autopilot = true` fährt selbst).
+  Plattln (`ui/plattln/`): ein Canvas. `band.ts` = Kapelle, die Wanduhr führt, jeder Takt wird kurz vorher auf die Audio-Uhr gelegt (abzüglich
+  `outputLatency`); wie spät ein Gerät ist, lernt es aus den Schlägen (`getDelay`). `dancer.ts` = Tänzer aus Strichen und Gelenken.
+  Gmoa (`ui/gmoa/`): `LandMap.tsx` (SVG; ein Tipp nimmt die nächste erlaubte Stelle, gebaut wird erst nach Bestätigung), `Table.tsx`, `art.tsx`, `words.ts`.
   Ozapft (`ui/wiesn/`): three.js mit dem Baukasten und den Klängen des Karts (`kart/kit.ts`, `audio.ts`). `hall.ts` = Zelt,
   `people.ts` = Leute und Speisen, `scene.ts` = Bild und Kamera, `ShiftView.tsx` = Bestellungen über den Tischen und Knöpfe
   (HTML über dem Canvas, `scene.project`), `words.ts` = Beschriftung und Tipps. Auch hier `?gfx=low|off`; `window.__wz` =
@@ -195,7 +206,7 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
   Browser über echtes WebRTC), `e2e/kart_split.py` (3 Fahrer an einem Gerät gegen 2 an
   einem anderen, ebenso mit `WEBRTC=1`), `e2e/kart_controls.py` (4 Fahrer an einem Gerät, Steuerung
   zuweisen und tauschen, Lautstärke am Ausgang gemessen; `PADS=real` nimmt ein virtuelles Gamepad des Systems aus
-  `vpad.py`, braucht sudo ohne Passwort), `e2e/wiesn.py` (Ozapft, eine Schicht zu zweit mit Reloads, ebenso `WEBRTC=1`), `e2e/boazn.py` (Oane geht no, ein Abend, Rauferei, Finale, gemeinsame Boazn), `e2e/bavaria.py` (Age of Bavaria, zu zweit, beide müssen dieselbe Schlacht rechnen, mit Reloads, ebenso `WEBRTC=1`), `e2e/fortress.py` (Bavaria Fortress, zu zweit in einer Burg, ebenso), `e2e/fastlane.py` (nur der schnelle Kanal) und
+  `vpad.py`, braucht sudo ohne Passwort), `e2e/wiesn.py` (Ozapft, eine Schicht zu zweit mit Reloads, ebenso `WEBRTC=1`), `e2e/boazn.py` (Oane geht no, ein Abend, Rauferei, Finale, gemeinsame Boazn), `e2e/bavaria.py` (Age of Bavaria, zu zweit, beide müssen dieselbe Schlacht rechnen, mit Reloads, ebenso `WEBRTC=1`), `e2e/fortress.py` (Bavaria Fortress, zu zweit in einer Burg, ebenso), `e2e/plattln.py` (ein Lied zu zweit mit Reload und Zuschauer; `window.__pl.auto = 40` plattelt selbst, höchstens 40 ms daneben), `e2e/gmoa.py` (eine Partie; braucht den Dev-Server, weil die Seite sich ihren Computergegner als Modul holt), `e2e/fastlane.py` (nur der schnelle Kanal) und
   `e2e/detour.py` (Beitreten und Spielen ohne direkte Verbindung, über die Relays),
   `e2e/netlab.py` (Linux, sudo: zwei Spieler in virtuellen Netzen – gleiches WLAN, Gäste-WLAN, zwei Haushalte, strenge
   Router – gegen die deployte Seite oder `SG_BASE`; `HOST_BROWSER`/`GUEST_BROWSER` = chromium, firefox, webkit),

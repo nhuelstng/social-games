@@ -1,0 +1,66 @@
+/* Heimatabend: a dark hall, warm light on the boards. */
+.pl-home,
+.pl-room {
+  --night: #1d2a2c;
+  --l1: #18282b;
+  --l2: #28444a;
+  --l3: #3d646b;
+  --moon: #fbe3ae;
+  --soft: #d3d9cc;
+  --muted: #a3b3ab;
+  --ember: #e8903c;
+  --ember-d: #b96520;
+  --paper: #f8eed8;
+  --paper-ink: #2b2016;
+  background: radial-gradient(ellipse 90% 55% at 50% 0, #35595c, #1d2a2c 75%);
+}
+.pl-home .content {
+  padding-bottom: 260px;
+}
+.pl-home-back {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+}
+.pl-home-back::before {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 62px;
+  background: repeating-linear-gradient(90deg, #8a5a30 0 58px, #6f4523 58px 60px, #94633a 60px 118px, #6f4523 118px 120px);
+  border-top: 5px solid #5a371b;
+}
+.pl-home-row {
+  position: absolute;
+  bottom: 22px;
+  left: 50%;
+  display: flex;
+  transform: translateX(-50%);
+}
+.pl-home-row canvas {
+  margin-inline: -14px;
+}
+@media (min-width: 900px) {
+  .pl-home > .content {
+    margin-left: max(6vw, calc(50% - 520px));
+    max-width: 480px;
+    padding-bottom: 60px;
+  }
+  .pl-home-row {
+    left: auto;
+    right: max(3vw, calc(50% - 560px));
+    transform: scale(1.35);
+    transform-origin: 100% 100%;
+  }
+}
+@media (max-height: 700px) and (max-width: 899px) {
+  .pl-home .content {
+    padding-bottom: 190px;
+  }
+  .pl-home-row {
+    transform: translateX(-50%) scale(0.75);
+    transform-origin: 50% 100%;
+  }
+}
