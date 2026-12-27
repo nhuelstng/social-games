@@ -5,10 +5,12 @@ import type { Intent, PlayerView } from '../game/types'
 import type { Session, Snapshot } from '../net/session'
 import { Mask, Scenery } from './art'
 import { useHostNow, useOnline, useSnapshot, useWakeLock } from './hooks'
+import { Rules as ImposterRules } from './imposter/rules'
 import { Lobby } from './Lobby'
 import { Music } from './music/Music'
 import { partyUi } from './party'
 import { Round } from './Round'
+import { RulesSheet } from './Rules'
 import { SkRoom } from './schafkopf/SkRoom'
 
 // three.js only travels to phones that open a kart room.
@@ -92,7 +94,7 @@ function ImposterRoom({ code, session, snap, onLeave }: GameRoomProps) {
   const view = snap.view?.game === 'imposter' ? (snap.view as PlayerView) : null
   const now = useHostNow(clockOffset)
   const send = (i: Intent) => session.send(i)
-  const [confirmLeave, setConfirmLeave] = useState(false)
+  const [sheet, setSheet] = useState<'leave' | 'rules' | null>(null)
   useWakeLock(true)
 
   const round = view?.round ?? null
@@ -113,7 +115,10 @@ function ImposterRoom({ code, session, snap, onLeave }: GameRoomProps) {
         <Status status={status} />
         <span className="zg-bar-actions">
           <Music game="imposter" />
-          <button className="link" onClick={() => setConfirmLeave(true)}>
+          <button className="link" onClick={() => setSheet('rules')}>
+            Rules
+          </button>
+          <button className="link" onClick={() => setSheet('leave')}>
             Leave
           </button>
         </span>
@@ -127,8 +132,13 @@ function ImposterRoom({ code, session, snap, onLeave }: GameRoomProps) {
         <Lobby view={view} send={send} />
       )}
 
-      {confirmLeave && (
-        <LeaveSheet code={code} isHost={session.isHost} onLeave={onLeave} onStay={() => setConfirmLeave(false)} />
+      {sheet === 'leave' && (
+        <LeaveSheet code={code} isHost={session.isHost} onLeave={onLeave} onStay={() => setSheet(null)} />
+      )}
+      {sheet === 'rules' && (
+        <RulesSheet onClose={() => setSheet(null)}>
+          <ImposterRules />
+        </RulesSheet>
       )}
     </main>
   )

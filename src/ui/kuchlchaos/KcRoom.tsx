@@ -8,6 +8,7 @@ import { useSettled } from '../party/settled'
 import type { GameRoomProps } from '../Room'
 import { Mass, Wall } from './art'
 import { HAPPENINGS } from './Events'
+import { Rules } from './rules'
 import './kuchlchaos.css'
 import { Pic } from './pics'
 import { Shift } from './Shift'
@@ -73,19 +74,6 @@ function MotionSwitch() {
 
 // ---------- the room ----------
 
-const RULES = (
-  <>
-    <ol>
-      <li>Your slip shows an order. The thing it needs is mostly on somebody else’s phone, so shout it.</li>
-      <li>Listen to the others. If you have what they shout for, press, turn or pull it.</li>
-      <li>The sausage shows the time left. When the Dackel has eaten it, the guests get grumpy.</li>
-      <li>Touching something nobody asked for annoys them as well.</li>
-      <li>Do enough orders and the next shift starts: faster, with new panels, and from shift 2 on with surprises.</li>
-      <li>When the Maß is empty, the kitchen closes.</li>
-    </ol>
-  </>
-)
-
 export default function KcRoom(props: GameRoomProps) {
   // Every view says what time it is at the host, minus the time it took to arrive. The best
   // guess is the quickest one so far; following each of them would make the sausages twitch.
@@ -111,7 +99,7 @@ export default function KcRoom(props: GameRoomProps) {
       backdrop={(v) => <Wall shelf={!v?.run} />}
       where={(v) => v.run && `shift ${v.run.shift}`}
       art={<Mass mood={70} />}
-      rules={RULES}
+      rules={<Rules />}
     >
       {({ view, now, send }) => <Screens view={view} now={now + drift} send={send} />}
     </PartyRoom>

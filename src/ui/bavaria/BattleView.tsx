@@ -16,7 +16,7 @@ import { isHost } from '../party/kit'
 import type { GameRoomProps } from '../Room'
 import { advice } from './advice'
 import { Arms, Icon, type IconName, PowerIcon } from './art'
-import { RULES } from './BvRoom'
+import { Rules } from './rules'
 import { Hands } from './input'
 import { LittleMap } from './LittleMap'
 import { Action, type Btn, Health, Sure } from './panel'
@@ -717,7 +717,7 @@ function BattleMenu({ room, view, run, hints, setHints, game, playing, onClose, 
         </label>
         <details>
           <summary>How to play</summary>
-          {RULES}
+          <Rules />
         </details>
         <Volume />
         <button className="btn ghost" onClick={room.onLeave}>{host ? 'Close the room for everyone' : 'Leave the room'}</button>

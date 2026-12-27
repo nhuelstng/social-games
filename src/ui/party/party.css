@@ -7,19 +7,6 @@
 .pt-bar-actions .link {
   margin-left: 0;
 }
-.pt-rules {
-  max-height: 86dvh;
-  overflow-y: auto;
-}
-.pt-rules li {
-  color: #4b4436;
-  margin-bottom: 6px;
-}
-.pt-rules ul,
-.pt-rules ol {
-  padding-left: 20px;
-}
-
 /* Room code, where we are, a note and two words have to share a small phone. */
 @media (max-width: 380px) {
   .party > .topbar {

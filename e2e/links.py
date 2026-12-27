@@ -11,7 +11,7 @@ from playwright.sync_api import expect, sync_playwright
 BASE = os.environ.get("SG_BASE", "http://localhost:5173/social-games/")
 SHOTS = os.environ.get("SHOTS")
 GAMES = {"imposter": "Zuagroast", "schafkopf": "Schafkopf", "kart": "Almabtrieb", "geheimrat": "Geheimrat", "stille-post": "Stille Post",
-         "wolpertinger": "Wolpertinger", "schmarrn": "Schmarrn", "kuchlchaos": "Kuchlchaos", "gwand": "Gwand"}
+         "wolpertinger": "Wolpertinger", "schmarrn": "Schmarrn", "kuchlchaos": "Kuchlchaos", "gwand": "Gwand", "wiesn": "Ozapft", "hock": "Hock di her"}
 errors: list[str] = []
 expect.set_options(timeout=15_000)
 
@@ -39,6 +39,12 @@ with sync_playwright() as p:
             assert pg.evaluate("document.documentElement.scrollWidth") == w, (game, w)
             if SHOTS:
                 pg.screenshot(path=f"{SHOTS}/{w}-{game}.png")
+            # The rules are there before anybody has opened a room.
+            pg.get_by_role("button", name="How to play").click()
+            rules = pg.get_by_role("dialog", name="How to play")
+            pg.wait_for_function("document.querySelector('.pt-rules').innerText.length > 300")
+            rules.get_by_role("button", name="Got it").click()
+            expect(rules).to_have_count(0)
             if w == 390:
                 share.click()
                 expect(pg.get_by_role("button", name="Link copied")).to_be_visible()

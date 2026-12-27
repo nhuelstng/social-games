@@ -5,7 +5,8 @@ import { useWakeLock } from '../hooks'
 import { Music } from '../music/Music'
 import { Connecting, Status } from '../Room'
 import { Sign, SIGN_ON_NIGHT } from './art'
-import { MiniSlate, Note, Rules, Slate } from './Panels'
+import { MiniSlate, Note, Slate } from './Panels'
+import { Rules } from './rules'
 import { SkLobby } from './SkLobby'
 import { SkTable } from './SkTable'
 import { Wall } from './Wall'
@@ -69,6 +70,7 @@ export function SkRoom({ code, session, snap, onLeave }: Props) {
           <div className="sheet sk-sheet" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
             {sheet === 'rules' ? (
               <>
+                <h3>How Schafkopf works</h3>
                 <Rules view={view} />
                 <button className="btn primary" onClick={() => setSheet(null)}>
                   Back to the table

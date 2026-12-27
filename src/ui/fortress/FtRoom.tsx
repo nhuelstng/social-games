@@ -15,7 +15,7 @@ import type { GameRoomProps } from '../Room'
 import { Crag } from './art'
 import './fortress.css'
 import { info } from './info'
-import { RULES } from './rules'
+import { Rules } from './rules'
 import { SiegeView } from './SiegeView'
 
 const LEVEL_NAMES: Record<Level, string> = { easy: 'Easy-going', normal: 'Ambitious', hard: 'Ruthless' }
@@ -45,7 +45,7 @@ export default function FtRoom(props: GameRoomProps) {
       backdrop={(v) => v?.run?.phase !== 'siege' && <Crag />}
       where={(v) => v.run && `siege ${v.run.n}`}
       art={<span className="ft-art" dangerouslySetInnerHTML={{ __html: info.icon }} />}
-      rules={RULES}
+      rules={<Rules />}
     >
       {({ view, send }) => {
         const { run } = view
