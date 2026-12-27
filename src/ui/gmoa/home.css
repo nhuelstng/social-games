@@ -1,0 +1,53 @@
+/* A painted farmhouse cupboard: blue-green wood, cream panels, red lines. */
+.gm-home,
+.gm-room {
+  --night: #1f4450;
+  --l1: #17353f;
+  --l2: #2a5866;
+  --l3: #3f7484;
+  --moon: #fdf0cd;
+  --soft: #dbe4d6;
+  --muted: #b3c6c0;
+  --ember: #e2a22e;
+  --ember-d: #b67c15;
+  --paper: #fdf3d9;
+  --paper-ink: #2a2018;
+  --red: #b3372a;
+  background: repeating-linear-gradient(90deg, #234b58 0 92px, #1d414d 92px 94px, #27515e 94px 188px, #1d414d 188px 190px);
+}
+.gm-home .content {
+  padding-bottom: 330px;
+}
+.gm-home-back {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: -1;
+  pointer-events: none;
+  display: flex;
+  justify-content: center;
+  overflow: hidden;
+}
+.gm-cloth {
+  width: min(430px, 100%);
+  display: block;
+}
+.gm-home .gm-cloth {
+  margin-bottom: -34px;
+}
+@media (min-width: 900px) {
+  .gm-home > .content {
+    margin-left: max(6vw, calc(50% - 540px));
+    max-width: 480px;
+    padding-bottom: 40px;
+  }
+  .gm-home-back {
+    inset: 0;
+    justify-content: flex-end;
+    align-items: center;
+    padding-right: max(3vw, calc(50% - 620px));
+  }
+  .gm-home .gm-cloth {
+    width: min(46vw, 640px);
+    margin: 0;
+  }
+}
