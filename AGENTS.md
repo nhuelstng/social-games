@@ -188,6 +188,9 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
 - Transports: `trystero.ts` (WebRTC, Signaling über öffentliche Nostr-Relays,
   verschlüsselt mit dem Raumcode), `broadcast.ts` (BroadcastChannel, `?local`
   im URL ⇒ jeder Tab ist ein eigener Spieler), `memory.ts` (Tests).
+- `src/lang/` – jeder stellt für sein Gerät Englisch, Deutsch oder Boarisch ein. Texte stehen im Code auf Englisch in `t('…')`
+  oder `rich('…')`, der englische Text ist der Schlüssel in `de/<spiel>.json` und `bar/<spiel>.json`. `src/game/` kennt keine Sprache.
+  Vor jedem neuen Text `src/lang/README.md` lesen (Regeln, Ton, Wörterliste). `lang.test.ts` lässt nichts Unübersetztes durch.
 - `src/ui/` – „Papercut Night“-Design, mobile first. Wohin ein Link führt,
   steht im Hash (`app/route.ts`): leer = Menü, `#/kart` = Seite des Spiels, `#/ABCD/kart` = Raum (alte
   `#/ABCD`-Links gehen weiter). Codes sind groß geschrieben, Spiele klein. Was zu sehen ist, folgt aus der
@@ -242,6 +245,7 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
 - Lokal mehrspielern: `http://localhost:5173/social-games/?local` in mehreren Tabs.
 - E2E (Playwright/Python, Dev-Server muss laufen):
   `uv run --with playwright python e2e/play_local.py` (Zuagroast, ganze Runde, 4 Tabs),
+  `e2e/languages.py` (Sprache umstellen, dann eine Runde in allen dreien),
   `e2e/links.py` (Links auf Menü, Spiele und Räume, Zurück-Taste),
   `e2e/schafkopf_local.py` (Schafkopf, ein Spiel über die UI; `W=1440 H=860` für Desktop),
   `e2e/kart_local.py` (Almabtrieb, ganzes Rennen; `COURSE=Sudhaus` wählt die Strecke, `WEBRTC=1` für zwei getrennte
@@ -285,8 +289,10 @@ Keine gemeinsame Datei anfassen, nur zwei Ordner anlegen (Menü, Registry, Raum 
 3. `src/ui/<id>/info.tsx` exportiert `info: PartyUi` (Name, Texte, `icon` dunkel auf Creme, `kind`, `players`, `short`, `sign` fürs Fuizl auf der Startseite, `Backdrop`, `homeClass`,
    `Room` als `lazy`) und `src/ui/<id>/rules.tsx` exportiert `Rules` (Spielregeln ohne Props: stehen auf der Seite des Spiels, bevor es
    einen Raum gibt, und im Raum; `ui/Rules.tsx` findet sie, `rules.test.tsx` vermisst sie). Rahmen `ui/party/PartyRoom.tsx`, Bausteine `ui/party/kit.tsx`; eigene CSS-Klassen mit Präfix.
+   Texte des Spiels auf Deutsch und Boarisch, siehe `src/lang/README.md`; die aus `info.tsx` stehen in `core.json`.
    Knöpfe, die den Schlussbildschirm für alle wegwerfen, erst nach `useSettled()` scharf schalten (`ui/party/settled.ts`).
-4. `e2e/<id>.py` auf Basis von `e2e/party.py`: ein ganzes Spiel über die Oberfläche (`SHOTS=<dir>`, `WEBRTC=1`).
+4. `e2e/<id>.py` auf Basis von `e2e/party.py`: ein ganzes Spiel über die Oberfläche (`SHOTS=<dir>`, `WEBRTC=1`; `SHOT_LANG=de,bar I18N=1` zeigt
+   dieselben Bilder in den anderen Sprachen und findet, was keiner übersetzt hat).
 
 ## KI-Mitspieler (Schafkopf)
 

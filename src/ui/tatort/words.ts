@@ -1,5 +1,6 @@
 // The village. Every text is about one person, place or thing and has to go with all
 // the others: that everybody left with `mark` on them, for example, is what most clues are made of.
+// All of it is English; what is shown goes through `t` (say.ts), and the books are in src/lang.
 import type { Person, Place, Thing, Trait } from '../../game/tatort/data'
 
 interface PersonText {
@@ -277,8 +278,9 @@ export const THING: Record<Thing, ThingText> = {
   },
 }
 
-export const TRAIT: Record<Trait, { yes: string; no: string; short: string; not: string }> = {
-  hat: { yes: 'wears a hat', no: 'does not wear a hat', short: 'hat', not: 'no hat' },
-  glasses: { yes: 'wears glasses', no: 'does not wear glasses', short: 'glasses', not: 'no glasses' },
-  dog: { yes: 'has a dog', no: 'does not have a dog', short: 'dog', not: 'no dog' },
+/** `the` and `without` are for asking: "Who knows anything about …?" */
+export const TRAIT: Record<Trait, { yes: string; no: string; short: string; not: string; the: string; without: string }> = {
+  hat: { yes: 'wears a hat', no: 'does not wear a hat', short: 'hat', not: 'no hat', the: 'the hat', without: 'people with no hat' },
+  glasses: { yes: 'wears glasses', no: 'does not wear glasses', short: 'glasses', not: 'no glasses', the: 'the glasses', without: 'people with no glasses' },
+  dog: { yes: 'has a dog', no: 'does not have a dog', short: 'dog', not: 'no dog', the: 'the dog', without: 'people with no dog' },
 }

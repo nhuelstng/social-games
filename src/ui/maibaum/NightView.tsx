@@ -1,5 +1,6 @@
 // A night on the screen: the picture, the stick, the button, and what to do now.
 import { useEffect, useRef, useState } from 'react'
+import { t } from '../../lang'
 import { LOCAL_MODE } from '../../app/store'
 import { away, HOLD, type Verb } from '../../game/maibaum/act'
 import { TEAMS } from '../../game/maibaum/game'
@@ -86,13 +87,13 @@ export function NightView({ session, view, match, status, onMenu }: { session: S
       // My own feet are heard without waiting for the host.
       if (!(n.kind === 'step' && n.by === me)) sound.play(n.kind, n.kind === 'step' && n.mine ? 0.12 : 1 / (1 + (d / 7) ** 2), (n.x - here.x) / 9)
       if (n.kind === 'refill' || !rt.world) return
-      const thief = rt.world.side === THIEF, name = rt.match.crew.find((c) => c.slot === n.by)?.name ?? 'Somebody'
+      const thief = rt.world.side === THIEF, name = rt.match.crew.find((c) => c.slot === n.by)?.name ?? t('Somebody')
       if (n.kind === 'caught') {
-        if (n.by === me) say('Caught! The next round is on you', true), navigator.vibrate?.(180)
-        else say(thief ? `${name} got caught` : `${name} from ${TEAMS[rt.match.crew.find((c) => c.slot === n.by)?.team ?? 0]} is caught!`, thief)
-      } else if (n.kind === 'saved') say(thief ? 'They saved it. Back to the start' : `${n.by === me ? 'You' : name} saved the pole!`, thief)
-      else if (n.kind === 'stolen') say(thief ? 'Over the border! It’s yours!' : 'They got away with it', !thief), navigator.vibrate?.(120)
-      else if (n.kind === 'flap' && n.mine) say('Now it wears underpants')
+        if (n.by === me) say(t('Caught! The next round is on you'), true), navigator.vibrate?.(180)
+        else say(thief ? t('{name} got caught', { name }) : t('{name} from {village} is caught!', { name, village: TEAMS[rt.match.crew.find((c) => c.slot === n.by)?.team ?? 0] }), thief)
+      } else if (n.kind === 'saved') say(thief ? t('They saved it. Back to the start') : t(n.by === me ? 'You saved the pole!' : '{name} saved the pole!', { name }), thief)
+      else if (n.kind === 'stolen') say(thief ? t('Over the border! It’s yours!') : t('They got away with it'), !thief), navigator.vibrate?.(120)
+      else if (n.kind === 'flap' && n.mine) say(t('Now it wears underpants'))
     }
     const tick = (now: number) => {
       frame = requestAnimationFrame(tick)
@@ -109,8 +110,8 @@ export function NightView({ session, view, match, status, onMenu }: { session: S
       }
       if ((crickets -= dt) <= 0) (crickets = 2 + Math.random() * 5), sound.play('crickets', 0.6, Math.random() * 2 - 1)
       if (w && w.pole.know !== know) {
-        if (w.side !== THIEF && w.pole.know === 'gone') say('The pole is gone!', true), sound.play('lost', 0.7)
-        else if (w.side !== THIEF && w.pole.know === 'seen' && know === 'home') say('They are at the pole!', true)
+        if (w.side !== THIEF && w.pole.know === 'gone') say(t('The pole is gone!'), true), sound.play('lost', 0.7)
+        else if (w.side !== THIEF && w.pole.know === 'seen' && know === 'home') say(t('They are at the pole!'), true)
         know = w.pole.know
       }
       const top = (bar.current?.offsetHeight ?? 60) + 8, bottom = hands.device === 'touch' ? 176 : 110, key = `${el.clientWidth}x${el.clientHeight}x${top}x${bottom}`
@@ -149,23 +150,23 @@ export function NightView({ session, view, match, status, onMenu }: { session: S
     <div className={`mb-night ${device} stick-${side} ${me?.doing === 'caught' ? 'out' : ''}`} ref={box}>
       <div className="mb-bar" ref={bar}>
         <span className={`mb-role t${mine?.team ?? 0}`}>
-          <b>{w ? (thief ? 'Steal it' : 'Keep watch') : ' '}</b>
+          <b>{w ? t(thief ? 'Steal it' : 'Keep watch') : ' '}</b>
           <small>{TEAMS[mine?.team ?? 0]}</small>
         </span>
-        <span className="mb-table" aria-label={`${w?.crates ?? 0} crates on the table`}>
+        <span className="mb-table" aria-label={t('{n} crates on the table', { n: w?.crates ?? 0 })}>
           <Crate />
           <b key={w?.crates}>{w?.crates ?? ''}</b>
         </span>
         <span className={`mb-clock ${hud && hud.left < 30_000 ? 'late' : ''}`} role="timer">
           {formatClock(hud ? Math.max(0, hud.left) : match.endsAt - match.startAt)}
         </span>
-        <button className="mb-icon" aria-label={muted ? 'Turn sound on' : 'Turn sound off'} aria-pressed={muted} onClick={sound.toggle}>
+        <button className="mb-icon" aria-label={t(muted ? 'Turn sound on' : 'Turn sound off')} aria-pressed={muted} onClick={sound.toggle}>
           <svg viewBox="0 0 24 24" aria-hidden>
             <path d="M3 9h4l6-5v16l-6-5H3z" fill="currentColor" />
             {muted ? <path d="m16 9 6 6m0-6-6 6" /> : <path d="M16 8.500c2 2 2 5 0 7M18.500 6c3.500 3.500 3.500 8.500 0 12" />}
           </svg>
         </button>
-        <button className="mb-icon" aria-label="Menu" onClick={onMenu}>
+        <button className="mb-icon" aria-label={t('Menu')} onClick={onMenu}>
           <svg viewBox="0 0 24 24" aria-hidden>
             <path d="M4 6h16M4 12h16M4 18h16" />
           </svg>
@@ -175,7 +176,7 @@ export function NightView({ session, view, match, status, onMenu }: { session: S
       {detour ? (
         <NoDirect />
       ) : status !== 'connected' ? (
-        <p className="mb-note bad" role="status">Connection lost. Looking for the others…</p>
+        <p className="mb-note bad" role="status">{t('Connection lost. Looking for the others…')}</p>
       ) : (
         !before && hud?.hint && !w?.stolen && !shout && <p className="mb-note" key={hud.hint}>{hud.hint}</p>
       )}
@@ -183,20 +184,20 @@ export function NightView({ session, view, match, status, onMenu }: { session: S
 
       {before && w && (
         <div className={`mb-intro ${thief ? 'thief' : 'watch'}`}>
-          <p>{TEAMS[mine?.team ?? 0]}, night {match.night + 1} of 2</p>
-          <h2>{thief ? 'Tonight you steal' : 'Tonight you keep watch'}</h2>
+          <p>{TEAMS[mine?.team ?? 0]}, {t('night {n} of 2', { n: match.night + 1 })}</p>
+          <h2>{t(thief ? 'Tonight you steal' : 'Tonight you keep watch')}</h2>
           <ul>
             {thief ? (
               <>
-                <li>Sneak in. {touch ? 'A gentle push on the stick' : 'Holding Shift'} makes no noise.</li>
-                <li>Lift the pole, at least two of you, and carry its middle over the border.</li>
-                <li>A watchman’s hand on the pole stops it. Tickle him.</li>
+                <li>{t(touch ? 'Sneak in. A gentle push on the stick makes no noise.' : 'Sneak in. Holding Shift makes no noise.')}</li>
+                <li>{t('Lift the pole, at least two of you, and carry its middle over the border.')}</li>
+                <li>{t('A watchman’s hand on the pole stops it. Tickle him.')}</li>
               </>
             ) : (
               <>
-                <li>Walk your rounds, listen, and shine your lantern into the corners.</li>
-                <li>Grab thieves. Get a hand on a stolen pole and hold it for three seconds.</li>
-                <li>Out of light? Stand under a street lamp.</li>
+                <li>{t('Walk your rounds, listen, and shine your lantern into the corners.')}</li>
+                <li>{t('Grab thieves. Get a hand on a stolen pole and hold it for three seconds.')}</li>
+                <li>{t('Out of light? Stand under a street lamp.')}</li>
               </>
             )}
           </ul>
@@ -206,11 +207,11 @@ export function NightView({ session, view, match, status, onMenu }: { session: S
       {me?.doing === 'caught' && (
         <div className="mb-caught">
           <Crate />
-          <p>In the Wirtshaus, at your expense</p>
-          <b>Back in {Math.ceil(me.wait)}</b>
+          <p>{t('In the Wirtshaus, at your expense')}</p>
+          <b>{t('Back in {n}', { n: Math.ceil(me.wait) })}</b>
         </div>
       )}
-      {hud && hud.left <= 0 && !w?.stolen && <p className="mb-shout stay">The sun comes up</p>}
+      {hud && hud.left <= 0 && !w?.stolen && <p className="mb-shout stay">{t('The sun comes up')}</p>}
 
       <div className="mb-stick" aria-hidden style={{ '--travel': `${TRAVEL}px` } as React.CSSProperties}>
         <i ref={knob} />
@@ -219,11 +220,11 @@ export function NightView({ session, view, match, status, onMenu }: { session: S
         <svg className="mb-ring" viewBox="0 0 64 64" aria-hidden>
           <circle cx="32" cy="32" r="29" pathLength="1" strokeDasharray={`${me?.prog ?? 0} 1`} />
         </svg>
-        <span>{before ? 'Wait' : hud?.verb ? SAY[hud.verb] : me?.doing === 'giggle' ? 'Hihihi' : w?.pole.tough && thief ? 'Not again' : me && me.cool > 0 ? `${thief ? 'Pebble' : 'Whistle'} in ${Math.ceil(me.cool)}` : 'Wait'}</span>
-        {hold && <small>hold</small>}
-        {!touch && <kbd>{device === 'pad' ? 'A' : 'Space'}</kbd>}
+        <span>{before ? t('Wait') : hud?.verb ? t(SAY[hud.verb]) : me?.doing === 'giggle' ? 'Hihihi' : w?.pole.tough && thief ? t('Not again') : me && me.cool > 0 ? t(thief ? 'Pebble in {n}' : 'Whistle in {n}', { n: Math.ceil(me.cool) }) : t('Wait')}</span>
+        {hold && <small>{t('hold')}</small>}
+        {!touch && <kbd>{device === 'pad' ? 'A' : t('Space')}</kbd>}
       </button>
-      {!touch && <p className="mb-keys">{device === 'pad' ? 'Tilt gently to sneak' : 'Arrows or WASD to walk, Shift to sneak'}</p>}
+      {!touch && <p className="mb-keys">{t(device === 'pad' ? 'Tilt gently to sneak' : 'Arrows or WASD to walk, Shift to sneak')}</p>}
     </div>
   )
 }

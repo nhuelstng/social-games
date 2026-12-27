@@ -1,5 +1,6 @@
 // Which thumb steers on this device. The other one drifts and throws. Nothing of it travels.
 import { useSyncExternalStore } from 'react'
+import { t } from '../../lang'
 
 export type Side = 'left' | 'right'
 const KEY = 'sg:kart:stick'
@@ -27,11 +28,11 @@ export function StickSide() {
   const now = useStickSide()
   return (
     <fieldset className="kt-sound kt-side">
-      <legend>Steering stick on this device</legend>
+      <legend>{t('Steering stick on this device')}</legend>
       {(['left', 'right'] as const).map((s) => (
         <label key={s} className="kt-check">
           <input type="radio" name="kt-side" checked={now === s} onChange={() => setSide(s)} />
-          {s === 'left' ? 'Left' : 'Right'}
+          {t(s === 'left' ? 'Left' : 'Right')}
         </label>
       ))}
     </fieldset>

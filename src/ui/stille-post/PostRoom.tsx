@@ -2,6 +2,7 @@
 import { type ReactNode, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { game, kindOf, PACE, type Pace, type RoundView, type StilleIntent, type StilleView, stopsFor } from '../../game/stille-post/game'
+import { t } from '../../lang'
 import { Choice, isHost, PartyLobby } from '../party/kit'
 import { PartyRoom } from '../party/PartyRoom'
 import type { GameRoomProps } from '../Room'
@@ -27,7 +28,7 @@ function useHandwriting() {
 }
 
 const where = (r: RoundView) =>
-  r.phase === 'work' ? `stop ${r.step + 1} of ${r.stops}` : r.phase === 'reveal' ? `letter ${r.show!.chain + 1} of ${r.seats.length}` : `round ${r.n}`
+  r.phase === 'work' ? t('stop {n} of {all}', { n: r.step + 1, all: r.stops }) : r.phase === 'reveal' ? t('letter {n} of {all}', { n: r.show!.chain + 1, all: r.seats.length }) : t('round {n}', { n: r.n })
 
 export default function PostRoom(props: GameRoomProps) {
   const bag = useBag(props.session)
@@ -65,7 +66,7 @@ export default function PostRoom(props: GameRoomProps) {
   )
 }
 
-const PACES: readonly (readonly [Pace, string])[] = [['relaxed', 'Relaxed'], ['normal', 'Normal'], ['quick', 'Quick'], ['none', 'No timer']]
+export const PACES: readonly (readonly [Pace, string])[] = [['relaxed', 'Relaxed'], ['normal', 'Normal'], ['quick', 'Quick'], ['none', 'No timer']]
 
 function Lobby({ view, send }: { view: StilleView; send: (i: StilleIntent) => void }) {
   const { settings } = view
@@ -76,20 +77,20 @@ function Lobby({ view, send }: { view: StilleView; send: (i: StilleIntent) => vo
   const guest = !isHost(view)
   const seconds = Array.from({ length: stops }, (_, k) => (time ?? PACE.relaxed!)[kindOf(k)]).reduce((a, b) => a + b, 0) * 0.8 + n * stops * 9
   return (
-    <PartyLobby view={view} min={game.min} send={send} start="Hand out the paper">
-      <Choice label="Time per task" value={settings.pace} options={PACES} disabled={guest} onPick={(pace) => send({ type: 'settings', settings: { pace } })} />
-      <p className="sp-tip">{time ? `${time.write} seconds to write, ${time.draw} to draw, ${time.describe} to describe.` : 'Everybody takes as long as they like. The host can close the post office.'}</p>
+    <PartyLobby view={view} min={game.min} send={send} start={t('Hand out the paper')}>
+      <Choice label={t('Time per task')} value={settings.pace} options={PACES.map(([pace, name]) => [pace, t(name)] as const)} disabled={guest} onPick={(pace) => send({ type: 'settings', settings: { pace } })} />
+      <p className="sp-tip">{time ? t('{write} seconds to write, {draw} to draw, {describe} to describe.', { ...time }) : t('Everybody takes as long as they like. The host can close the post office.')}</p>
       {whole > stopsFor(n, 'short') && (
         <Choice
-          label="Way of a letter"
+          label={t('Way of a letter')}
           value={settings.trip}
-          options={[['whole', `Whole table (${whole} stops)`], ['short', `Short (${stopsFor(n, 'short')} stops)`]] as const}
+          options={[['whole', t('Whole table ({n} stops)', { n: whole })], ['short', t('Short ({n} stops)', { n: stopsFor(n, 'short') })]] as const}
           disabled={guest}
           onPick={(trip) => send({ type: 'settings', settings: { trip } })}
         />
       )}
       <p className="sp-tip">
-        With {n} players there are {n} letters with {stops} stops each. That takes about {Math.max(5, Math.round(seconds / 60 / 5) * 5)} minutes, reading included.
+        {t('With {n} players there are {n} letters with {stops} stops each. That takes about {min} minutes, reading included.', { n, stops, min: Math.max(5, Math.round(seconds / 60 / 5) * 5) })}
       </p>
     </PartyLobby>
   )
@@ -114,17 +115,17 @@ function HostMenu({ round, send }: { round: RoundView; send: (i: StilleIntent) =
   )
   return (
     <>
-      {bar && createPortal(<button className="link sp-hostlink" onClick={() => setOpen(true)}>Host</button>, bar)}
+      {bar && createPortal(<button className="link sp-hostlink" onClick={() => setOpen(true)}>{t('Host')}</button>, bar)}
       {open && (
         <div className="sheet-backdrop" onClick={() => setOpen(false)}>
           <div className="sheet" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
-            <h3>Head of the post office</h3>
+            <h3>{t('Head of the post office')}</h3>
             {round.phase === 'work'
-              ? row('Close this stop now', 'Everybody hands in what they have, and the letters move on.', { type: 'skip' })
-              : row('Skip this letter', 'Go straight to the next one.', { type: 'skip' })}
-            {row('Back to the lobby', 'Ends the round for everybody. The letters are gone.', { type: 'lobby' })}
+              ? row(t('Close this stop now'), t('Everybody hands in what they have, and the letters move on.'), { type: 'skip' })
+              : row(t('Skip this letter'), t('Go straight to the next one.'), { type: 'skip' })}
+            {row(t('Back to the lobby'), t('Ends the round for everybody. The letters are gone.'), { type: 'lobby' })}
             <button className="btn ghost" onClick={() => setOpen(false)}>
-              Never mind
+              {t('Never mind')}
             </button>
           </div>
         </div>

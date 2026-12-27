@@ -15,15 +15,20 @@
 // - score: truth, background, who gets what. The host goes on when the laughing
 //   is over; everything before that has a clock.
 //
+// Buttons and rules follow each phone, but questions, truths and lies lie side by side
+// and have to be in one language. The host chooses it (`settings.lang`), and because no
+// translation is in here, their phone sends some questions along with `start` (`deck`).
+// That doesn't leave the phone: the others only get to see `view`. No deck: English.
+//
 // Points are plums. The last question counts double.
 //
 // Offline players never block. But right after a reload of the host everybody
 // is offline for a moment, so an early end waits `GRACE` ms for the missing.
 import { type Env, defineParty, onlineIds, type PartyState, type PartyView, pick, type PlayerId, shuffle } from '../party/party'
-import { type Cat, CATS, isQuestion, question, QUESTIONS } from './questions'
-import { dish, isTruth, MAX_LIE, same } from './text'
+import { type Cat, CATS, type Deck, isQuestion, type Question, question, QUESTIONS, readDeck } from './questions'
+import { dish, isTruth, type Lang, LANGUAGES, MAX_LIE, same } from './text'
 
-export type { Cat }
+export type { Cat, Lang }
 export { CATS, MAX_LIE }
 
 export const ROUNDS = [4, 6, 8, 12] as const
@@ -46,7 +51,12 @@ export interface Settings {
   rounds: number
   write: number
   pick: number
+  /** The language of the questions, or null as long as nobody has chosen: then that of the host's phone. */
+  lang: Lang | null
+  phone: Lang
 }
+/** What the questions will be in. Rooms from before there was a choice are English. */
+export const langOf = (s: Settings): Lang => s.lang ?? s.phone ?? 'en'
 
 export interface Option {
   text: string
@@ -107,13 +117,15 @@ export interface SchmarrnState extends PartyState {
   settings: Settings
   /** Question ids, the longest ago first. */
   used: string[]
+  /** What is asked in this game if it isn't the English questions. Never leaves the host. */
+  deck: Deck | null
   match: Match | null
 }
 
 export type SchmarrnIntent =
   | { type: 'settings'; settings: Partial<Settings> }
   /** `seen`: questions this phone has hosted before, the longest ago first. */
-  | { type: 'start'; seen?: string[] }
+  | { type: 'start'; seen?: string[]; deck?: Deck }
   | { type: 'lie'; text: string }
   | { type: 'tip' }
   | { type: 'pick'; index: number }
@@ -143,6 +155,8 @@ export interface MatchView {
   of: number
   double: boolean
   phase: Phase
+  /** What the question is in, and all the answers. */
+  lang: Lang
   cat: Cat
   q: string
   ids: PlayerId[]
@@ -176,7 +190,7 @@ export const game = defineParty<SchmarrnState, SchmarrnView, SchmarrnIntent>({
   id: 'schmarrn',
   min: 3,
   max: 10,
-  create: () => ({ settings: { cats: [...CATS], rounds: 6, write: 75, pick: 35 }, used: [], match: null }),
+  create: () => ({ settings: { cats: [...CATS], rounds: 6, write: 75, pick: 35, lang: null, phone: 'en' }, used: [], deck: null, match: null }),
 
   intent(s, by, i, env) {
     const m = s.match
@@ -185,7 +199,7 @@ export const game = defineParty<SchmarrnState, SchmarrnView, SchmarrnIntent>({
       case 'settings':
         return host && !m ? withSettings(s, i.settings) : s
       case 'start':
-        return host && (!m || m.phase === 'podium') ? start(s, i.seen, env) : s
+        return host && (!m || m.phase === 'podium') ? start(s, i, env) : s
       case 'next':
         if (!host || m?.phase !== 'score') return s
         return m.n < m.of ? ask(s, m, env) : { ...s, match: { ...m, phase: 'podium', endsAt: null } }
@@ -247,9 +261,13 @@ export const game = defineParty<SchmarrnState, SchmarrnView, SchmarrnIntent>({
 
   view(s, me) {
     const m = s.match
-    return { settings: s.settings, match: m && viewMatch(m, me) }
+    return { settings: s.settings, match: m && viewMatch(s, m, me) }
   },
 })
+
+/** A question of this game, in the language it is played in. */
+const asked = (s: SchmarrnState, id: string): Question => s.deck?.questions.find((q) => q.id === id) ?? question(id)
+const spoken = (s: SchmarrnState): Lang => s.deck?.lang ?? 'en'
 
 const has = <T>(list: readonly T[], x: unknown): x is T => list.includes(x as T)
 
@@ -260,6 +278,8 @@ function withSettings(s: SchmarrnState, patch: unknown): SchmarrnState {
   if (has(ROUNDS, p.rounds)) next.rounds = p.rounds
   if (has(WRITE_SECONDS, p.write)) next.write = p.write
   if (has(PICK_SECONDS, p.pick)) next.pick = p.pick
+  if (p.lang === null || has(LANGUAGES, p.lang)) next.lang = p.lang as Lang | null
+  if (has(LANGUAGES, p.phone)) next.phone = p.phone
   if (Array.isArray(p.cats)) {
     const cats = CATS.filter((c) => (p.cats as unknown[]).includes(c))
     if (cats.length) next.cats = cats
@@ -267,22 +287,23 @@ function withSettings(s: SchmarrnState, patch: unknown): SchmarrnState {
   return JSON.stringify(next) === JSON.stringify(s.settings) ? s : { ...s, settings: next }
 }
 
-function start(s: SchmarrnState, seen: unknown, env: Env): SchmarrnState {
+function start(s: SchmarrnState, { seen, deck }: { seen?: unknown; deck?: unknown }, env: Env): SchmarrnState {
   if (onlineIds(s).length < 3) return s
   const known = Array.isArray(seen) ? [...new Set(seen.filter(isQuestion))] : []
   const used = [...known, ...s.used.filter((id) => !known.includes(id))]
-  return ask({ ...s, used }, null, env)
+  return ask({ ...s, used, deck: readDeck(deck, s.settings.cats) }, null, env)
 }
 
 /** The next question for everybody at the table. */
 function ask(s: SchmarrnState, before: Match | null, env: Env): SchmarrnState {
   const { cats, rounds, write } = s.settings
+  const all = s.deck?.questions ?? QUESTIONS
   let used = s.used
-  const fresh = () => QUESTIONS.filter((q) => cats.includes(q.cat) && !used.includes(q.id))
+  const fresh = () => all.filter((q) => cats.includes(q.cat) && !used.includes(q.id))
   let pool = fresh()
   if (!pool.length) {
     // All used up: the older half may come again.
-    const old = used.filter((id) => cats.includes(question(id).cat))
+    const old = used.filter((id) => all.some((q) => q.id === id && cats.includes(q.cat)))
     const free = new Set(old.slice(0, Math.ceil(old.length / 2)))
     used = used.filter((id) => !free.has(id))
     pool = fresh()
@@ -318,10 +339,11 @@ function ask(s: SchmarrnState, before: Match | null, env: Env): SchmarrnState {
 }
 
 function lie(s: SchmarrnState, m: Match, by: PlayerId, raw: unknown, env: Env): SchmarrnState {
-  const text = typeof raw === 'string' ? [...dish(raw.slice(0, 200))].slice(0, MAX_LIE).join('').trim() : ''
+  const l = spoken(s)
+  const text = typeof raw === 'string' ? [...dish(raw.slice(0, 200), l)].slice(0, MAX_LIE).join('').trim() : ''
   if (!text || m.lies[by] === text) return s
-  const q = question(m.q)
-  if (isTruth(text, [q.a, ...q.ok])) {
+  const q = asked(s, m.q)
+  if (isTruth(text, [q.a, ...q.ok], l)) {
     const n = (m.close[by] ?? 0) + 1
     // Counting to three is enough for the medal, and nobody can fill the state by hammering.
     const t = m.tally[by] ?? NOTHING
@@ -332,7 +354,7 @@ function lie(s: SchmarrnState, m: Match, by: PlayerId, raw: unknown, env: Env): 
 }
 
 function tip(s: SchmarrnState, m: Match, by: PlayerId, env: Env): SchmarrnState {
-  const all = question(m.q).house.map((_, i) => i)
+  const all = asked(s, m.q).house.map((_, i) => i)
   const free = all.filter((i) => !Object.values(m.tips).includes(i))
   return { ...s, match: { ...m, tips: { ...m.tips, [by]: pick(free.length ? free : all, env.rng) } } }
 }
@@ -362,7 +384,7 @@ function advance(s: SchmarrnState, m: Match, env: Env): SchmarrnState {
       return beat(s, { ...m, phase: 'reveal', graceAt: null, queue }, 0, env)
     }
     case 'reveal':
-      return m.step + 1 < m.queue.length * 2 ? beat(s, m, m.step + 1, env) : { ...s, match: settle(m) }
+      return m.step + 1 < m.queue.length * 2 ? beat(s, m, m.step + 1, env) : { ...s, match: settle(s, m) }
     default:
       return s
   }
@@ -377,12 +399,12 @@ function beat(s: SchmarrnState, m: Match, step: number, env: Env): SchmarrnState
 
 /** Everything into the pan: the truth, what the players wrote, and Zenzi's lies on top. */
 function cook(s: SchmarrnState, m: Match, env: Env): Option[] {
-  const q = question(m.q)
+  const q = asked(s, m.q), l = spoken(s)
   const lies: Option[] = []
   for (const id of m.ids) {
     const text = m.lies[id]
     if (!text) continue
-    const twin = lies.find((o) => same(o.text, text))
+    const twin = lies.find((o) => same(o.text, text, l))
     if (twin) twin.by.push(id)
     else lies.push({ text, kind: 'lie', by: [id] })
   }
@@ -392,20 +414,20 @@ function cook(s: SchmarrnState, m: Match, env: Env): Option[] {
   const want = Math.max(MIN_OPTIONS, Math.min(MIN_OPTIONS + 1, s.players.length)) - 1
   for (const i of house) {
     if (lies.length >= want) break
-    if (!lies.some((o) => same(o.text, q.house[i]))) lies.push({ text: dish(q.house[i]), kind: 'house', by: [] })
+    if (!lies.some((o) => same(o.text, q.house[i], l))) lies.push({ text: dish(q.house[i], l), kind: 'house', by: [] })
   }
-  return shuffle([{ text: dish(q.a), kind: 'truth', by: [] }, ...lies], env.rng)
+  return shuffle([{ text: dish(q.a, l), kind: 'truth', by: [] }, ...lies], env.rng)
 }
 
 /** The lie was served exactly as Zenzi whispered it. */
-const helped = (m: Match, id: PlayerId) =>
-  Object.hasOwn(m.tips, id) && Object.hasOwn(m.lies, id) && same(m.lies[id], question(m.q).house[m.tips[id]])
+const helped = (s: SchmarrnState, m: Match, id: PlayerId) =>
+  Object.hasOwn(m.tips, id) && Object.hasOwn(m.lies, id) && same(m.lies[id], asked(s, m.q).house[m.tips[id]], spoken(s))
 
 const factorOf = (m: Match) => (m.n === m.of ? 2 : 1)
-const perHead = (m: Match, id: PlayerId) => (helped(m, id) ? FOOLED_WITH_HELP : FOOLED)
+const perHead = (s: SchmarrnState, m: Match, id: PlayerId) => (helped(s, m, id) ? FOOLED_WITH_HELP : FOOLED)
 
 /** Who gets how many plums. */
-function settle(m: Match): Match {
+function settle(s: SchmarrnState, m: Match): Match {
   const factor = factorOf(m)
   const gains = Object.fromEntries(m.ids.map((id) => [id, 0]))
   const tally = { ...m.tally }
@@ -430,7 +452,7 @@ function settle(m: Match): Match {
     }
     if (o.kind !== 'lie' || !eaters.length) return
     for (const id of o.by) {
-      gains[id] += eaters.length * perHead(m, id)
+      gains[id] += eaters.length * perHead(s, m, id)
       count(id, 'fooled', eaters.length)
     }
     if (eaters.length > (best?.fooled ?? 0)) best = { text: o.text, q: m.q, by: o.by, fooled: eaters.length }
@@ -459,13 +481,13 @@ export function awards(m: Pick<Match, 'ids' | 'tally'>): Award[] {
   })
 }
 
-function viewMatch(m: Match, me: PlayerId): MatchView {
-  const q = question(m.q)
+function viewMatch(s: SchmarrnState, m: Match, me: PlayerId): MatchView {
+  const q = asked(s, m.q)
   const over = m.phase === 'score' || m.phase === 'podium'
   const full = (i: number): Shown => {
     const { kind, by } = m.options[i]
     const taken = m.ids.filter((id) => m.picks[id] === i)
-    return { index: i, taken, kind, by, earned: by.map((id) => taken.length * perHead(m, id) * factorOf(m)) }
+    return { index: i, taken, kind, by, earned: by.map((id) => taken.length * perHead(s, m, id) * factorOf(m)) }
   }
   const at = m.step >> 1
   const drumroll = m.phase === 'reveal' && m.step === m.queue.length * 2 - 2
@@ -479,6 +501,7 @@ function viewMatch(m: Match, me: PlayerId): MatchView {
     of: m.of,
     double: m.n === m.of,
     phase: m.phase,
+    lang: spoken(s),
     cat: q.cat,
     q: q.q,
     ids: m.ids,
@@ -494,6 +517,6 @@ function viewMatch(m: Match, me: PlayerId): MatchView {
     shown,
     drumroll,
     answer: over ? { id: m.q, a: q.a, why: q.why, options: m.options.map((_, i) => full(i)), gains: m.gains } : null,
-    podium: m.phase === 'podium' ? { awards: awards(m), best: m.best && { ...m.best, q: question(m.best.q).q } } : null,
+    podium: m.phase === 'podium' ? { awards: awards(m), best: m.best && { ...m.best, q: asked(s, m.best.q).q } } : null,
   }
 }

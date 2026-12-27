@@ -1,6 +1,8 @@
 // The start page: beer mats on a table, one per game, sorted by mood. Any number of
 // games fits. The clock next to it is for groups that can't decide.
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { t } from '../lang'
+import { LanguagePick } from '../lang/Speaks'
 import { type Clockwork, mountClockwork, SLOTS } from './clockwork'
 import { Fuizl } from './Fuizl'
 import { GAMES, type GameInfo, KINDS, suits } from './games'
@@ -37,13 +39,14 @@ export function Menu({ onPlay }: { onPlay: (game: GameInfo) => void }) {
       <Bunting />
       <div className="mn-page">
         <header className="mn-head">
-          <h1>What shall we play?</h1>
+          <h1>{t('What shall we play?')}</h1>
+          <LanguagePick />
           <Network />
-          <p id="mn-people">How many are you?</p>
+          <p id="mn-people">{t('How many are you?')}</p>
           <div className="mn-people" role="radiogroup" aria-labelledby="mn-people">
-            <button role="radio" aria-checked={!people} onClick={() => choose(null)}>Any</button>
+            <button role="radio" aria-checked={!people} onClick={() => choose(null)}>{t('Any')}</button>
             {PEOPLE.map((n) => (
-              <button key={n} role="radio" aria-checked={people === n} aria-label={n === MOST ? `${n} or more` : `${n}`} onClick={() => choose(people === n ? null : n)}>
+              <button key={n} role="radio" aria-checked={people === n} aria-label={n === MOST ? t('{n} or more', { n }) : `${n}`} onClick={() => choose(people === n ? null : n)}>
                 {n === MOST ? `${n}+` : n}
               </button>
             ))}
@@ -54,8 +57,8 @@ export function Menu({ onPlay }: { onPlay: (game: GameInfo) => void }) {
           {KINDS.map((k) => {
             const list = fit.filter((g) => g.kind === k.id)
             return list.length > 0 && (
-              <section key={k.id} aria-label={k.name}>
-                <h2>{k.name}</h2>
+              <section key={k.id} aria-label={t(k.name)}>
+                <h2>{t(k.name)}</h2>
                 <ul>
                   {list.map((g) => (
                     <li key={g.id}>
@@ -104,18 +107,18 @@ function Oracle({ games, onPlay }: { games: GameInfo[]; onPlay: (g: GameInfo) =>
     return () => c.destroy()
   }, [dial])
   return (
-    <aside className="mn-oracle" aria-label="Let the clock decide">
-      <div className="cw-clock" ref={box} role="group" tabIndex={0} aria-label="Game dial. Drag to turn it, or use the arrow keys." />
+    <aside className="mn-oracle" aria-label={t('Let the clock decide')}>
+      <div className="cw-clock" ref={box} role="group" tabIndex={0} aria-label={t('Game dial. Drag to turn it, or use the arrow keys.')} />
       <div className="mn-said" aria-live="polite">
-        <h2>{busy ? 'Round it goes…' : said ? said.name : 'Can’t decide?'}</h2>
-        <p>{busy ? 'No arguing afterwards.' : said ? said.short : 'The clock knows what suits you.'}</p>
+        <h2>{busy ? t('Round it goes…') : said ? said.name : t('Can’t decide?')}</h2>
+        <p>{busy ? t('No arguing afterwards.') : said ? t(said.short) : t('The clock knows what suits you.')}</p>
       </div>
       <div className="mn-act">
-        {said && !busy && <button className="btn primary" onClick={() => onPlay(said)}>Play it</button>}
+        {said && !busy && <button className="btn primary" onClick={() => onPlay(said)}>{t('Play it')}</button>}
         <button className={`btn ${said ? 'ghost' : 'primary'}`} disabled={busy} onClick={() => {
           setBusy(true)
           clock.current?.spin(dial.indexOf(onDial[Math.floor(Math.random() * onDial.length)]))
-        }}>{said ? 'Ask again' : 'Turn the clock'}</button>
+        }}>{said ? t('Ask again') : t('Turn the clock')}</button>
       </div>
     </aside>
   )

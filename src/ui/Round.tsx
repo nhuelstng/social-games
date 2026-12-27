@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { listOf, t } from '../lang'
+import { rich } from '../lang/rich'
 import { tally } from '../game/imposter'
 import type { Intent, PlayerView, RoundView } from '../game/types'
 import { about, gloss } from '../game/words'
@@ -12,7 +14,7 @@ interface Props {
   send: (i: Intent) => void
 }
 
-const name = (view: PlayerView, id: string | null) => view.players.find((p) => p.id === id)?.name ?? 'Someone'
+const name = (view: PlayerView, id: string | null) => view.players.find((p) => p.id === id)?.name ?? t('Someone')
 const seat = (view: PlayerView, id: string) => view.players.findIndex((p) => p.id === id)
 
 export function Round(props: Props) {
@@ -46,28 +48,27 @@ function HoldToReveal({ round, compact = false }: { round: RoundView; compact?: 
       onKeyUp={hide}
       onBlur={hide}
       onContextMenu={(e) => e.preventDefault()}
-      aria-label="Hold to see your secret role"
+      aria-label={t('Hold to see your secret role')}
     >
       {!compact && <Mask face={open ? (round.role === 'imposter' ? 'sly' : 'calm') : 'hidden'} size={150} />}
       {open ? (
         <span className="secret" aria-live="polite">
-          <span className="label">{round.role === 'imposter' ? 'You are the' : 'You are'}</span>
-          <span className={`role ${round.role}`}>{round.role === 'imposter' ? 'Zuagroaste' : 'Vo do'}</span>
+          <span className="label">{t(round.role === 'imposter' ? 'You are the' : 'You are')}</span>
+          <span className={`role ${round.role}`}>{round.role === 'imposter' ? t('Zuagroaste') : 'Vo do'}</span>
           {round.role === 'imposter' ? (
             <span className="hint">
-              You only just moved here. The others know a secret word from <b>{round.category}</b>
-              {about(round.category) && ` (${about(round.category)})`}. Listen to their clues and act like a local.
+              {rich('You only just moved here. The others know a secret word from {category}. Listen to their clues and act like a local.', { category: <><b>{t(round.category)}</b>{about(round.category) && ` (${t(about(round.category)!)})`}</> })}
             </span>
           ) : (
             <span className="hint">
-              That means from here. The word is <Word round={round} />
+              {rich('That means from here. The word is {word}', { word: <Word round={round} /> })}
             </span>
           )}
         </span>
       ) : (
         <span className="secret closed">
-          <span className="role">{compact ? 'Hold to check your role' : 'Hold to see your role'}</span>
-          <span className="hint">Keep your screen hidden from the others.</span>
+          <span className="role">{t(compact ? 'Hold to check your role' : 'Hold to see your role')}</span>
+          <span className="hint">{t('Keep your screen hidden from the others.')}</span>
         </span>
       )}
     </button>
@@ -79,8 +80,8 @@ function Word({ round }: { round: RoundView }) {
   const means = gloss(round.word)
   return (
     <>
-      <b className="word">{round.word}</b>
-      {means && <span className="gloss">{means}</span>}
+      <b className="word">{t(round.word!)}</b>
+      {means && <span className="gloss">{t(means)}</span>}
     </>
   )
 }
@@ -89,8 +90,8 @@ function Spectating({ view }: { view: PlayerView }) {
   return (
     <div className="content center">
       <Mask face="hidden" size={120} />
-      <h2>You're watching this round</h2>
-      <p className="lede">You joined during a round. You'll get a role when {name(view, view.hostId)} starts the next one.</p>
+      <h2>{t('You’re watching this round')}</h2>
+      <p className="lede">{t('You joined during a round. You’ll get a role when {name} starts the next one.', { name: name(view, view.hostId) })}</p>
     </div>
   )
 }
@@ -99,7 +100,7 @@ function Timer({ round, now, total }: { round: RoundView; now: number; total: nu
   if (!round.endsAt) return null
   const left = round.endsAt - now
   return (
-    <div className={`timer ${left < 10_000 ? 'urgent' : ''}`} role="timer" aria-label={`${Math.ceil(left / 1000)} seconds left`}>
+    <div className={`timer ${left < 10_000 ? 'urgent' : ''}`} role="timer" aria-label={t('{n} seconds left', { n: Math.max(0, Math.ceil(left / 1000)) })}>
       <Mass fraction={left / total} />
       <b>{formatClock(left)}</b>
     </div>
@@ -121,17 +122,17 @@ function Reveal({ view, round, send }: Props) {
   return (
     <>
       <div className="content center">
-        <h2>Your secret role</h2>
+        <h2>{t('Your secret role')}</h2>
         <HoldToReveal round={round} />
         <p className="count">
-          {round.ready.length} of {round.playerIds.length} players have seen their role
+          {t('{n} of {all} players have seen their role', { n: round.ready.length, all: round.playerIds.length })}
         </p>
       </div>
       <div className="actions">
         <button className="btn primary" disabled={ready} onClick={() => send({ type: 'ready' })}>
-          {ready ? 'Waiting for the others…' : "I've seen it"}
+          {t(ready ? 'Waiting for the others…' : 'I’ve seen it')}
         </button>
-        <HostSkip view={view} send={send} label="Start talking now" />
+        <HostSkip view={view} send={send} label={t('Start talking now')} />
       </div>
     </>
   )
@@ -141,22 +142,22 @@ function Discuss({ view, round, now, send }: Props) {
   return (
     <>
       <div className="content">
-        <h2>Give your clues</h2>
+        <h2>{t('Give your clues')}</h2>
         <Timer round={round} now={now} total={view.settings.discussSeconds * 1000} />
         <div className="note">
           <Token index={seat(view, round.starterId)} />
           <p>
-            <b>{round.starterId === view.me ? 'You go first.' : `${name(view, round.starterId)} goes first.`}</b>{' '}
-            The category is {round.category}{about(round.category) && `, ${about(round.category)}`}.{' '}
-            {round.role === 'imposter'
-              ? "Take turns around the table. You don't know the word, so listen to the others and give a clue that sounds as if you did."
-              : "Take turns around the table. Each player gives one short clue about the word. Keep it vague so the Zuagroaste can't work out the word, but clear enough that the others believe you're from here."}
+            <b>{round.starterId === view.me ? t('You go first.') : t('{name} goes first.', { name: name(view, round.starterId) })}</b>{' '}
+            {t('The category is {category}.', { category: t(round.category) + (about(round.category) ? `, ${t(about(round.category)!)}` : '') })}{' '}
+            {t(round.role === 'imposter'
+              ? 'Take turns around the table. You don’t know the word, so listen to the others and give a clue that sounds as if you did.'
+              : 'Take turns around the table. Each player gives one short clue about the word. Keep it vague so the Zuagroaste can’t work out the word, but clear enough that the others believe you’re from here.')}
           </p>
         </div>
         {round.role !== 'spectator' && <HoldToReveal round={round} compact />}
       </div>
       <div className="actions">
-        <HostSkip view={view} send={send} label="Start the vote now" />
+        <HostSkip view={view} send={send} label={t('Start the vote now')} />
       </div>
     </>
   )
@@ -174,9 +175,9 @@ function Vote({ view, round, now, send }: Props) {
   return (
     <>
       <div className="content">
-        <h2>Who isn't from here?</h2>
+        <h2>{t('Who isn’t from here?')}</h2>
         <Timer round={round} now={now} total={view.settings.voteSeconds * 1000} />
-        <ul className="slips" role="radiogroup" aria-label="Vote">
+        <ul className="slips" role="radiogroup" aria-label={t('Vote')}>
           {candidates.map((id) => (
             <li key={id}>
               <button
@@ -188,17 +189,17 @@ function Vote({ view, round, now, send }: Props) {
               >
                 <Token index={seat(view, id)} />
                 <span className="name">{name(view, id)}</span>
-                <span className="meta">{mine === id ? 'your vote' : round.voted.includes(id) ? '✓ voted' : ''}</span>
+                <span className="meta">{mine === id ? t('your vote') : round.voted.includes(id) ? `✓ ${t('voted')}` : ''}</span>
               </button>
             </li>
           ))}
         </ul>
         <p className="count">
-          {round.voted.length} of {round.playerIds.length} have voted{mine ? '. You can change your vote until everyone has voted.' : ''}
+          {t(mine ? '{n} of {all} have voted. You can change your vote until everyone has voted.' : '{n} of {all} have voted', { n: round.voted.length, all: round.playerIds.length })}
         </p>
       </div>
       <div className="actions">
-        <HostSkip view={view} send={send} label="Close the vote" />
+        <HostSkip view={view} send={send} label={t('Close the vote')} />
       </div>
     </>
   )
@@ -209,15 +210,15 @@ function Guess({ view, round, now, send }: Props) {
   return (
     <>
       <div className="content center">
-        <h2>{isImp ? 'Dawischt!' : `${name(view, round.imposterId)} was caught`}</h2>
+        <h2>{isImp ? 'Dawischt!' : t('{name} was caught', { name: name(view, round.imposterId) })}</h2>
         <Timer round={round} now={now} total={30_000} />
         {isImp ? (
           <>
-            <p className="lede">They caught you. Guess the secret word: if you're right, you still win.</p>
+            <p className="lede">{t('They caught you. Guess the secret word: if you’re right, you still win.')}</p>
             <div className="chips words">
               {round.guessOptions.map((w) => (
                 <button key={w} className="chip big" onClick={() => send({ type: 'guess', word: w })}>
-                  {w}
+                  {t(w)}
                 </button>
               ))}
             </div>
@@ -225,12 +226,12 @@ function Guess({ view, round, now, send }: Props) {
         ) : (
           <>
             <Mask face="sly" size={120} />
-            <p className="lede">{name(view, round.imposterId)} gets one guess at the secret word. If they're right, they still win.</p>
+            <p className="lede">{t('{name} gets one guess at the secret word. If they’re right, they still win.', { name: name(view, round.imposterId) })}</p>
           </>
         )}
       </div>
       <div className="actions">
-        <HostSkip view={view} send={send} label="Out of time" />
+        <HostSkip view={view} send={send} label={t('Out of time')} />
       </div>
     </>
   )
@@ -247,40 +248,41 @@ function Result({ view, round, send }: Props) {
   return (
     <>
       <div className="content">
-        <h2 className={`verdict ${crewWon ? 'crew' : 'imposter'}`}>{crewWon ? 'The Stammtisch wins' : 'The Zuagroaste wins'}</h2>
-        {round.role !== 'spectator' && <p className="lede">{iWon ? 'You won this round.' : 'You lost this round.'}</p>}
+        <h2 className={`verdict ${crewWon ? 'crew' : 'imposter'}`}>{t(crewWon ? 'The Stammtisch wins' : 'The Zuagroaste wins')}</h2>
+        {round.role !== 'spectator' && <p className="lede">{t(iWon ? 'You won this round.' : 'You lost this round.')}</p>}
         <div className="note">
           <Token index={seat(view, round.imposterId!)} />
           <p>
-            {round.imposterId === view.me ? <b>You were the Zuagroaste.</b> : <><b>{name(view, round.imposterId)}</b> was the Zuagroaste.</>} The word was <b className="word">{round.word}</b>{gloss(round.word) && ` (${gloss(round.word)!.replace(/\.$/, '')})`}.{' '}
+            {round.imposterId === view.me ? <b>{t('You were the Zuagroaste.')}</b> : rich('<b>{name}</b> was the Zuagroaste.', { name: name(view, round.imposterId) })}{' '}
+            {rich('The word was {word}.', { word: <><b className="word">{t(round.word!)}</b>{gloss(round.word) && ` (${t(gloss(round.word)!).replace(/\.$/, '')})`}</> })}{' '}
             {o.accusedId === null
               ? Object.keys(round.votes ?? {}).length === 0
-                ? 'Nobody voted in time, so nobody noticed.'
-                : 'The vote was a tie, so nobody was sent home and the Zuagroaste wins.'
+                ? t('Nobody voted in time, so nobody noticed.')
+                : t('The vote was a tie, so nobody was sent home and the Zuagroaste wins.')
               : !o.imposterCaught
-                ? `${name(view, o.accusedId)} got the most votes (${counts[o.accusedId]} of ${Object.keys(round.votes ?? {}).length}) and was sent home, but has lived here for ever.`
+                ? t('{name} got the most votes ({n} of {all}) and was sent home, but has lived here for ever.', { name: name(view, o.accusedId), n: counts[o.accusedId], all: Object.keys(round.votes ?? {}).length })
                 : o.winner === 'imposter'
-                  ? `They were caught, but guessed the word correctly.`
+                  ? t('They were caught, but guessed the word correctly.')
                   : o.guess
-                    ? `They were caught and guessed “${o.guess}”, which was wrong.`
-                    : 'They were caught and ran out of time to guess.'}
+                    ? t('They were caught and guessed “{guess}”, which was wrong.', { guess: t(o.guess) })
+                    : t('They were caught and ran out of time to guess.')}
           </p>
         </div>
         {missed.length > 0 && (
           <p className="count">
-            {missed.map((id) => name(view, id)).join(', ')} didn't vote in time.
+            {t(missed.length > 1 ? '{names} didn’t vote in time.##several' : '{names} didn’t vote in time.##one', { names: listOf(missed.map((id) => name(view, id))) })}
           </p>
         )}
-        <p className="label">Scores after {round.n} {round.n === 1 ? 'round' : 'rounds'}</p>
+        <p className="label">{t(round.n === 1 ? 'Scores after {n} round' : 'Scores after {n} rounds', { n: round.n })}</p>
         <ul className="slips scores">
           {ranking.map((p) => (
             <li key={p.id} className={`slip ${p.id === round.imposterId ? 'sel' : ''}`}>
               <Token index={seat(view, p.id)} />
               <span className="name">
                 {p.name}
-                {p.id === view.me && <span className="you"> (you)</span>}
+                {p.id === view.me && <span className="you"> ({t('you')})</span>}
               </span>
-              <span className="meta">{counts[p.id] ? `${counts[p.id]} vote${counts[p.id] > 1 ? 's' : ''}` : ''}</span>
+              <span className="meta">{counts[p.id] ? t(counts[p.id] > 1 ? '{n} votes' : '{n} vote', { n: counts[p.id] }) : ''}</span>
               <span className="pts">{view.scores[p.id] ?? 0}</span>
             </li>
           ))}
@@ -290,14 +292,14 @@ function Result({ view, round, send }: Props) {
         {isHost ? (
           <>
             <button className="btn primary" onClick={() => send({ type: 'next' })}>
-              Another round
+              {t('Another round')}
             </button>
             <button className="btn ghost small" onClick={() => send({ type: 'lobby' })}>
-              Back to the lobby
+              {t('Back to the lobby')}
             </button>
           </>
         ) : (
-          <p className="waiting">Waiting for {name(view, view.hostId)} to start the next round…</p>
+          <p className="waiting">{t('Waiting for {name} to start the next round…', { name: name(view, view.hostId) })}</p>
         )}
       </div>
     </>

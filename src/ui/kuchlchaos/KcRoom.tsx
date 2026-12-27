@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { type ReactNode, Suspense, use, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { ctlOf } from '../../game/kuchlchaos/controls'
 import { COUNTDOWN_MS, MIN, shiftPlan } from '../../game/kuchlchaos/game'
-import type { AwardKey, Best, KcIntent, KcView, Pace, RunView } from '../../game/kuchlchaos/types'
+import type { Best, KcIntent, KcView, Pace, RunView } from '../../game/kuchlchaos/types'
+import { type Lang, lang, LANGS, loadBook, t } from '../../lang'
+import { rich } from '../../lang/rich'
 import { Choice, isHost, nameOf, PartyLobby } from '../party/kit'
 import { PartyRoom } from '../party/PartyRoom'
 import { useSettled } from '../party/settled'
@@ -13,9 +15,7 @@ import './kuchlchaos.css'
 import { Pic } from './pics'
 import { Shift } from './Shift'
 import { isMuted, onMuted, play, setMuted, wake } from './sound'
-
-const PACES: [Pace, string][] = [['gentle', 'Sunday lunch'], ['regular', 'Saturday night'], ['wiesn', 'Last hour at the Wiesn']]
-const paceName = (p: Pace) => PACES.find((x) => x[0] === p)![1]
+import { AWARDS, FIRST, paceName, PACES, Tongue, useTongue } from './words'
 
 // ---------- best on this device ----------
 
@@ -41,7 +41,7 @@ function SoundSwitch({ big = false }: { big?: boolean }) {
     if (muted) setTimeout(() => play('done'), 60)
   }
   return (
-    <button className={big ? 'chip' : 'kc-tool'} aria-pressed={!muted} aria-label={big ? undefined : muted ? 'Sound is off' : 'Sound is on'} onClick={flip}>
+    <button className={big ? 'chip' : 'kc-tool'} aria-pressed={!muted} aria-label={big ? undefined : t(muted ? 'Sound is off' : 'Sound is on')} onClick={flip}>
       <svg viewBox="0 0 24 24" aria-hidden>
         <path d="M3 9 H7 L13 4 V20 L7 15 H3Z" fill="currentColor" />
         {muted ? (
@@ -50,7 +50,7 @@ function SoundSwitch({ big = false }: { big?: boolean }) {
           <path d="M16 8.5 C18 10.5 18 13.5 16 15.5 M18.5 5.5 C22.5 9 22.5 15 18.5 18.5" stroke="currentColor" strokeWidth="2.2" fill="none" strokeLinecap="round" />
         )}
       </svg>
-      {big && (muted ? 'Sound is off' : 'Sound is on')}
+      {big && t(muted ? 'Sound is off' : 'Sound is on')}
     </button>
   )
 }
@@ -67,7 +67,7 @@ function MotionSwitch() {
       disabled={state !== 'ask'}
       onClick={() => ask.call(DeviceMotionEvent).then(setState, () => setState('denied'))}
     >
-      {state === 'ask' ? 'Allow shaking' : state === 'granted' ? 'Shaking allowed' : 'No shaking, rubbing works too'}
+      {t(state === 'ask' ? 'Allow shaking' : state === 'granted' ? 'Shaking allowed' : 'No shaking, rubbing works too')}
     </button>
   )
 }
@@ -97,13 +97,19 @@ export default function KcRoom(props: GameRoomProps) {
       game="kuchlchaos"
       className={(v) => `kc-room kc-${v?.run?.phase ?? 'lobby'}`}
       backdrop={(v) => <Wall shelf={!v?.run} />}
-      where={(v) => v.run && `shift ${v.run.shift}`}
+      where={(v) => v.run && t('shift {n}', { n: v.run.shift })}
       art={<Mass mood={70} />}
       rules={<Rules />}
     >
       {({ view, now, send }) => <Screens view={view} now={now + drift} send={send} />}
     </PartyRoom>
   )
+}
+
+/** What is shouted sounds the same on every phone, whatever else that phone speaks. */
+function Kitchen({ speech, children }: { speech: Lang; children: ReactNode }) {
+  use(loadBook(speech, 'kuchlchaos'))
+  return <Tongue value={speech}>{children}</Tongue>
 }
 
 interface ScreenProps {
@@ -122,9 +128,19 @@ function Screens({ view, now, send }: ScreenProps) {
     if (was.current === 'shift' && phase === 'report') play('lost')
     was.current = phase
   }, [phase])
+  const speech = view.settings.speech ?? 'en'
+  useEffect(() => void loadBook(speech, 'kuchlchaos'), [speech])
   if (!run) return <Lobby view={view} send={send} />
   if (run.phase === 'report') return <Report view={view} run={run} send={send} />
-  if (run.phase === 'break' && run.startsAt - now > COUNTDOWN_MS) return <Break view={view} run={run} now={now} send={send} />
+  const reading = run.phase === 'break' && run.startsAt - now > COUNTDOWN_MS
+  return (
+    <Suspense fallback={null}>
+      <Kitchen speech={speech}>{reading ? <Break view={view} run={run} now={now} send={send} /> : <Working view={view} run={run} now={now} send={send} />}</Kitchen>
+    </Suspense>
+  )
+}
+
+function Working({ view, run, now, send }: ScreenProps & { run: RunView }) {
   return (
     <Shift
       view={view}
@@ -145,7 +161,7 @@ function HostTools({ send }: { send: (i: KcIntent) => void }) {
   const [open, setOpen] = useState(false)
   return (
     <>
-      <button className="kc-tool" aria-label="Close the kitchen" onClick={() => setOpen(true)}>
+      <button className="kc-tool" aria-label={t('Close the kitchen')} onClick={() => setOpen(true)}>
         <svg viewBox="0 0 24 24" aria-hidden>
           <path d="M4 8 H20 V21 H4Z" fill="currentColor" />
           <path d="M8 8 L12 3 L16 8" stroke="currentColor" strokeWidth="2.2" fill="none" />
@@ -155,16 +171,16 @@ function HostTools({ send }: { send: (i: KcIntent) => void }) {
       {open && (
         <div className="sheet-backdrop" onClick={() => setOpen(false)}>
           <div className="sheet" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
-            <h3>Close the kitchen?</h3>
-            <p>The shift is still running. This ends the evening for everyone.</p>
+            <h3>{t('Close the kitchen?')}</h3>
+            <p>{t('The shift is still running. This ends the evening for everyone.')}</p>
             <button className="btn primary" onClick={() => (setOpen(false), send({ type: 'skip' }))}>
-              Close and see the report
+              {t('Close and see the report')}
             </button>
             <button className="btn" onClick={() => (setOpen(false), send({ type: 'lobby' }))}>
-              Back to the lobby
+              {t('Back to the lobby')}
             </button>
             <button className="btn ghost" onClick={() => setOpen(false)}>
-              Keep cooking
+              {t('Keep cooking')}
             </button>
           </div>
         </div>
@@ -175,43 +191,44 @@ function HostTools({ send }: { send: (i: KcIntent) => void }) {
 
 function Lobby({ view, send }: Omit<ScreenProps, 'now'>) {
   const host = isHost(view)
-  const { pace } = view.settings
+  const { pace, speech } = view.settings
   const best = view.best[pace]
+  // A new kitchen speaks like the phone of whoever opened it.
+  useEffect(() => {
+    if (host && !speech) send({ type: 'settings', settings: { speech: lang } })
+  }, [host, speech])
   return (
-    <PartyLobby view={view} min={MIN} start="Open the kitchen" send={send as Parameters<typeof PartyLobby>[0]['send']}>
+    <PartyLobby view={view} min={MIN} start={t('Open the kitchen')} send={send as Parameters<typeof PartyLobby>[0]['send']}>
       <Choice
-        label="How busy is it?"
+        label={t('How busy is it?')}
         value={pace}
-        options={PACES}
+        options={PACES.map(([p]) => [p, paceName(p)] as const)}
         disabled={!host}
         onPick={(p) => send({ type: 'settings', settings: { pace: p } })}
       />
-      <p className="label">This phone</p>
+      <Choice
+        label={t('What do you shout in?')}
+        value={speech ?? 'en'}
+        options={LANGS.map((l) => [l.id, l.name] as const)}
+        disabled={!host}
+        onPick={(l) => send({ type: 'settings', settings: { speech: l } })}
+      />
+      <p className="label">{t('This phone')}</p>
       <div className="chips">
         <SoundSwitch big />
         <MotionSwitch />
       </div>
       <p className="kc-intro">
-        Orders on your phone, buttons on theirs. <b>Shout.</b>
-        {best && (
-          <>
-            {' '}
-            Best in this room: shift {best.shift}, {best.orders} orders.
-          </>
-        )}
+        {rich('Orders on your phone, buttons on theirs. <b>Shout.</b>')}
+        {best && <> {t('Best in this room: shift {n}, {orders} orders.', { n: best.shift, orders: best.orders })}</>}
       </p>
     </PartyLobby>
   )
 }
 
-const FIRST: [string, string][] = [
-  ['speech', 'Shout the order on your slip. Somebody else has the button.'],
-  ['bell', 'Listen for the things on your panel. They want them now.'],
-  ['handle', 'Hands off what nobody asked for. The guests notice.'],
-]
-
 function Break({ view, run, now, send }: ScreenProps & { run: RunView }) {
   const { seat, shift } = run
+  const { sung } = useTongue()
   const crew = run.crew.length
   const plan = shiftPlan(shift, crew, view.settings.pace)
   const before = shiftPlan(Math.max(1, shift - 1), crew, view.settings.pace)
@@ -225,10 +242,10 @@ function Break({ view, run, now, send }: ScreenProps & { run: RunView }) {
         <div className="kc-board-head">
           <Mass mood={100} />
           <div>
-            <p className="label">{shift === 1 ? 'The guests are thirsty' : `Shift ${shift - 1} done, ${run.total} orders so far`}</p>
-            <h2>Shift {shift}</h2>
+            <p className="label">{shift === 1 ? t('The guests are thirsty') : t('Shift {n} done, {orders} orders so far', { n: shift - 1, orders: run.total })}</p>
+            <h2>{t('Shift {n}', { n: shift })}</h2>
             <p className="kc-goal">
-              Do <b>{run.goal}</b> orders before the Maß is empty.
+              {rich('Do <b>{n}</b> orders before the Maß is empty.', { n: run.goal })}
             </p>
           </div>
         </div>
@@ -237,7 +254,7 @@ function Break({ view, run, now, send }: ScreenProps & { run: RunView }) {
             {FIRST.map(([pic, text]) => (
               <li key={pic}>
                 <Pic name={pic} />
-                <span>{text}</span>
+                <span>{t(text)}</span>
               </li>
             ))}
           </ol>
@@ -245,33 +262,31 @@ function Break({ view, run, now, send }: ScreenProps & { run: RunView }) {
           <>
             {news && (
               <section className="kc-news">
-                <span className="flagged">New this shift</span>
+                <span className="flagged">{t('New this shift')}</span>
                 <Pic name={news.pic} />
                 <div>
-                  <h3>{news.title}</h3>
-                  <p>{news.how}</p>
+                  <h3>{t(news.title)}</h3>
+                  <p>{t(news.how)}</p>
                 </div>
               </section>
             )}
             <ul className="kc-changes">
-              <li>New panels, a fresh Maß.</li>
-              <li>
-                {secs(plan.ms)} seconds per order instead of {secs(before.ms)}.
-              </li>
-              {plan.panel > before.panel && <li>{plan.panel} things on every panel.</li>}
-              {!news && <li>No new surprises. You have seen them all.</li>}
-              {plan.events > before.events && shift > 2 && <li>{plan.events} surprises instead of {before.events}.</li>}
+              <li>{t('New panels, a fresh Maß.')}</li>
+              <li>{t('{n} seconds per order instead of {before}.', { n: secs(plan.ms), before: secs(before.ms) })}</li>
+              {plan.panel > before.panel && <li>{t('{n} things on every panel.', { n: plan.panel })}</li>}
+              {!news && <li>{t('No new surprises. You have seen them all.')}</li>}
+              {plan.events > before.events && shift > 2 && <li>{t('{n} surprises instead of {before}.', { n: plan.events, before: before.events })}</li>}
             </ul>
           </>
         )}
         {seat && (
           <div className="kc-yours">
-            <p className="label">On your panel</p>
+            <p className="label">{t('On your panel')}</p>
             <p>
               {seat.panel.map((c) => (
                 <span key={c.id}>
                   <Pic name={ctlOf(c.key).pic} />
-                  {ctlOf(c.key).name}
+                  {sung(ctlOf(c.key).name)}
                 </span>
               ))}
             </p>
@@ -281,18 +296,18 @@ function Break({ view, run, now, send }: ScreenProps & { run: RunView }) {
       <div className="actions">
         {seat && !seat.ready ? (
           <button className="btn primary" onClick={() => send({ type: 'ready' })}>
-            Ready ({left})
+            {t('Ready ({n})', { n: left })}
           </button>
         ) : (
           <p className="waiting">
             {seat && waiting.length
-              ? `Waiting for ${waiting.slice(0, 3).map((id) => nameOf(view, id)).join(', ')}${waiting.length > 3 ? ' and others' : ''}… ${left}`
-              : 'Here we go!'}
+              ? t(waiting.length > 3 ? 'Waiting for {names} and others… {n}' : 'Waiting for {names}… {n}', { names: waiting.slice(0, 3).map((id) => nameOf(view, id)).join(', '), n: left })
+              : t('Here we go!')}
           </p>
         )}
         {isHost(view) && seat?.ready && waiting.length > 0 && (
           <button className="btn ghost" onClick={() => send({ type: 'skip' })}>
-            Start without waiting
+            {t('Start without waiting')}
           </button>
         )}
       </div>
@@ -302,19 +317,7 @@ function Break({ view, run, now, send }: ScreenProps & { run: RunView }) {
 
 // ---------- the report ----------
 
-const secs = (ms: number) => (ms / 1000).toFixed(1)
-const AWARDS: Record<AwardKey, { title: string; pic: string; why: (n: number) => string }> = {
-  hands: { title: 'Kitchen octopus', pic: 'handshake', why: (n) => `${n} orders done with those hands` },
-  voice: { title: 'Loudest voice in the valley', pic: 'horn', why: (n) => `got ${n} shouts through` },
-  fast: { title: 'Quicker than the Dackel', pic: 'dackel', why: (n) => `fastest order: ${secs(n)} seconds` },
-  close: { title: 'Nerves of butter', pic: 'butter', why: (n) => `saved one with ${secs(n)} seconds left` },
-  own: { title: 'Talks to the stove', pic: 'pot', why: (n) => `gave ${n} orders to nobody else` },
-  fumble: { title: 'Butterfingers of the evening', pic: 'fish', why: (n) => `${n} things nobody had asked for` },
-  wind: { title: 'Shouted into the wind', pic: 'cloud', why: (n) => `${n} orders eaten by the Dackel` },
-  tuba: { title: 'Tuba toucher', pic: 'tuba', why: (n) => (n === 1 ? 'bumped into the band' : `bumped into the band ${n} times`) },
-  steady: { title: 'Calm as a cow', pic: 'cow', why: (n) => (n ? `only ${n} wrong ${n === 1 ? 'move' : 'moves'}` : 'not one wrong move') },
-  ladle: { title: 'Held the ladle', pic: 'soup', why: () => 'and held it very well' },
-}
+const reached = (b: Best | null) => (b ? t('Shift {n}, {orders} orders', { n: b.shift, orders: b.orders }) : t('none yet'))
 
 function Report({ view, run, send }: { view: KcView; run: RunView; send: (i: KcIntent) => void }) {
   const settled = useSettled()
@@ -342,12 +345,12 @@ function Report({ view, run, send }: { view: KcView; run: RunView; send: (i: KcI
         <div className="head">
           <Mass mood={run.mood} />
           <div>
-            <p className="label">{closed ? 'The Maß is empty, the guests are off to the pizzeria' : 'The kitchen is closed'}</p>
-            <h2>You got to shift {run.shift}</h2>
+            <p className="label">{t(closed ? 'The Maß is empty, the guests are off to the pizzeria' : 'The kitchen is closed')}</p>
+            <h2>{t('You got to shift {n}', { n: run.shift })}</h2>
             <p className="kc-goal">
-              <b>{run.total}</b> {run.total === 1 ? 'order' : 'orders'} done, {paceName(pace)}
+              {rich(run.total === 1 ? '<b>{n}</b> order done, {pace}' : '<b>{n}</b> orders done, {pace}', { n: run.total, pace: paceName(pace) })}
             </p>
-            {run.record && <span className="kc-record">Room record!</span>}
+            {run.record && <span className="kc-record">{t('Room record!')}</span>}
           </div>
         </div>
         <ul className="kc-awards">
@@ -358,7 +361,7 @@ function Report({ view, run, send }: { view: KcView; run: RunView; send: (i: KcI
                 <Pic name={w.pic} />
                 <div>
                   <b>{nameOf(view, a.id)}</b>
-                  <h3>{w.title}</h3>
+                  <h3>{t(w.title)}</h3>
                   <p>{w.why(a.n)}</p>
                 </div>
               </li>
@@ -367,12 +370,12 @@ function Report({ view, run, send }: { view: KcView; run: RunView; send: (i: KcI
         </ul>
         <dl className="kc-bests">
           <div>
-            <dt>Best in this room</dt>
-            <dd>{room ? `Shift ${room.shift}, ${room.orders} orders` : 'none yet'}</dd>
+            <dt>{t('Best in this room')}</dt>
+            <dd>{reached(room)}</dd>
           </div>
           <div>
-            <dt>Best on this phone{device.record ? ' (new!)' : ''}</dt>
-            <dd>{device.best ? `Shift ${device.best.shift}, ${device.best.orders} orders` : 'none yet'}</dd>
+            <dt>{t(device.record ? 'Best on this phone (new!)' : 'Best on this phone')}</dt>
+            <dd>{reached(device.best)}</dd>
           </div>
         </dl>
       </div>
@@ -380,14 +383,14 @@ function Report({ view, run, send }: { view: KcView; run: RunView; send: (i: KcI
         {isHost(view) ? (
           <>
             <button className="btn primary" disabled={!settled} onClick={() => send({ type: 'start' })}>
-              Open again
+              {t('Open again')}
             </button>
             <button className="btn ghost" disabled={!settled} onClick={() => send({ type: 'lobby' })}>
-              Back to the lobby
+              {t('Back to the lobby')}
             </button>
           </>
         ) : (
-          <p className="waiting">Waiting for {nameOf(view, view.hostId)} to open again…</p>
+          <p className="waiting">{t('Waiting for {name} to open again…', { name: nameOf(view, view.hostId) })}</p>
         )}
       </div>
     </>

@@ -22,7 +22,13 @@ interface Work {
   ms: number
 }
 
-const words = (t: string) => t.toLowerCase().match(/\p{L}{3,}/gu)?.filter((w) => !['the', 'and', 'with', 'who', 'his', 'her', 'its', 'has', 'for', 'that'].includes(w)) ?? []
+/** Every sentence has these, so they say nothing about it: English, German, Bavarian. */
+const SMALL = new Set(
+  ('the and with who his her its has for that ' +
+  'der die das den dem des ein eine einen einem einer eines und mit auf aus bei von vom zum zur für ist hat wird sich sein seine seinen seinem seiner ihr ihre ihren ihrem ihrer ' +
+  'oan oana fia san hod werd eam sei seim seina eana wos').split(' '),
+)
+const words = (t: string) => t.toLowerCase().match(/\p{L}{3,}/gu)?.filter((w) => !SMALL.has(w)) ?? []
 
 /** Share of the first sentence's words that are still there in the last one. */
 export function survived(first: string, last: string): number {

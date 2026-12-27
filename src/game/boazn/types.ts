@@ -58,7 +58,10 @@ export interface Note {
   id: number
   g: number | null
   kind: NoteKind
+  /** Every phone puts the sentence together in its own language. */
   text: string
+  /** Texts are names of guests. */
+  vars?: Record<string, string | number>
 }
 export interface Night {
   /** Milliseconds since opening; runs in steps. */

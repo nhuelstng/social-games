@@ -42,7 +42,7 @@ with sync_playwright() as p:
     host.get_by_role("radio", name="Viecher").click()
     host.get_by_role("button", name="Start round").click()
     all_ = [host] + players
-    for pg in all_: expect(pg.get_by_role("button", name="I've seen it")).to_be_visible(timeout=8000)
+    for pg in all_: expect(pg.get_by_role("button", name="I’ve seen it")).to_be_visible(timeout=8000)
     host.screenshot(path=f"{OUT}/06-reveal-closed.png")
     # hold to reveal on every phone, find the imposter
     roles = {}
@@ -54,12 +54,12 @@ with sync_playwright() as p:
         pg.mouse.up()
     print("roles", roles)
     assert list(roles.values()).count("Zuagroaste") == 1, roles
-    for pg in all_: pg.get_by_role("button", name="I've seen it").click()
+    for pg in all_: pg.get_by_role("button", name="I’ve seen it").click()
     for pg in all_: expect(pg.get_by_text("Give your clues")).to_be_visible(timeout=8000)
     host.wait_for_timeout(1200)
     host.screenshot(path=f"{OUT}/08-discuss.png")
     host.get_by_role("button", name="Start the vote now").click()
-    for pg in all_: expect(pg.get_by_text("Who isn't from here?")).to_be_visible(timeout=8000)
+    for pg in all_: expect(pg.get_by_text("Who isn’t from here?")).to_be_visible(timeout=8000)
     imp = [i for i, r in roles.items() if r == "Zuagroaste"][0]
     names = ["Niclas", "Mara", "Jonas", "Lea"]
     for i, pg in enumerate(all_):
@@ -75,9 +75,9 @@ with sync_playwright() as p:
     host.screenshot(path=f"{OUT}/12-result.png", full_page=True)
     # reload a guest mid-game: should rejoin same seat
     host.get_by_role("button", name="Another round").click()
-    expect(players[1].get_by_role("button", name="I've seen it")).to_be_visible(timeout=8000)
+    expect(players[1].get_by_role("button", name="I’ve seen it")).to_be_visible(timeout=8000)
     players[1].reload()
-    expect(players[1].get_by_role("button", name="I've seen it")).to_be_visible(timeout=10000)
+    expect(players[1].get_by_role("button", name="I’ve seen it")).to_be_visible(timeout=10000)
     expect(host.locator("text=Round 2")).to_be_visible()
     # leave sheet
     players[2].get_by_role("button", name="Leave").click(); players[2].wait_for_timeout(250)

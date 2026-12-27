@@ -1,8 +1,9 @@
 // A finished letter as one tall picture, to keep or to send around.
 import type { Kind } from '../../game/stille-post/game'
 import { decodeInk, GRID } from '../../game/stille-post/ink'
+import { t } from '../../lang'
 import { paint, PAPER } from './paint'
-import { VERB } from './words'
+import { DID } from './words'
 
 export interface LetterLink {
   name: string
@@ -112,7 +113,7 @@ export async function letterImage(owner: string, links: LetterLink[]): Promise<B
   ctx.fillText('Stille Post', PAD, 150)
   ctx.font = `600 34px ${SANS}`
   ctx.fillStyle = '#5a4a24'
-  ctx.fillText(`A letter from ${owner}`, PAD, 202, SHEET - 260)
+  ctx.fillText(t('A letter from {name}', { name: owner }), PAD, 202, SHEET - 260)
 
   // postmark
   ctx.strokeStyle = ctx.fillStyle = 'rgba(179,38,30,.8)'
@@ -144,8 +145,8 @@ export async function letterImage(owner: string, links: LetterLink[]): Promise<B
     ctx.textAlign = 'left'
     ctx.font = `600 32px ${SANS}`
     ctx.fillStyle = '#5a4a24'
-    const stamps = r.likes ? `, ${r.likes} edelweiss` : ''
-    ctx.fillText(r.auto ? `The postman stood in for ${r.name}` : `${r.name} ${VERB[r.kind]}${stamps}`, PAD, y + 34, SHEET)
+    const stamps = r.likes ? `, ${t('{n} edelweiss', { n: r.likes })}` : ''
+    ctx.fillText(r.auto ? t('The postman stood in for {name}', { name: r.name }) : `${t(DID[r.kind], { name: r.name })}${stamps}`, PAD, y + 34, SHEET)
     let top = y + NAME
     if (r.text === undefined) {
       ctx.fillStyle = 'rgba(80,55,0,.28)'

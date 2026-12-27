@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import type { SkIntent, SkView } from '../../game/schafkopf/types'
+import { t } from '../../lang'
+import { LanguagePick } from '../../lang/Speaks'
 import type { Session, Snapshot } from '../../net/session'
 import { useWakeLock } from '../hooks'
 import { Music } from '../music/Music'
@@ -32,19 +34,19 @@ export function SkRoom({ code, session, snap, onLeave }: Props) {
     <main className={`sk-screen ${hand ? `sk-phase-${hand.phase}` : 'sk-phase-lobby'}`}>
       <header className="sk-bar">
         <span className="sk-where">
-          <span className="code-chip" aria-label={`Room code ${code}`}>
+          <span className="code-chip" aria-label={t('Room code {code}', { code })}>
             {code}
           </span>
-          {hand && <span className="sk-game-no">Game {hand.n}</span>}
+          {hand && <span className="sk-game-no">{t('Game {n}', { n: hand.n })}</span>}
         </span>
         <Status status={status} />
         <span className="sk-bar-actions">
           <Music game="schafkopf" />
           <button className="link" onClick={() => setSheet('rules')}>
-            Rules
+            {t('Rules')}
           </button>
           <button className="link" onClick={() => setSheet('leave')}>
-            Leave
+            {t('Leave')}
           </button>
         </span>
       </header>
@@ -70,25 +72,26 @@ export function SkRoom({ code, session, snap, onLeave }: Props) {
           <div className="sheet sk-sheet" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
             {sheet === 'rules' ? (
               <>
-                <h3>How Schafkopf works</h3>
+                <h3>{t('How Schafkopf works')}</h3>
                 <Rules view={view} />
+                <LanguagePick />
                 <button className="btn primary" onClick={() => setSheet(null)}>
-                  Back to the table
+                  {t('Back to the table')}
                 </button>
               </>
             ) : (
               <>
-                <h3>Leave room {code}?</h3>
+                <h3>{t('Leave room {code}?', { code })}</h3>
                 <p>
                   {session.isHost
-                    ? 'You are the host. If you leave, the game ends for everyone.'
-                    : 'You keep your seat and your cards. Come back with the same code.'}
+                    ? t('You are the host. If you leave, the game ends for everyone.')
+                    : t('You keep your seat and your cards. Come back with the same code.')}
                 </p>
                 <button className="btn primary" onClick={onLeave}>
-                  {session.isHost ? 'Close the room' : 'Leave the room'}
+                  {t(session.isHost ? 'Close the room' : 'Leave the room')}
                 </button>
                 <button className="btn ghost" onClick={() => setSheet(null)}>
-                  Stay
+                  {t('Stay')}
                 </button>
               </>
             )}

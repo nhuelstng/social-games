@@ -1,6 +1,8 @@
 // "Who steers with what": every driver on this screen with their keys or gamepad.
 // The dot beside a name moves with whatever that driver holds, so nobody has to guess.
 import { useEffect, useRef, useState } from 'react'
+import { t } from '../../lang'
+import { rich } from '../../lang/rich'
 import { type KartView, seatId } from '../../game/kart/types'
 import { type Binding, type Bindings, describe, halfFor, hasTouch, isLayout, LAYOUT_IDS, LAYOUTS, padIndex, padName, pads } from './hands'
 import { keysFor, padFor, readPad } from './input'
@@ -66,7 +68,7 @@ export function HandsList({ view, seats, bindings, onBind }: Props) {
                 <span>
                   <small>{nameOf(n)}</small>
                   {describe(b, rest(n))}
-                  {padIndex(b) >= 0 && <small>{pad ? padName(pad) : 'not connected'}</small>}
+                  {padIndex(b) >= 0 && <small>{pad ? padName(pad) : t('not connected')}</small>}
                 </span>
                 <i className="kt-live" ref={(e) => void (dots.current[i] = e)} aria-hidden />
               </button>
@@ -74,10 +76,10 @@ export function HandsList({ view, seats, bindings, onBind }: Props) {
           )
         })}
       </ul>
-      <p>Press your keys or move your stick: the dot shows whose kart it steers. Tap a driver to change it.</p>
+      <p>{t('Press your keys or move your stick: the dot shows whose kart it steers. Tap a driver to change it.')}</p>
       {idle.map((p) => (
         <p key={p.index}>
-          <b>Gamepad {p.index + 1}</b> {padName(p)} is still free.
+          {rich('<b>Gamepad {n}</b> {name} is still free.', { n: p.index + 1, name: padName(p) })}
         </p>
       ))}
       {asking !== null && (
@@ -142,22 +144,22 @@ export function PickHands({ seat, name, mine, taken, onPick, onClose }: PickProp
     return (
       <button key={b} className="kt-option" aria-pressed={b === mine} disabled={!!by && !name} onClick={() => onPick(b)}>
         <b>{title}</b>
-        <span>{by ? (name ? `${by} has this. You two swap.` : `${by} has this`) : leftNow.includes(b) ? `${left} uses this now and will get what is left.` : note}</span>
+        <span>{by ? t(name ? '{name} has this. You two swap.' : '{name} has this', { name: by }) : leftNow.includes(b) ? t('{name} uses this now and will get what is left.', { name: left! }) : note}</span>
       </button>
     )
   }
   return (
     <div className="kt-veil" onClick={onClose}>
-      <div className="kt-sheet" role="dialog" aria-modal="true" aria-label="Controls" onClick={(e) => e.stopPropagation()}>
-        <h3>{name ? `How does ${name} steer?` : 'How does the next driver steer?'}</h3>
-        <p>Press any button on a free gamepad to take it, or choose:</p>
-        {seat === 0 && row('auto', 'Whatever is left', describe('auto', [...taken.keys()]))}
-        {found.map((p) => row(`pad${p.index}`, `Gamepad ${p.index + 1}`, padName(p) || 'stick, right trigger, shoulder buttons'))}
-        {mine && !isLayout(mine) && padIndex(mine) >= 0 && !found.some((p) => p.index === padIndex(mine)) && row(mine, describe(mine, []), 'not connected')}
-        {LAYOUT_IDS.map((k) => row(k, LAYOUTS[k].name, `${LAYOUTS[k].drift} drifts, ${LAYOUTS[k].item} throws`))}
-        {hasTouch() && row('touch', 'Touch', 'on their own part of the screen')}
+      <div className="kt-sheet" role="dialog" aria-modal="true" aria-label={t('Controls')} onClick={(e) => e.stopPropagation()}>
+        <h3>{name ? t('How does {name} steer?', { name }) : t('How does the next driver steer?')}</h3>
+        <p>{t('Press any button on a free gamepad to take it, or choose:')}</p>
+        {seat === 0 && row('auto', t('Whatever is left'), describe('auto', [...taken.keys()]))}
+        {found.map((p) => row(`pad${p.index}`, t('Gamepad {n}', { n: p.index + 1 }), padName(p) || t('stick, right trigger, shoulder buttons')))}
+        {mine && !isLayout(mine) && padIndex(mine) >= 0 && !found.some((p) => p.index === padIndex(mine)) && row(mine, describe(mine, []), t('not connected'))}
+        {LAYOUT_IDS.map((k) => row(k, t(LAYOUTS[k].name), t('{drift} drifts, {item} throws', { drift: t(LAYOUTS[k].drift), item: t(LAYOUTS[k].item) })))}
+        {hasTouch() && row('touch', t('Touch'), t('on their own part of the screen'))}
         <button className="kt-btn quiet" onClick={onClose}>
-          Cancel
+          {t('Cancel')}
         </button>
       </div>
     </div>

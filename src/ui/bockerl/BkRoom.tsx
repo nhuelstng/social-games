@@ -1,3 +1,4 @@
+import { t } from '../../lang'
 import { type BkIntent, type BkView, CLOCKS, MOST, YEARS } from '../../game/bockerl/game'
 import type { SeatIntent } from '../../game/party/party'
 import { Choice, isHost, PartyLobby } from '../party/kit'
@@ -22,20 +23,20 @@ export default function BockerlRoom(props: GameRoomProps) {
       game="bockerl"
       className={(v) => `bk-room ${v?.table ? 'bk-at-table' : ''}`}
       where={(v) => {
-        const t = v.table
-        if (!t) return null
-        const year = t.phase === 'plan' ? t.year : t.year - 1
-        return t.phase === 'over' ? 'the end' : `${calendar(year)}, year ${year} of ${t.years}`
+        const tb = v.table
+        if (!tb) return null
+        const year = tb.phase === 'plan' ? tb.year : tb.year - 1
+        return tb.phase === 'over' ? t('the end') : t('{year}, year {n} of {all}', { year: calendar(year), n: year, all: tb.years })
       }}
       art={<div className="bk-lobby-art"><Poster /></div>}
       rules={<Rules />}
     >
       {({ view, now, send }) => {
-        const t = view.table
-        if (!t) return <Lobby view={view} now={now} send={send} />
-        const same = { t, now, offset, send, isHost: isHost(view) }
-        if (t.phase === 'over') return <Finale key={t.round} view={view} {...same} />
-        return t.phase === 'show' ? <YearShow key={`s${t.round}-${t.year}`} {...same} /> : <PlanDesk key={`p${t.round}-${t.year}-${t.me}`} {...same} />
+        const tb = view.table
+        if (!tb) return <Lobby view={view} now={now} send={send} />
+        const same = { tb, now, offset, send, isHost: isHost(view) }
+        if (tb.phase === 'over') return <Finale key={tb.round} view={view} {...same} />
+        return tb.phase === 'show' ? <YearShow key={`s${tb.round}-${tb.year}`} {...same} /> : <PlanDesk key={`p${tb.round}-${tb.year}-${tb.me}`} {...same} />
       }}
     </PartyRoom>
   )
@@ -46,11 +47,11 @@ function Lobby({ view, send }: Screen) {
   const set = (s: Partial<BkView['settings']>) => send({ type: 'settings', settings: s })
   const all = Math.min(MOST, Math.max(2, n + settings.bots))
   return (
-    <PartyLobby view={view} min={1} send={send} start="Found the railways">
-      <Choice label="Railways from the computer" value={settings.bots} disabled={!host} onPick={(bots) => set({ bots })} options={[[0, 'none'], [1, '1'], [2, '2'], [3, '3']] as const} />
-      <p className="bk-hint-line">{all} railways on the map.{all === 2 && ' Three or more get in each other’s way, which is the fun of it.'}</p>
-      <Choice label="How long" value={settings.years} disabled={!host} onPick={(years) => set({ years })} options={YEARS.map((y) => [y, `${y} years, ${y * 4} min`] as const)} />
-      <Choice label="Time to plan a year" value={settings.clock} disabled={!host} onPick={(clock) => set({ clock })} options={CLOCKS.map((c) => [c, c ? `${Math.floor(c / 60)}:${String(c % 60).padStart(2, '0')}` : 'no limit'] as const)} />
+    <PartyLobby view={view} min={1} send={send} start={t('Found the railways')}>
+      <Choice label={t('Railways from the computer')} value={settings.bots} disabled={!host} onPick={(bots) => set({ bots })} options={[[0, t('none')], [1, '1'], [2, '2'], [3, '3']] as const} />
+      <p className="bk-hint-line">{t('{n} railways on the map.', { n: all })}{all === 2 && ` ${t('Three or more get in each other’s way, which is the fun of it.')}`}</p>
+      <Choice label={t('How long')} value={settings.years} disabled={!host} onPick={(years) => set({ years })} options={YEARS.map((y) => [y, t('{n} years, {min} min', { n: y, min: y * 4 })] as const)} />
+      <Choice label={t('Time to plan a year')} value={settings.clock} disabled={!host} onPick={(clock) => set({ clock })} options={CLOCKS.map((c) => [c, c ? `${Math.floor(c / 60)}:${String(c % 60).padStart(2, '0')}` : t('no limit')] as const)} />
     </PartyLobby>
   )
 }

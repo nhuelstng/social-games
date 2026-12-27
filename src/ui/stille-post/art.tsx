@@ -96,7 +96,7 @@ export function Envelope() {
       <div className="sp-envelope-paper" />
       <Stamp className="sp-bigstamp">
         <Village />
-        <em>Stille Post</em>
+        <em>{'Stille Post'}</em>
         <u>50</u>
       </Stamp>
       <Postmark className="sp-bigmark" top="BERGPOST">

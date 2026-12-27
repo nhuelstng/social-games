@@ -1,4 +1,5 @@
 import { type KeyboardEvent, type PointerEvent, type ReactNode, useState } from 'react'
+import { listOf, t } from '../../lang'
 import { type Side, sideOf, textOf } from '../../game/geheimrat/decrees'
 import type { GeheimratIntent, GeheimratView, Power, RoundView } from '../../game/geheimrat/game'
 import type { SeatIntent } from '../../game/party/party'
@@ -7,7 +8,7 @@ import { seatOf } from '../party/kit'
 import type { PartyScreen } from '../party/PartyRoom'
 import { ChainIcon, LocalMark, PowerIcon, PrussianMark, QuillIcon } from './art'
 import { Portrait } from './heads'
-import { list, nameIn, POWER, ROLE } from './words'
+import { nameIn, POWER, ROLE } from './words'
 
 export type Screen = PartyScreen<GeheimratView, GeheimratIntent | SeatIntent>
 export interface RoundProps extends Screen {
@@ -45,16 +46,16 @@ function Secret({ view, r }: { view: GeheimratView; r: RoundView }) {
   const papers = Object.entries(r.papers)
   return (
     <>
-      <b className="gh-role">{role === 'local' ? 'You are a local' : role === 'preiss' ? 'You are a Preiß' : 'You are the Geheimrat'}</b>
-      <span>{ROLE[role].you}</span>
-      <span>{ROLE[role].goal}</span>
-      {boss && <b>The Geheimrat is {nameIn(view, boss)}.</b>}
-      {!!others.length && <b>Also undercover: {list(others)}.</b>}
-      {role === 'preiss' && !boss && <b>The Geheimrat has left.</b>}
-      {role === 'geheimrat' && !friends.length && <b>Your people know you. You don’t know them.</b>}
+      <b className="gh-role">{t(role === 'local' ? 'You are a local' : role === 'preiss' ? 'You are a Preiß' : 'You are the Geheimrat')}</b>
+      <span>{t(ROLE[role].you)}</span>
+      <span>{t(ROLE[role].goal)}</span>
+      {boss && <b>{t('The Geheimrat is {who}.', { who: nameIn(view, boss) })}</b>}
+      {!!others.length && <b>{t('Also undercover: {names}.', { names: listOf(others) })}</b>}
+      {role === 'preiss' && !boss && <b>{t('The Geheimrat has left.')}</b>}
+      {role === 'geheimrat' && !friends.length && <b>{t('Your people know you. You don’t know them.')}</b>}
       {papers.map(([id, side]) => (
         <b key={id}>
-          {nameIn(view, id)}’s papers: {side === 'local' ? 'born here' : 'issued in Berlin'}.
+          {t(side === 'local' ? '{who}’s papers: born here.' : '{who}’s papers: issued in Berlin.', { who: nameIn(view, id) })}
         </b>
       ))}
     </>
@@ -65,7 +66,7 @@ function Secret({ view, r }: { view: GeheimratView; r: RoundView }) {
 export function Passport({ view, r, onSeen }: { view: GeheimratView; r: RoundView; onSeen: () => void }) {
   const { open, hold } = useHold(onSeen)
   return (
-    <button className={`gh-pass ${open ? 'open' : ''}`} {...hold} aria-label="Hold to see who you are">
+    <button className={`gh-pass ${open ? 'open' : ''}`} {...hold} aria-label={t('Hold to see who you are')}>
       {open ? (
         <>
           <Portrait role={r.role!} />
@@ -79,8 +80,8 @@ export function Passport({ view, r, onSeen }: { view: GeheimratView; r: RoundVie
             <circle r="17" fill="none" stroke="#f2b632" strokeWidth="1.500" />
             <LocalMark />
           </svg>
-          <b>Papers</b>
-          <span>Hold to open. Don’t let anybody look over your shoulder.</span>
+          <b>{t('Papers')}</b>
+          <span>{t('Hold to open. Don’t let anybody look over your shoulder.')}</span>
         </span>
       )}
     </button>
@@ -94,7 +95,7 @@ export function Peek({ view, r }: { view: GeheimratView; r: RoundView }) {
   return (
     <>
       <button className="gh-peek" {...hold}>
-        Hold: my papers
+        {t('Hold: my papers')}
       </button>
       {open && (
         <div className="gh-secret" aria-live="polite">
@@ -117,7 +118,7 @@ export function Council({ view, r, pick, chosen, note }: {
   note?: (id: string) => ReactNode
 }) {
   return (
-    <ul className={`gh-council ${r.ids.length > 8 ? 'many' : ''}`} role={pick ? 'radiogroup' : undefined} aria-label="The council">
+    <ul className={`gh-council ${r.ids.length > 8 ? 'many' : ''}`} role={pick ? 'radiogroup' : undefined} aria-label={t('The council')}>
       {r.ids.map((id) => {
         const gone = r.out.includes(id)
         const on = view.players.find((p) => p.id === id)
@@ -127,11 +128,11 @@ export function Council({ view, r, pick, chosen, note }: {
             <Token index={seatOf(view, id)} />
             <span className="gh-name">
               {nameIn(view, id)}
-              {id === view.me && <i> (you)</i>}
+              {id === view.me && <i> ({t('you')})</i>}
             </span>
             {id === r.mayor && <ChainIcon />}
             {id === r.clerk && <QuillIcon />}
-            <span className="gh-note">{gone ? 'in Berlin' : (note?.(id) ?? (on && !on.connected ? 'offline' : ''))}</span>
+            <span className="gh-note">{gone ? t('in Berlin') : (note?.(id) ?? (on && !on.connected ? t('offline') : ''))}</span>
           </>
         )
         const cls = `gh-seat ${gone ? 'gone' : ''} ${id === r.mayor ? 'mayor' : ''} ${id === r.clerk ? 'clerk' : ''} ${chosen === id ? 'on' : ''} ${pick && !can ? 'barred' : ''}`
@@ -158,21 +159,22 @@ export function Draft({ d, big }: { d: number; big?: boolean }) {
       <svg viewBox="-14 -16 28 28" aria-hidden>
         {side === 'local' ? <LocalMark /> : <PrussianMark c="#1c2733" />}
       </svg>
-      <b>{side === 'local' ? 'White-blue' : 'Prussian'}</b>
-      <span>{textOf(d)}</span>
+      <b>{t(side === 'local' ? 'White-blue' : 'Prussian##draft')}</b>
+      <span>{t(textOf(d))}</span>
     </span>
   )
 }
 
-const NTH = ['1st', '2nd', '3rd', '4th', '5th', '6th']
+const nth = (i: number, power: string) =>
+  t(i === 0 ? '1st decree: {power}' : i === 1 ? '2nd decree: {power}' : i === 2 ? '3rd decree: {power}' : '{n}th decree: {power}', { n: i + 1, power })
 /** Which Prussian decree brings the mayor what. */
 export const PowerPlan = ({ powers }: { powers: (Power | null)[] }) => (
   <div className="gh-plan-powers">
-    <p>What Prussian decrees bring their mayor:</p>
+    <p>{t('What Prussian decrees bring their mayor:')}</p>
     <ul>
       {powers.map((p, i) => p && (
         <li key={i}>
-          <PowerIcon p={p} size={20} /> {NTH[i]} decree: {POWER[p].name}
+          <PowerIcon p={p} size={20} /> {nth(i, t(POWER[p].name))}
         </li>
       ))}
     </ul>
@@ -184,7 +186,7 @@ export function Sure({ children, onSure, className = 'btn ghost small' }: { chil
   const [sure, setSure] = useState(false)
   return (
     <button className={className} onClick={() => (sure ? (setSure(false), onSure()) : setSure(true))} onBlur={() => setSure(false)}>
-      {sure ? 'Sure? Tap again' : children}
+      {sure ? t('Sure? Tap again') : children}
     </button>
   )
 }

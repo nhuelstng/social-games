@@ -1,7 +1,9 @@
 import { type CSSProperties, type ReactNode, useEffect, useMemo, useState } from 'react'
-import { type Card, isTrump, suitOf } from '../../game/schafkopf/cards'
+import { type Card, isTrump, SUIT_NAME, suitOf } from '../../game/schafkopf/cards'
 import { sameContract, trumpRule } from '../../game/schafkopf/schafkopf'
 import type { Contract, HandView, Kind, SkIntent, SkView } from '../../game/schafkopf/types'
+import { listOf, t } from '../../lang'
+import { rich } from '../../lang/rich'
 import { Token } from '../art'
 import { CardBack, CardFace, Suit } from './art'
 import { nameOf } from './Panels'
@@ -38,7 +40,7 @@ export function SkTable({ view, hand, send }: Props) {
         {(['left', 'top', 'right'] as Pos[]).map((p) => (
           <Seat key={p} pos={p} id={at(p)} view={view} hand={hand} token={seatIndex(at(p))} send={send} />
         ))}
-        <div className="sk-trick" aria-label="Cards on the table" aria-live="polite">
+        <div className="sk-trick" aria-label={t('Cards on the table')} aria-live="polite">
           {trick.cards.map((c) => (
             <CardFace
               key={c.card}
@@ -63,8 +65,8 @@ export function SkTable({ view, hand, send }: Props) {
 }
 
 function role(view: SkView, hand: HandView, id: string): string | null {
-  if (hand.declarer === id) return hand.contract?.kind === 'sauspiel' ? 'plays' : 'plays alone'
-  if (hand.partner === id) return 'partner'
+  if (hand.declarer === id) return id === view.me ? t('you play') : t(hand.contract?.kind === 'sauspiel' ? 'plays' : 'plays alone')
+  if (hand.partner === id) return t('partner')
   return null
 }
 
@@ -72,7 +74,7 @@ function bidLabel(hand: HandView, id: string): string | null {
   if (hand.phase !== 'bid') return null
   const b = hand.bids[id]
   if (!b) return null
-  return 'pass' in b ? 'passes' : contractShort(b.contract)
+  return 'pass' in b ? t('passes') : contractShort(b.contract)
 }
 
 function Seat({ pos, id, view, hand, token, send }: { pos: Pos; id: string; view: SkView; hand: HandView; token: number; send: Props['send'] }) {
@@ -95,34 +97,36 @@ function Seat({ pos, id, view, hand, token, send }: { pos: Pos; id: string; view
         <Token index={token} />
         <b>{p?.name ?? '…'}</b>
         {r && <span className="sk-role">{r}</span>}
-        {hand.dealer === hand.seats.indexOf(id) && <span className="sk-dealer" title="Dealer">deals</span>}
+        {hand.dealer === hand.seats.indexOf(id) && <span className="sk-dealer" title={t('Dealer')}>{t('deals')}</span>}
       </div>
       <TrickLine>
         {bid ??
           (hand.phase === 'knock'
             ? hand.knocks.includes(id)
-              ? 'knocked'
+              ? t('knocked')
               : hand.knockAnswered.includes(id)
-                ? 'no knock'
-                : 'thinking…'
+                ? t('no knock')
+                : t('thinking…')
             : hand.phase === 'bid'
               ? turn
-                ? 'thinking…'
+                ? t('thinking…')
                 : null
-              : `${n ? n : 'no'} trick${n === 1 ? '' : 's'}`)}
-        {hand.knocks.includes(id) && hand.phase !== 'knock' && ' · knocked'}
-        {hand.kontra === id && ' · Kontra'}
-        {hand.re === id && ' · Re'}
-        {p?.connected === false && ' · offline'}
+              : tricks(n))}
+        {hand.knocks.includes(id) && hand.phase !== 'knock' && ` · ${t('knocked')}`}
+        {hand.kontra === id && ` · ${t('Kontra')}`}
+        {hand.re === id && ` · ${t('Re')}`}
+        {p?.connected === false && ` · ${t('offline')}`}
       </TrickLine>
       {isHost && needsMove && (
         <button className="sk-move-for" onClick={() => send({ type: 'autoplay', target: id })}>
-          Move for {p.name}
+          {t('Move for {name}', { name: p.name })}
         </button>
       )}
     </div>
   )
 }
+
+const tricks = (n: number) => (n === 0 ? t('no tricks') : n === 1 ? t('1 trick') : t('{n} tricks', { n }))
 
 /** The small line under a seat; hidden when there's nothing to say. */
 function TrickLine({ children }: { children: ReactNode }) {
@@ -137,12 +141,12 @@ function MySeat({ view, hand, token }: { view: SkView; hand: HandView; token: nu
   return (
     <p className="sk-my-seat">
       <Token index={token} />
-      <b>You</b>
-      {r && <span className="sk-role">{r === 'plays' || r === 'plays alone' ? 'you play' : 'partner'}</span>}
-      {hand.dealer === hand.seats.indexOf(view.me) && <span className="sk-dealer">deal</span>}
+      <b>{t('You')}</b>
+      {r && <span className="sk-role">{r}</span>}
+      {hand.dealer === hand.seats.indexOf(view.me) && <span className="sk-dealer">{t('deal')}</span>}
       {hand.phase === 'play' && (
         <span>
-          · {n ? n : 'no'} trick{n === 1 ? '' : 's'}
+          · {tricks(n)}
         </span>
       )}
     </p>
@@ -158,20 +162,17 @@ function Call({ view, hand }: { view: SkView; hand: HandView }) {
       {c.suit && c.kind !== 'ramsch' && <Suit s={c.suit} size={22} />}
       <span>
         {c.kind === 'ramsch' ? (
-          <>
-            <b>Ramsch</b>: most points pays
-          </>
+          rich('<b>Ramsch</b>: most points pays')
+        ) : c.kind === 'sauspiel' ? (
+          rich(hand.declarer === view.me ? '<b>You</b> play with the <b>{suit}-Sau</b>' : '<b>{name}</b> plays with the <b>{suit}-Sau</b>', {
+            name: nameOf(view, hand.declarer),
+            suit: t(SUIT_NAME[c.suit!]),
+          })
         ) : (
-          <>
-            <b>{nameOf(view, hand.declarer)}</b> {hand.declarer === view.me ? 'play' : 'plays'}{' '}
-            {c.kind === 'sauspiel' ? (
-              <>
-                with the <b>{contractName(c).split(' on the ')[1]}</b>
-              </>
-            ) : (
-              <b>{contractName(c)}</b>
-            )}
-          </>
+          rich(hand.declarer === view.me ? '<b>You</b> play <b>{game}</b>' : '<b>{name}</b> plays <b>{game}</b>', {
+            name: nameOf(view, hand.declarer),
+            game: contractName(c),
+          })
         )}
         {mult > 1 && <span className="sk-mult"> ×{mult}</span>}
       </span>
@@ -192,7 +193,7 @@ function Actions({
   const seated = hand.seats.includes(me)
   const turnName = nameOf(view, hand.turn)
 
-  if (!seated) return <p className="sk-turn">You are watching this game.</p>
+  if (!seated) return <p className="sk-turn">{t('You are watching this game.')}</p>
 
   if (hand.phase === 'knock') {
     const answered = hand.knockAnswered.includes(me)
@@ -200,28 +201,28 @@ function Actions({
       return (
         <div className="sk-ask">
           <p className="sk-turn">
-            <b>Your first four cards.</b> Knock to double the game?
+            {rich('<b>Your first four cards.</b> Knock to double the game?')}
           </p>
           <div className="sk-ask-row">
             <button className="btn primary small" onClick={() => send({ type: 'knock', knock: true })}>
-              Knock
+              {t('Knock')}
             </button>
             <button className="btn small" onClick={() => send({ type: 'knock', knock: false })}>
-              No
+              {t('No')}
             </button>
           </div>
         </div>
       )
     }
     const waiting = hand.seats.filter((id) => !hand.knockAnswered.includes(id)).map((id) => nameOf(view, id))
-    return <p className="sk-turn">Waiting for {waiting.join(', ')} to decide on knocking…</p>
+    return <p className="sk-turn">{t('Waiting for {names} to decide on knocking…', { names: waiting.join(', ') })}</p>
   }
 
   if (hand.phase === 'bid') {
     if (hand.turn === me) return <BidPanel view={view} hand={hand} send={send} />
     return (
       <p className="sk-turn">
-        <b>{turnName}</b> {hand.turn && hand.bids[hand.turn] ? 'was outbid. Going higher?' : 'is deciding whether to play…'}
+        {rich(hand.turn && hand.bids[hand.turn] ? '<b>{name}</b> was outbid. Going higher?' : '<b>{name}</b> is deciding whether to play…', { name: turnName })}
       </p>
     )
   }
@@ -230,16 +231,16 @@ function Actions({
     const lead = hand.collecting || hand.trick.cards.length === 0 || hand.trick.cards.length === 4
     const doubling = hand.canKontra ? (
       <button className="sk-double" onClick={() => send({ type: 'kontra' })}>
-        Kontra!
+        {t('Kontra!')}
       </button>
     ) : hand.canRe ? (
       <button className="sk-double" onClick={() => send({ type: 're' })}>
-        Re!
+        {t('Re!')}
       </button>
     ) : null
     const last = hand.lastTrick && (
       <button className="sk-last-btn" aria-pressed={showLast} onClick={() => setShowLast(!showLast)}>
-        {showLast ? 'Back' : 'Last trick'}
+        {t(showLast ? 'Back' : 'Last trick')}
       </button>
     )
     return (
@@ -247,13 +248,11 @@ function Actions({
         <p className="sk-turn">
           {hand.turn === me ? (
             <>
-              <b>Your turn.</b>{' '}
-              {lead ? 'Lead any card.' : <FollowHint hand={hand} />}
+              <b>{t('Your turn.')}</b>{' '}
+              {lead ? t('Lead any card.') : <FollowHint hand={hand} />}
             </>
           ) : (
-            <>
-              <b>{turnName}</b> is playing…
-            </>
+            rich('<b>{name}</b> is playing…', { name: turnName })
           )}
         </p>
         {doubling}
@@ -265,22 +264,22 @@ function Actions({
 }
 
 function FollowHint({ hand }: { hand: HandView }) {
-  const t = trumpRule(hand.contract)
+  const rule = trumpRule(hand.contract)
   const led = hand.trick.cards[0]?.card
   if (!led) return null
-  if (isTrump(led, t)) return <>Trump was led.</>
+  if (isTrump(led, rule)) return <>{t('Trump was led.')}</>
   const s = suitOf(led)
-  const follows = hand.legal.some((c) => !isTrump(c, t) && suitOf(c) === s)
+  const follows = hand.legal.some((c) => !isTrump(c, rule) && suitOf(c) === s)
   return follows ? (
     <span className="sk-follow">
-      Follow suit: <Suit s={s} size={16} />
+      {rich('Follow suit: {suit}', { suit: <Suit s={s} size={16} /> })}
     </span>
   ) : (
-    <>You can't follow, so play any card.</>
+    <>{t("You can't follow, so play any card.")}</>
   )
 }
 
-const KIND_ROWS: { kind: Kind; tout: boolean; label: string }[] = [
+export const KIND_ROWS: { kind: Kind; tout: boolean; label: string }[] = [
   { kind: 'sauspiel', tout: false, label: 'Sauspiel, call a Sau' },
   { kind: 'wenz', tout: false, label: 'Wenz' },
   { kind: 'geier', tout: false, label: 'Geier' },
@@ -313,21 +312,19 @@ function BidPanel({ view, hand, send }: Props) {
   const outbid = !!hand.bids[view.me]
 
   return (
-    <div className="sk-bid" role="group" aria-label="Announce a game">
+    <div className="sk-bid" role="group" aria-label={t('Announce a game')}>
       <p className="sk-turn">
-        <b>{outbid ? 'You were outbid.' : 'Do you want to play?'}</b>{' '}
+        <b>{t(outbid ? 'You were outbid.' : 'Do you want to play?')}</b>{' '}
         {top ? (
-          <>
-            Highest so far: {nameOf(view, top.id)}, {contractShort(top.c)}.
-          </>
+          t('Highest so far: {name}, {game}.', { name: nameOf(view, top.id), game: contractShort(top.c) })
         ) : (
-          'Nobody has announced a game yet.'
+          t('Nobody has announced a game yet.')
         )}
       </p>
       <div className="sk-bid-rows">
         {shown.map((r) => (
           <div key={`${r.kind}${r.tout}`} className="sk-bid-row">
-            <span className="sk-bid-label">{r.label}</span>
+            <span className="sk-bid-label">{t(r.label)}</span>
             <div className="chips">
               {r.opts.map((o) => {
                 const on = !!pick && sameContract(pick, o)
@@ -340,10 +337,10 @@ function BidPanel({ view, hand, send }: Props) {
                   >
                     {o.suit ? (
                       <>
-                        <Suit s={o.suit} size={16} /> {r.kind === 'sauspiel' ? `${suitWord(o.suit)}-Sau` : suitWord(o.suit)}
+                        <Suit s={o.suit} size={16} /> {r.kind === 'sauspiel' ? t('{suit}-Sau', { suit: t(SUIT_NAME[o.suit]) }) : t(SUIT_NAME[o.suit])}
                       </>
                     ) : (
-                      r.label
+                      t(r.label)
                     )}
                   </button>
                 )
@@ -354,26 +351,25 @@ function BidPanel({ view, hand, send }: Props) {
       </div>
       {hasTout && (
         <button className={`chip sk-tout-toggle ${tout ? 'on' : ''}`} aria-pressed={tout} onClick={() => (setTout(!tout), setPick(null))}>
-          {tout ? 'Back to normal games' : 'Tout: take every trick, for double…'}
+          {t(tout ? 'Back to normal games' : 'Tout: take every trick, for double…')}
         </button>
       )}
       <div className="sk-ask-row">
         <button className="btn small" onClick={() => send({ type: 'bid', bid: { pass: true } })}>
-          {outbid ? 'Give way' : 'Pass'}
+          {t(outbid ? 'Give way' : 'Pass')}
         </button>
         <button
           className="btn primary small"
           disabled={!pick}
           onClick={() => pick && send({ type: 'bid', bid: { contract: pick } })}
         >
-          {pick ? `Play ${contractShort(pick)}` : 'Pick a game'}
+          {pick ? t('Play {game}', { game: contractShort(pick) }) : t('Pick a game')}
         </button>
       </div>
     </div>
   )
 }
 
-const suitWord = (s: 'E' | 'G' | 'H' | 'S') => ({ E: 'Eichel', G: 'Gras', H: 'Herz', S: 'Schellen' })[s]
 const rankOf = (c: Contract) =>
   c.kind === 'sie' ? 6 : c.kind === 'sauspiel' ? 1 : c.kind === 'solo' ? (c.tout ? 5 : 3) : c.tout ? 4 : 2
 
@@ -384,7 +380,7 @@ function Hand({ view, hand, send }: Props) {
   useEffect(() => setPicked(null), [hand.turn, hand.trick.cards.length])
   const cards = hand.myCards
   const myTurn = hand.phase === 'play' && hand.turn === view.me
-  const t = hand.contract ? trumpRule(hand.contract) : null
+  const rule = hand.contract ? trumpRule(hand.contract) : null
   const n = cards.length
   const tap = (c: Card) => {
     if (!myTurn || !hand.legal.includes(c)) return
@@ -392,7 +388,7 @@ function Hand({ view, hand, send }: Props) {
     send({ type: 'play', card: c })
   }
   return (
-    <div className={`sk-hand n${n}`} role="group" aria-label="Your cards">
+    <div className={`sk-hand n${n}`} role="group" aria-label={t('Your cards')}>
       {cards.map((c, i) => {
         const legal = hand.legal.includes(c)
         const mid = (n - 1) / 2
@@ -405,14 +401,14 @@ function Hand({ view, hand, send }: Props) {
             className="sk-hand-card"
             style={{ transform: `rotate(${rot}deg) translateY(${drop - lift}px)`, zIndex: i }}
             disabled={!myTurn || !legal}
-            aria-label={`Play ${c}`}
+            aria-label={t('Play {card}', { card: c })}
             onClick={() => tap(c)}
           >
-            <CardFace card={c} trump={!!t && isTrump(c, t)} dim={myTurn && !legal} />
+            <CardFace card={c} trump={!!rule && isTrump(c, rule)} dim={myTurn && !legal} />
           </button>
         )
       })}
-      {picked && <p className="sk-tap-again">Tap again to play</p>}
+      {picked && <p className="sk-tap-again">{t('Tap again to play')}</p>}
     </div>
   )
 }
@@ -425,43 +421,57 @@ function Result({ view, hand, send }: Props) {
   const isHost = view.me === view.hostId
   const seated = hand.seats.includes(view.me)
   const side = [r.declarer, r.partner].filter(Boolean) as string[]
-  const names = (ids: string[]) => ids.map((id) => nameOf(view, id)).join(' and ')
+  const names = (ids: string[]) => listOf(ids.map((id, i) => (i && id === view.me ? t('You##in the middle of a sentence') : nameOf(view, id))))
+  /** Whose verb it is: mine, somebody else's, ours, or that of several others. */
+  const who = (ids: string[]) => (ids.length > 1 ? (ids.includes(view.me) ? 'us' : 'all') : ids[0] === view.me ? 'me' : 'one')
   const offline = view.players.filter((p) => !p.connected).map((p) => p.name)
   let head: string
   let sub: string
   if (!c) {
-    head = 'Thrown in'
-    sub = 'Nobody wanted to play. The deal moves on.'
+    head = t('Thrown in')
+    sub = t('Nobody wanted to play. The deal moves on.')
   } else if (c.kind === 'ramsch') {
-    head = r.durchmarsch ? `Durchmarsch by ${nameOf(view, r.durchmarsch)}!` : `${names(r.losers)} ${r.losers.length > 1 || r.losers[0] === view.me ? 'pay' : 'pays'}`
-    sub = r.durchmarsch
-      ? 'Every trick in a Ramsch: the other three pay.'
-      : `Most points: ${r.points[r.losers[0]]}.${r.jungfrau.length ? ` ${names(r.jungfrau)} took no trick (Jungfrau) and get${r.jungfrau.length === 1 && r.jungfrau[0] !== view.me ? 's' : ''} double.` : ''}`
+    const lost = { names: names(r.losers) }, none = { names: names(r.jungfrau) }
+    head = r.durchmarsch
+      ? r.durchmarsch === view.me ? t('Durchmarsch by You!') : t('Durchmarsch by {name}!', { name: nameOf(view, r.durchmarsch) })
+      : { me: t('You pay'), one: t('{names} pays', lost), us: t('{names} pay##you are one of them', lost), all: t('{names} pay', lost) }[who(r.losers)]
+    sub = r.durchmarsch ? t('Every trick in a Ramsch: the other three pay.') : t('Most points: {n}.', { n: r.points[r.losers[0]] })
+    if (!r.durchmarsch && r.jungfrau.length)
+      sub += ` ${{
+        me: t('You took no trick (Jungfrau) and get double.'),
+        one: t('{names} took no trick (Jungfrau) and gets double.', none),
+        us: t('{names} took no trick (Jungfrau) and get double.##you are one of them', none),
+        all: t('{names} took no trick (Jungfrau) and get double.', none),
+      }[who(r.jungfrau)]}`
   } else if (c.kind === 'sie') {
-    head = `${nameOf(view, r.declarer)} ${r.declarer === view.me ? 'have' : 'has'} a Sie!`
-    sub = 'All four Ober and all four Unter. Nobody can take a trick against that.'
+    head = r.declarer === view.me ? t('You have a Sie!') : t('{name} has a Sie!', { name: nameOf(view, r.declarer) })
+    sub = t('All four Ober and all four Unter. Nobody can take a trick against that.')
   } else {
-    const who = names(side)
-    const plural = side.length > 1 || side[0] === view.me
-    head = `${who} ${r.won ? (plural ? 'win' : 'wins') : plural ? 'lose' : 'loses'} the ${contractShort(c)}`
+    const vars = { names: names(side), game: contractShort(c) }
+    head = {
+      me: t(r.won ? 'You win the {game}' : 'You lose the {game}', vars),
+      one: t(r.won ? '{names} wins the {game}' : '{names} loses the {game}', vars),
+      us: t(r.won ? '{names} win the {game}##you are one of them' : '{names} lose the {game}##you are one of them', vars),
+      all: t(r.won ? '{names} win the {game}' : '{names} lose the {game}', vars),
+    }[who(side)]
     sub =
       r.note === 'tout-lost'
-        ? 'A Tout needs every trick, and the others took one.'
+        ? t('A Tout needs every trick, and the others took one.')
         : c.tout
-          ? 'Every single trick.'
-          : `${r.declarerPoints} points to ${120 - r.declarerPoints}.`
+          ? t('Every single trick.')
+          : t('{n} points to {m}.', { n: r.declarerPoints, m: 120 - r.declarerPoints })
   }
   const extras = [
-    r.schneider && 'Schneider',
-    r.schwarz && 'Schwarz',
-    r.laufende > 0 && `${r.laufende} Laufende`,
-    hand.knocks.length > 0 && `knocked ×${2 ** hand.knocks.length}`,
-    hand.kontra && 'Kontra',
-    hand.re && 'Re',
+    r.schneider && t('Schneider'),
+    r.schwarz && t('Schwarz'),
+    r.laufende > 0 && t('{n} Laufende', { n: r.laufende }),
+    hand.knocks.length > 0 && t('knocked ×{n}', { n: 2 ** hand.knocks.length }),
+    hand.kontra && t('Kontra'),
+    hand.re && t('Re'),
   ].filter(Boolean) as string[]
 
   return (
-    <div className="sk-result" role="dialog" aria-label="Result of this game">
+    <div className="sk-result" role="dialog" aria-label={t('Result of this game')}>
       <h2>{head}</h2>
       <p className="sk-result-sub">{sub}</p>
       {extras.length > 0 && (
@@ -473,7 +483,7 @@ function Result({ view, hand, send }: Props) {
       )}
       {c && c.kind !== 'ramsch' && r.value > 0 && (
         <p className="sk-worth">
-          Worth {r.value} {c.kind === 'sauspiel' ? 'each' : 'from each of the three'}
+          {t(c.kind === 'sauspiel' ? 'Worth {n} each' : 'Worth {n} from each of the three', { n: r.value })}
         </p>
       )}
       <table className="sk-deltas">
@@ -481,7 +491,7 @@ function Result({ view, hand, send }: Props) {
           {hand.seats.map((id) => (
             <tr key={id} className={id === view.me ? 'me' : ''}>
               <th scope="row">{nameOf(view, id)}</th>
-              <td>{c ? `${r.points[id]} pts` : ''}</td>
+              <td>{c ? t('{n} pts', { n: r.points[id] }) : ''}</td>
               <td className={r.deltas[id] > 0 ? 'plus' : r.deltas[id] < 0 ? 'minus' : ''}>{signed(r.deltas[id])}</td>
               <td className="total">{signed(view.scores[id] ?? 0)}</td>
             </tr>
@@ -490,19 +500,19 @@ function Result({ view, hand, send }: Props) {
       </table>
       {offline.length > 0 && (
         <p className="sk-worth">
-          Waiting for {offline.join(' and ')} to come back before the next deal.
-          {isHost ? ' Or go back to the lobby and remove them.' : ''}
+          {t('Waiting for {names} to come back before the next deal.', { names: listOf(offline) })}
+          {isHost ? ` ${t('Or go back to the lobby and remove them.')}` : ''}
         </p>
       )}
       <div className="sk-ask-row">
         {(seated || isHost) && (
           <button className="btn primary" disabled={offline.length > 0} onClick={() => send({ type: 'next', n: hand.n })}>
-            Next game
+            {t('Next game')}
           </button>
         )}
         {isHost && (
           <button className="btn ghost" onClick={() => send({ type: 'lobby' })}>
-            Lobby
+            {t('Lobby')}
           </button>
         )}
       </div>

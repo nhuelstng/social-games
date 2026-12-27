@@ -801,6 +801,42 @@ button.slip:active:not(:disabled) {
   color: var(--paper-ink);
 }
 
+/* ---------- language ---------- */
+
+.lang-pick {
+  display: flex;
+  gap: 4px;
+}
+.lang-pick button {
+  min-height: 44px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: 600 15px var(--sans);
+  opacity: 0.8;
+}
+.lang-pick [aria-checked='true'] {
+  opacity: 1;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
+}
+.lang-pick button:focus-visible {
+  outline: 3px solid var(--ember);
+}
+.sheet .lang-pick,
+.room .lang-pick {
+  justify-content: center;
+}
+/* On a game's page: above the way back, where the page is empty anyway. */
+.lang-pick.corner {
+  position: absolute;
+  top: var(--safe-t);
+  right: 12px;
+}
+
 /* ---------- rules ---------- */
 
 .pt-rules {

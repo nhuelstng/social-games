@@ -1,9 +1,12 @@
+import { lang, t } from '../../lang'
 import type { ItemId } from '../../game/kart/catalog'
 
-export const place = (n: number) => `${n}${n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th'}`
+/** What stands small behind the number. */
+export const ending = (n: number) => t(n === 1 ? 'st##place' : n === 2 ? 'nd##place' : n === 3 ? 'rd##place' : 'th##place')
+export const place = (n: number) => n + ending(n)
 export const clock = (ms: number) => {
-  const t = Math.max(0, ms)
-  return `${Math.floor(t / 60000)}:${String(Math.floor(t / 1000) % 60).padStart(2, '0')}.${Math.floor(t / 100) % 10}`
+  const x = Math.max(0, ms)
+  return `${Math.floor(x / 60000)}:${String(Math.floor(x / 1000) % 60).padStart(2, '0')}${lang === 'en' ? '.' : ','}${Math.floor(x / 100) % 10}`
 }
 /** "Xaver’s ‹Knödel› hit you" */
 export const HIT_BY: Record<ItemId, string> = {

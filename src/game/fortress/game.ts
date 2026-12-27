@@ -21,6 +21,8 @@ const KNIGHTS = ['Eppelein the Quick', 'Black Berta', 'Kunz the Loud', 'Iron Uta
 
 const oneOf = <T,>(x: unknown, list: readonly T[], old: T): T => (list.includes(x as T) ? (x as T) : old)
 const count = (x: unknown, max = 1e7) => (typeof x === 'number' && Number.isFinite(x) ? Math.max(0, Math.min(max, Math.round(x))) : 0)
+/** Names that are texts, not somebody's: a device may show them in its own language. */
+export const SIDE_NAMES: readonly string[] = ['Our castle', 'Robber knights', ...KNIGHTS]
 const nameOf = (s: FtState, id: PlayerId) => s.players.find((p) => p.id === id)!.name
 
 /** Who will be there if it started now. */

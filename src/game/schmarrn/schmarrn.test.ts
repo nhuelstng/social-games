@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { CATS, FELL_FOR_ZENZI, FOOLED, FOOLED_WITH_HELP, game, type SchmarrnIntent, type SchmarrnState, type SchmarrnView, TRUTH } from './game'
-import { question, QUESTIONS } from './questions'
+import { CATS, FELL_FOR_ZENZI, FOOLED, FOOLED_WITH_HELP, game, langOf, type SchmarrnIntent, type SchmarrnState, type SchmarrnView, TRUTH } from './game'
+import { MAX_DECK, question, type Question, QUESTIONS, readDeck } from './questions'
 import { dish, isTruth, MAX_LIE, same } from './text'
 
 // Whole games need longer than the usual 5 s on a busy machine.
@@ -89,6 +89,94 @@ describe('texts', () => {
       ['house', 'horse'], ['1517', '1516'], ['four years', 'three years'], ['beer', 'bear'], ['a dog', 'a small dog'], ['two old sleepy cats', 'cats'], ['', 'x'],
     ]
     for (const [x, t] of no) expect(isTruth(x, [t]), `${x} ≠ ${t}`).toBe(false)
+  })
+})
+
+describe('texts in German and Bavarian', () => {
+  it('all look the same on the plate', () => {
+    for (const x of ['Der kleine Hund.', '„kleine  Hund“', '’ne kleine Hund']) expect(dish(x, 'de')).toBe('KLEINE HUND')
+    expect(dish('einem Müller', 'de')).toBe('MÜLLER')
+    expect(dish('sieben Wochen', 'de')).toBe('7 WOCHEN')
+    expect(dish('zwölf Straßen', 'de')).toBe('12 STRASSEN')
+    expect(dish('Derbes', 'de')).toBe('DERBES')
+    expect(dish('an der Wand', 'de')).toBe('AN DER WAND')
+    for (const x of ['a Hund', 'an Hund', 'am Hund', 'da Hund', 'der Hund', 'd’Hund', "d'Hund", 's’Hund', 'oa Hund']) expect(dish(x, 'bar'), x).toBe('HUND')
+    expect(dish('zwoa Zentilita', 'bar')).toBe('2 ZENTILITA')
+    expect(dish('Darm', 'bar')).toBe('DARM')
+    // and in English nothing of that is an article
+    expect(dish('die hard', 'en')).toBe('DIE HARD')
+    expect(dish('am Hund', 'en')).toBe('AM HUND')
+  })
+
+  it.each<['de' | 'bar', [string, string][], [string, string][]]>([
+    ['de',
+      [['Muskelkraft', 'die Muskelkraft'], ['ein Pferd', 'Pferde'], ['DIE PFERDE', 'einem Pferd'], ['Kuerbis', 'ein Kürbis'], ['Haeuser', 'Häuser'], ['Tuer', 'die Tür'],
+        ['Zaehne', 'Zähne'], ['Strasse', 'Straße'], ['7 Wochen', 'sieben Wochen'], ['fünf', '5'], ['fuenf Uhr', 'fünf Uhr'], ['frische Hefe', 'die Hefe'], ['Steine', 'ein Stein'],
+        ['Kartofel', 'Kartoffeln'], ['Auto fahren', 'ein Auto zu fahren'], ['den Hund', 'der Hund'], ['seinen Kopf', 'der Kopf'], ['alter Hund', 'ein alter Hund'], ['Hip Hop', 'Hip-Hop']],
+      [['Hase', 'Hose'], ['Hund', 'Hand'], ['kein Fleisch', 'Fleisch und Brot'], ['drei Jahre', 'vier Jahre'], ['ein Hund', 'ein kleiner Hund'], ['Bauer', 'Bär'], ['Mäuse', 'Mus'], ['Tasse', 'Kasse'], ['', 'x']]],
+    ['bar',
+      [['da Deifi', 'vom Deifi'], ['d’Muskelkraft', 'Muskelkraft'], ["d'Haxn", 'Haxn'], ['Brezn', 'a Breze'], ['am Goaßbock', 'a Goaßbock'], ['siebn Johr', '7 Johr'], ['sieben Wochen', 'siebn Wochen'],
+        ['auf’m Buckl', 'am Buckl'], ['an Gaensbratn', 'da Gänsbratn'], ['zwei Köpfe', 'zwoa Köpfe']],
+      [['Hosn', 'Hasn'], ['Kini', 'Kine'], ['drei Johr', 'vier Johr'], ['a Goaß', 'a Gans'], ['da Bauer', 'a Bäur']]],
+  ])('knows the truth in %s when it sees it', (l, yes, no) => {
+    for (const [x, t] of yes) expect(isTruth(x, [t], l), `${x} = ${t}`).toBe(true)
+    for (const [x, t] of no) expect(isTruth(x, [t], l), `${x} ≠ ${t}`).toBe(false)
+  })
+})
+
+describe('questions from the host’s phone', () => {
+  const row = (id: string, n: number): Question => ({
+    id, cat: question(id).cat, q: `Frage ${n}: ___?`, a: `die Wahrheit ${n}`, ok: [`das Wahre ${n}`], house: ['Käse', 'Holz', 'Regen', 'Musik', 'Zorn'].map((x) => `${x} ${n}`), why: 'Weil es so ist.',
+  })
+  const some = CATS.flatMap((c) => QUESTIONS.filter((q) => q.cat === c).slice(0, 4)).map((q, i) => row(q.id, i + 20))
+  const deck = { lang: 'de' as const, questions: some }
+
+  it('are what is asked, in every round', () => {
+    const t = table(3, { rounds: 4, lang: 'de' })
+    t.send('p0', { type: 'start', deck })
+    for (let n = 1; n <= 4; n++) {
+      const q = some.find((x) => x.id === t.m.q)!
+      expect(t.view('p1').match).toMatchObject({ q: q.q, lang: 'de' })
+      t.send('p1', { type: 'lie', text: q.a.replace('die ', '') })
+      expect(t.view('p1').match!.myClose).toBe(1)
+      t.toScore()
+      expect(t.view('p1').match!.answer!.a).toBe(q.a)
+      expect(t.m.options.some((o) => o.text.startsWith('WAHRHEIT'))).toBe(true)
+      t.send('p0', { type: 'next' })
+    }
+    // the next game without any is English again
+    t.send('p0', { type: 'start' })
+    expect(t.view('p1').match).toMatchObject({ lang: 'en', q: t.q().q })
+  })
+
+  it('come again if there are fewer than rounds', () => {
+    const t = table(3, { rounds: 12, cats: ['boarisch'] })
+    t.send('p0', { type: 'start', seen: some.map((q) => q.id), deck: { lang: 'bar', questions: some.slice(0, 2) } })
+    for (let n = 1; n < 12; n++) {
+      expect(some.slice(0, 2).map((q) => q.id)).toContain(t.m.q)
+      t.toScore()
+      t.send('p0', { type: 'next' })
+    }
+  })
+
+  it('are thrown away if anything about them is odd', () => {
+    const [q] = some
+    const bad: unknown[] = [
+      null, 5, 'de', [], {}, { lang: 'de' }, { lang: 'fr', questions: some }, { lang: 'de', questions: [] }, { lang: 'de', questions: {} },
+      { lang: 'de', questions: Array.from({ length: MAX_DECK + 1 }, () => q) },
+      ...[null, 7, { ...q, id: 'nope' }, { ...q, q: 5 }, { ...q, q: 'x'.repeat(301) }, { ...q, q: '___ and ___' }, { ...q, a: '...' }, { ...q, a: 'ein Wort '.repeat(6) }, { ...q, ok: 'x' },
+        { ...q, ok: [4] }, { ...q, house: q.house.slice(1) }, { ...q, house: [...q.house, '!'] }, { ...q, why: '' }, { ...q, why: undefined }]
+        .map((x) => ({ lang: 'de', questions: [x, ...some.slice(1)] })),
+      { lang: 'de', questions: [...some, q] }, // twice the same
+      { lang: 'de', questions: some.filter((x) => x.cat !== 'sprueche') }, // nothing in one of the categories
+    ]
+    for (const x of bad) expect(readDeck(x, CATS), JSON.stringify(x)?.slice(0, 200)).toBeNull()
+    expect(readDeck(deck, CATS)).toEqual(deck)
+    // a category off the wire doesn't count, nor does anything extra
+    expect(readDeck({ lang: 'de', questions: some.map((x) => ({ ...x, cat: 'wirklich', extra: 1 })) }, CATS)).toEqual(deck)
+    const t = table(3)
+    t.send('p0', { type: 'start', deck: bad.at(-1) as never })
+    expect(t.view('p1').match).toMatchObject({ phase: 'write', lang: 'en', q: t.q().q })
   })
 })
 
@@ -373,5 +461,12 @@ describe('which question comes', () => {
     expect(t.s).toBe(was)
     t.send('p0', { type: 'settings', settings: { cats: ['sprueche', 'nope', 'boarisch', 'boarisch'] as never } })
     expect(t.s.settings.cats).toEqual(['boarisch', 'sprueche'])
+    t.send('p0', { type: 'settings', settings: { lang: 'fr', phone: null } as never })
+    expect(langOf(t.s.settings)).toBe('en')
+    t.send('p0', { type: 'settings', settings: { phone: 'bar' } })
+    expect(langOf(t.s.settings)).toBe('bar')
+    t.send('p0', { type: 'settings', settings: { lang: 'de' } })
+    t.send('p0', { type: 'settings', settings: { phone: 'en' } })
+    expect(langOf(t.s.settings)).toBe('de')
   })
 })

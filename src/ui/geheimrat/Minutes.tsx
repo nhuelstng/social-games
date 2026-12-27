@@ -1,4 +1,5 @@
 import { type ReactNode, useState } from 'react'
+import { t } from '../../lang'
 import type { GeheimratView, RoundView } from '../../game/geheimrat/game'
 import { PowerPlan } from './bits'
 import { minutes } from './words'
@@ -9,28 +10,28 @@ export function Minutes({ view, r, children }: { view: GeheimratView; r: RoundVi
   return (
     <>
       <button className="gh-tool" onClick={() => setOpen(true)}>
-        Minutes
+        {t('Minutes')}
       </button>
       {open && (
         <div className="sheet-backdrop" onClick={() => setOpen(false)}>
-          <div className="sheet pt-rules gh-minutes" role="dialog" aria-modal="true" aria-label="Minutes" onClick={(e) => e.stopPropagation()}>
-            <h3>Minutes of the council</h3>
+          <div className="sheet pt-rules gh-minutes" role="dialog" aria-modal="true" aria-label={t('Minutes')} onClick={(e) => e.stopPropagation()}>
+            <h3>{t('Minutes of the council')}</h3>
             {r.terms.length ? (
               <ol reversed>
-                {[...r.terms].reverse().map((t) => (
-                  <li key={t.n} value={t.n}>
-                    {minutes(view, t).map((line, i) => (
+                {[...r.terms].reverse().map((term) => (
+                  <li key={term.n} value={term.n}>
+                    {minutes(view, term).map((line, i) => (
                       <span key={i}>{line}</span>
                     ))}
                   </li>
                 ))}
               </ol>
             ) : (
-              <p>Nothing has been decided yet.</p>
+              <p>{t('Nothing has been decided yet.')}</p>
             )}
             {r.phase !== 'over' && <PowerPlan powers={r.powers} />}
             <button className="btn primary" onClick={() => setOpen(false)}>
-              Close
+              {t('Close')}
             </button>
             {children}
           </div>

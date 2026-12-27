@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useState } from 'react'
 import { CARDS } from '../../game/hock/cards'
 import { CAUGHT_MS, cardOf, GLASSES, type HockIntent, type HockView, LENGTHS, type MatchView, type RoundView } from '../../game/hock/game'
 import type { PlayerId, SeatIntent } from '../../game/party/party'
+import { t } from '../../lang'
+import { rich } from '../../lang/rich'
 import { Choice, isHost, nameOf, PartyLobby, seatOf } from '../party/kit'
 import { PartyRoom, type PartyScreen } from '../party/PartyRoom'
 import type { GameRoomProps } from '../Room'
@@ -19,7 +21,10 @@ export type Screen = PartyScreen<HockView, Intent>
 export type RoundScreen = Screen & { m: MatchView; r: RoundView }
 
 /** The question on the card, with the name filled in. */
-export const textOf = (v: HockView, r: RoundView) => (cardOf(r.kind, r.card)?.[0] ?? '').replaceAll('{X}', nameOf(v, r.who[0]))
+export const textOf = (v: HockView, r: RoundView) => {
+  const text = cardOf(r.kind, r.card)?.[0]
+  return text ? t(text, { X: nameOf(v, r.who[0]) }) : ''
+}
 
 export default function HockRoom(props: GameRoomProps) {
   // The host's phone remembers which cards it has already served, over all rooms.
@@ -36,7 +41,7 @@ export default function HockRoom(props: GameRoomProps) {
       game="hock"
       className={(v) => `hk-room ${v?.match ? 'hk-on' : 'hk-lobby'}`}
       backdrop={(v) => (v?.match ? null : <Table />)}
-      where={(v) => v.match && (v.match.over ? 'last orders' : null)}
+      where={(v) => v.match && (v.match.over ? t('last orders') : null)}
       art={<Mat seat={0} strokes={8}><Glass kind="helles" size={70} seat="look" /></Mat>}
       rules={<Rules />}
     >
@@ -68,13 +73,13 @@ function Phase(s: Screen) {
 function Mats({ view, m, r }: RoundScreen) {
   const show = r.phase === 'show'
   return (
-    <ul className={`hk-mats ${view.players.length > 6 ? 'many' : ''}`} aria-label="Everybody’s Fuizl">
+    <ul className={`hk-mats ${view.players.length > 6 ? 'many' : ''}`} aria-label={t('Everybody’s Fuizl')}>
       {view.players.map((p, i) => {
         const n = m.stats.sips[p.id] ?? 0, now = show ? (r.sips[p.id] ?? 0) : 0
         const thinks = !show && r.ids.includes(p.id) && !r.done.includes(p.id)
         const state = !p.connected ? 'away' : thinks ? 'thinks' : now ? 'drinks' : ''
         return (
-          <li key={p.id} className={`${state} ${p.id === view.me ? 'me' : ''}`} aria-label={`${p.name}: ${n} strokes${now ? `, ${now} new` : ''}${p.connected ? '' : ', offline'}`}>
+          <li key={p.id} className={`${state} ${p.id === view.me ? 'me' : ''}`} aria-label={[t(n === 1 ? '{name}: {n} stroke' : '{name}: {n} strokes', { name: p.name, n }), now ? t('{n} new', { n: now }) : '', p.connected ? '' : t('offline')].filter(Boolean).join(', ')}>
             <Mat seat={i} strokes={n} fresh={now}>
               <Glass kind={view.glasses[p.id] ?? 'helles'} level={1 - (n % 9) / 9} seat={i} size={34} />
             </Mat>
@@ -99,18 +104,18 @@ function Caught({ view, m, now, send }: RoundScreen) {
   return (
     <div className="hk-rule">
       {fresh ? (
-        <p role="status"><b>{c.who === view.me ? 'You were' : `${nameOf(view, c.who)} was`} caught</b> by {c.by === view.me ? 'you' : nameOf(view, c.by)}. One sip.</p>
+        <p role="status">{rich(c.who === view.me ? '<b>You were caught</b> by {by}. One sip.' : c.by === view.me ? '<b>{who} was caught</b> by you. One sip.' : '<b>{who} was caught</b> by {by}. One sip.', { who: nameOf(view, c.who), by: nameOf(view, c.by) })}</p>
       ) : (
-        <p><b>House rule:</b> {CARDS.regel[m.rule.card][0]}</p>
+        <p>{rich('<b>House rule:</b> {rule}', { rule: t(CARDS.regel[m.rule.card][0]) })}</p>
       )}
-      <button className="btn small" onClick={() => setOpen(true)} disabled={!!fresh}>Caught!</button>
+      <button className="btn small" onClick={() => setOpen(true)} disabled={!!fresh}>{t('Caught!')}</button>
       {open && (
         <div className="sheet-backdrop" onClick={() => setOpen(false)}>
-          <div className="sheet" role="dialog" aria-modal="true" aria-label="Who was it?" onClick={(e) => e.stopPropagation()}>
-            <h3>Who broke the rule?</h3>
-            <p>{CARDS.regel[m.rule.card][0]}</p>
+          <div className="sheet" role="dialog" aria-modal="true" aria-label={t('Who was it?')} onClick={(e) => e.stopPropagation()}>
+            <h3>{t('Who broke the rule?')}</h3>
+            <p>{t(CARDS.regel[m.rule.card][0])}</p>
             <People view={view} ids={others.map((p) => p.id)} onPick={pick} />
-            <button className="btn ghost" onClick={() => setOpen(false)}>Nobody, sorry</button>
+            <button className="btn ghost" onClick={() => setOpen(false)}>{t('Nobody, sorry')}</button>
           </div>
         </div>
       )}
@@ -125,7 +130,7 @@ export function People({ view, ids, picked, onPick }: { view: HockView; ids: rea
       {ids.map((id) => (
         <button key={id} className={picked === id ? 'on' : ''} aria-pressed={picked === id} onClick={() => onPick(id)}>
           <Dot seat={seatOf(view, id)} />
-          <span>{id === view.me ? 'Me' : nameOf(view, id)}</span>
+          <span>{id === view.me ? t('Me') : nameOf(view, id)}</span>
         </button>
       ))}
     </div>
@@ -141,20 +146,20 @@ function Lobby({ view, send }: Screen) {
   const set = (settings: Partial<HockView['settings']>) => send({ type: 'settings', settings })
   const mine = view.glasses[view.me] ?? 'helles'
   return (
-    <PartyLobby view={view} min={3} send={(i) => send(i.type === 'start' ? { type: 'start', seen: seen() } : i)} start="Prost, let’s go">
-      <p className="label">What’s in your glass?</p>
-      <div className="hk-glasses" role="radiogroup" aria-label="What’s in your glass?">
+    <PartyLobby view={view} min={3} send={(i) => send(i.type === 'start' ? { type: 'start', seen: seen() } : i)} start={t('Prost, let’s go')}>
+      <p className="label">{t('What’s in your glass?')}</p>
+      <div className="hk-glasses" role="radiogroup" aria-label={t('What’s in your glass?')}>
         {GLASSES.map((g) => (
           <button key={g} role="radio" aria-checked={g === mine} className={g === mine ? 'on' : ''} onClick={() => send({ type: 'glass', glass: g })}>
             <Glass kind={g} size={46} seat="lobby" />
-            {GLASS[g]}
+            {t(GLASS[g])}
           </button>
         ))}
       </div>
-      <Choice label="Who is at the table?" value={crowd} disabled={!host} onPick={(v) => set({ crowd: v })} options={[['friends', 'We know each other'], ['new', 'We’re just meeting']]} />
-      <Choice label="The questions" value={cheeky} disabled={!host} onPick={(v) => set({ cheeky: v })} options={[[false, 'Gmiatlich (harmless)'], [true, 'Zünftig (cheekier)']]} />
-      <Choice label="How many cards" value={cards} disabled={!host} onPick={(v) => set({ cards: v })} options={LENGTHS.map((n) => [n, `${n}`] as const)} />
-      <p className="hk-small">A stroke is one small sip, of whatever you like. Passing is always fine and costs nothing.</p>
+      <Choice label={t('Who is at the table?')} value={crowd} disabled={!host} onPick={(v) => set({ crowd: v })} options={[['friends', t('We know each other')], ['new', t('We’re just meeting')]]} />
+      <Choice label={t('The questions')} value={cheeky} disabled={!host} onPick={(v) => set({ cheeky: v })} options={[[false, t('Gmiatlich (harmless)')], [true, t('Zünftig (cheekier)')]]} />
+      <Choice label={t('How many cards')} value={cards} disabled={!host} onPick={(v) => set({ cards: v })} options={LENGTHS.map((n) => [n, `${n}`] as const)} />
+      <p className="hk-small">{t('A stroke is one small sip, of whatever you like. Passing is always fine and costs nothing.')}</p>
     </PartyLobby>
   )
 }

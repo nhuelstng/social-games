@@ -1,5 +1,6 @@
 // The frame around every party game: top bar, connection trouble, rules, leaving.
 import { type ReactNode, useState } from 'react'
+import { t } from '../../lang'
 import type { PartyIntent, PartyView } from '../../game/party/party'
 import { useHostNow, useWakeLock } from '../hooks'
 import { Music } from '../music/Music'
@@ -45,7 +46,7 @@ export function PartyRoom<V extends PartyView, I extends PartyIntent>({
       <header className="topbar">
         {place && (
           <span className="where">
-            <span className="code-chip" aria-label={`Room code ${code}`}>
+            <span className="code-chip" aria-label={t('Room code {code}', { code })}>
               {code}
             </span>{' '}
             {place}
@@ -55,10 +56,10 @@ export function PartyRoom<V extends PartyView, I extends PartyIntent>({
         <span className="pt-bar-actions">
           <Music game={game} />
           <button className="link" onClick={() => setSheet('rules')}>
-            Rules
+            {t('Rules')}
           </button>
           <button className="link" onClick={() => setSheet('leave')}>
-            Leave
+            {t('Leave')}
           </button>
         </span>
       </header>

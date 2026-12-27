@@ -1,5 +1,8 @@
 import QRCode from 'qrcode'
 import { useState } from 'react'
+import { LanguagePick } from '../lang/Speaks'
+import { t } from '../lang'
+import { rich } from '../lang/rich'
 import { linkTo } from '../app/route'
 import { MIN_PLAYERS } from '../game/imposter'
 import type { Intent, PlayerView } from '../game/types'
@@ -16,8 +19,8 @@ export function Lobby({ view, send }: { view: PlayerView; send: (i: Intent) => v
   return (
     <>
       <div className="content">
-        <p className="label">Friends join with this code</p>
-        <div className="room-code" aria-label={`Room code ${view.code.split('').join(' ')}`}>
+        <p className="label">{t('Friends join with this code')}</p>
+        <div className="room-code" aria-label={t('Room code {code}', { code: view.code.split('').join(' ') })}>
           {view.code}
         </div>
         <Share code={view.code} />
@@ -28,13 +31,13 @@ export function Lobby({ view, send }: { view: PlayerView; send: (i: Intent) => v
               <Token index={i} />
               <span className="name">
                 {p.name}
-                {p.id === view.me && <span className="you"> (you)</span>}
+                {p.id === view.me && <span className="you"> ({t('you')})</span>}
               </span>
               <span className="meta">
-                {p.id === view.hostId ? 'host' : !p.connected ? 'offline' : ''}
+                {p.id === view.hostId ? t('host') : !p.connected ? t('offline') : ''}
               </span>
               {isHost && p.id !== view.me && (
-                <button className="kick" aria-label={`Remove ${p.name}`} onClick={() => send({ type: 'kick', target: p.id })}>
+                <button className="kick" aria-label={t('Remove {name}', { name: p.name })} onClick={() => send({ type: 'kick', target: p.id })}>
                   ×
                 </button>
               )}
@@ -43,21 +46,22 @@ export function Lobby({ view, send }: { view: PlayerView; send: (i: Intent) => v
           {view.players.length < MIN_PLAYERS &&
             Array.from({ length: MIN_PLAYERS - view.players.length }, (_, i) => (
               <li key={`empty${i}`} className="slip empty">
-                this chair is still free
+                {t('this chair is still free')}
               </li>
             ))}
         </ul>
 
         {isHost ? <HostSettings view={view} send={send} /> : <GameRules view={view} />}
+        <LanguagePick />
       </div>
 
       <div className="actions">
         {isHost ? (
           <button className="btn primary" disabled={missing > 0} onClick={() => send({ type: 'start' })}>
-            {missing > 0 ? `Need ${missing} more player${missing > 1 ? 's' : ''}` : 'Start round'}
+            {missing > 0 ? t(missing > 1 ? 'Need {n} more players' : 'Need {n} more player', { n: missing }) : t('Start round')}
           </button>
         ) : (
-          <p className="waiting">Waiting for {host?.name ?? 'the host'} to start the round…</p>
+          <p className="waiting">{t('Waiting for {name} to start the round…', { name: host?.name ?? t('the host') })}</p>
         )}
       </div>
     </>
@@ -67,7 +71,7 @@ export function Lobby({ view, send }: { view: PlayerView; send: (i: Intent) => v
 export function Share({ code, game = 'imposter' }: { code: string; game?: string }) {
   const [qr, setQr] = useState<string | null>(null)
   const link = linkTo({ code, game })
-  const [share, copied] = useShare({ title: 'Join my game', text: `Join my game: room ${code}`, url: link })
+  const [share, copied] = useShare({ title: t('Join my game'), text: t('Join my game: room {code}', { code }), url: link })
 
   const toggleQr = async () => {
     if (qr) return setQr(null)
@@ -78,16 +82,16 @@ export function Share({ code, game = 'imposter' }: { code: string; game?: string
     <>
       <div className="share-row">
         <button className="btn small" onClick={share}>
-          {copied ? 'Link copied' : 'Send invite'}
+          {t(copied ? 'Link copied' : 'Send invite')}
         </button>
         <button className="btn small ghost" onClick={toggleQr} aria-expanded={!!qr}>
-          {qr ? 'Hide QR' : 'Show QR'}
+          {t(qr ? 'Hide QR' : 'Show QR')}
         </button>
       </div>
       {qr && (
         <figure className="qr">
-          <img src={qr} alt={`QR code to join room ${code}`} />
-          <figcaption>Scan with your phone camera to join</figcaption>
+          <img src={qr} alt={t('QR code to join room {code}', { code })} />
+          <figcaption>{t('Scan with your phone camera to join')}</figcaption>
         </figure>
       )}
     </>
@@ -100,8 +104,8 @@ function HostSettings({ view, send }: { view: PlayerView; send: (i: Intent) => v
   const s = view.settings
   return (
     <section className="settings">
-      <p className="label">Pick the secret word from</p>
-      <div className="chips" role="radiogroup" aria-label="Category">
+      <p className="label">{t('Pick the secret word from')}</p>
+      <div className="chips" role="radiogroup" aria-label={t('Category')}>
         {Object.keys(CHOICES).map((c) => (
           <button
             key={c}
@@ -110,17 +114,17 @@ function HostSettings({ view, send }: { view: PlayerView; send: (i: Intent) => v
             className={`chip ${s.category === c ? 'on' : ''}`}
             onClick={() => send({ type: 'settings', settings: { category: c } })}
           >
-            {c}
+            {t(c)}
           </button>
         ))}
       </div>
       {about(s.category) && (
         <p className="about" aria-live="polite">
-          {s.category}: {about(s.category)}.
+          {t(s.category)}: {t(about(s.category)!)}.
         </p>
       )}
-      <p className="label">Time for clues</p>
-      <div className="chips" role="radiogroup" aria-label="Discussion time">
+      <p className="label">{t('Time for clues')}</p>
+      <div className="chips" role="radiogroup" aria-label={t('Time for clues')}>
         {MINUTES.map((m) => (
           <button
             key={m}
@@ -129,7 +133,7 @@ function HostSettings({ view, send }: { view: PlayerView; send: (i: Intent) => v
             className={`chip ${s.discussSeconds === m * 60 ? 'on' : ''}`}
             onClick={() => send({ type: 'settings', settings: { discussSeconds: m * 60 } })}
           >
-            {m} min
+            {t('{n} min', { n: m })}
           </button>
         ))}
       </div>
@@ -141,10 +145,11 @@ function GameRules({ view }: { view: PlayerView }) {
   return (
     <section className="rules">
       <p>
-        Everyone at the Stammtisch gets the same secret word, except one: the <em>Zuagroaste</em> only just moved here
-        and sees nothing but the category. Take turns giving one clue each, then vote for whoever you think isn't from
-        here. Category: <b>{view.settings.category}</b>
-        {about(view.settings.category) && ` (${about(view.settings.category)})`}. Time for clues: <b>{Math.round(view.settings.discussSeconds / 60)} min</b>.
+        {rich('Everyone at the Stammtisch gets the same secret word, except one: the <em>Zuagroaste</em> only just moved here and sees nothing but the category. Take turns giving one clue each, then vote for whoever you think isn’t from here.')}{' '}
+        {rich('Category: <b>{category}</b>. Time for clues: <b>{n} min</b>.', {
+          category: t(view.settings.category) + (about(view.settings.category) ? ` (${t(about(view.settings.category)!)})` : ''),
+          n: Math.round(view.settings.discussSeconds / 60),
+        })}
       </p>
     </section>
   )

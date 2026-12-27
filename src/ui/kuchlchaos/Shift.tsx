@@ -3,11 +3,14 @@ import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } fro
 import { ctlOf, phrase } from '../../game/kuchlchaos/controls'
 import { COUNTDOWN_MS, GRACE } from '../../game/kuchlchaos/game'
 import type { Echo, KcIntent, KcView, OrderView, RunView, SeatView } from '../../game/kuchlchaos/types'
+import { listOf, t } from '../../lang'
+import { rich } from '../../lang/rich'
 import { nameOf } from '../party/kit'
 import { Mass, Sausage, SleepingOma, Steam } from './art'
 import { EventLayer, HAPPENINGS } from './Events'
 import { buzz, play } from './sound'
 import { Plate } from './Things'
+import { useTongue } from './words'
 
 interface Props {
   view: KcView
@@ -25,17 +28,18 @@ function useFresh(key: number | undefined, ms: number): boolean {
     if (seen.current === key) return
     seen.current = key
     setFresh(true)
-    const t = setTimeout(() => setFresh(false), ms)
-    return () => clearTimeout(t)
+    const timer = setTimeout(() => setFresh(false), ms)
+    return () => clearTimeout(timer)
   }, [key, ms])
   return fresh
 }
 
 function SlipText({ order }: { order: Pick<OrderView, 'key' | 'want'> }) {
-  const [before, value, after] = phrase(ctlOf(order.key), order.want)
+  const { tongue, sung } = useTongue()
+  const [before, value, after] = phrase(ctlOf(order.key), order.want, sung)
   const long = before.length + value.length + after.length
   return (
-    <p className={`kc-say ${long > 27 ? 'long' : ''}`}>
+    <p lang={tongue} className={`kc-say ${long > 27 ? 'long' : ''}`}>
       {before}
       {value && <mark>{value}</mark>}
       {after}
@@ -58,8 +62,8 @@ function Rail({ seat, frozen, now }: { seat: SeatView; frozen: number | null; no
   }, [order, slip])
   useEffect(() => {
     if (!gone) return
-    const t = setTimeout(() => setGone(null), 750)
-    return () => clearTimeout(t)
+    const timer = setTimeout(() => setGone(null), 750)
+    return () => clearTimeout(timer)
   }, [gone])
   const at = frozen ?? now
   const left = order ? (order.until - at) / (order.until - order.from) : 0
@@ -69,20 +73,20 @@ function Rail({ seat, frozen, now }: { seat: SeatView; frozen: number | null; no
       {order && !(gone && at < order.from) && (
         <div className="kc-slip" key={order.id} data-key={order.key} data-want={order.want}>
           <span className="peg" aria-hidden />
-          <span className="kc-shout">{frozen !== null ? 'On hold' : 'Shout it!'}</span>
+          <span className="kc-shout">{t(frozen !== null ? 'On hold' : 'Shout it!')}</span>
           <div aria-live="assertive">
             <SlipText order={order} />
           </div>
           <Sausage left={left} still={frozen !== null} />
         </div>
       )}
-      {!order && !gone && <div className="kc-slip empty">Next order is on its way…</div>}
+      {!order && !gone && <div className="kc-slip empty">{t('Next order is on its way…')}</div>}
       {gone && (
         <div className={`kc-slip leaving ${gone.end}`} key={`x${gone.order.id}`} aria-hidden>
           <span className="peg" />
-          <span className="kc-shout">Shout it!</span>
+          <span className="kc-shout">{t('Shout it!')}</span>
           <SlipText order={gone.order} />
-          <span className="stamp">{gone.end === 'done' ? 'Done!' : gone.end === 'late' ? 'Too late' : 'Cancelled'}</span>
+          <span className="stamp">{t(gone.end === 'done' ? 'Done!' : gone.end === 'late' ? 'Too late' : 'Cancelled')}</span>
         </div>
       )}
     </div>
@@ -143,9 +147,10 @@ function Panel({ seat, send, closed }: { seat: SeatView; send: (i: KcIntent) => 
 }
 
 function echoText(view: KcView, e: Echo): string {
-  const who = e.who.slice(0, 2).map((id) => nameOf(view, id)).join(' and ') + (e.who.length > 2 ? ' and others' : '')
+  const some = e.who.slice(0, 2).map((id) => nameOf(view, id))
+  const names = e.who.length > 2 ? t('{names} and others', { names: some.join(', ') }) : listOf(some, t('Somebody'))
   const h = HAPPENINGS[e.kind]
-  return e.ok ? h.good : h.bad.replace('{}', who || 'Somebody')
+  return e.ok ? t(h.good) : h.bad && t(h.bad, { names })
 }
 
 export function Shift({ view, run, now, send, tools }: Props) {
@@ -199,7 +204,7 @@ export function Shift({ view, run, now, send, tools }: Props) {
         {counting ? (
           <div className="kc-rail">
             <div className="bar" aria-hidden />
-            <div className="kc-slip empty">Look at your panel. The others will shout for these.</div>
+            <div className="kc-slip empty">{t('Look at your panel. The others will shout for these.')}</div>
           </div>
         ) : (
           <Rail seat={seat} frozen={frozen} now={now} />
@@ -210,7 +215,7 @@ export function Shift({ view, run, now, send, tools }: Props) {
           <div className="kc-whisper" role="alert">
             <SleepingOma />
             <span>
-              <b>Oma is asleep.</b> Whisper!
+              {rich('<b>Oma is asleep.</b> Whisper!')}
             </span>
           </div>
         ) : (
@@ -237,12 +242,12 @@ export function Shift({ view, run, now, send, tools }: Props) {
 function Progress({ run }: { run: RunView }) {
   const f = run.goal ? Math.min(1, run.done / run.goal) : 0
   return (
-    <div className="kc-progress" role="progressbar" aria-valuemin={0} aria-valuemax={run.goal} aria-valuenow={run.done} aria-label="Orders this shift">
+    <div className="kc-progress" role="progressbar" aria-valuemin={0} aria-valuemax={run.goal} aria-valuenow={run.done} aria-label={t('Orders this shift')}>
       <div className="track">
         <div className="fill" style={{ transform: `scaleX(${f})` }} />
       </div>
       <span>
-        <b>{run.done}</b> of {run.goal} orders
+        {rich('<b>{n}</b> of {goal} orders', { n: run.done, goal: run.goal })}
       </span>
     </div>
   )
@@ -252,9 +257,9 @@ function Watching({ view, run }: { view: KcView; run: RunView }) {
   return (
     <div className="content center kc-watching">
       <Mass mood={run.mood} />
-      <h2>The kitchen is full</h2>
+      <h2>{t('The kitchen is full')}</h2>
       <p className="lede">
-        Shift {run.shift} is running without you. You get your own panel when the next one starts. Until then: heckle.
+        {t('Shift {n} is running without you. You get your own panel when the next one starts. Until then: heckle.', { n: run.shift })}
       </p>
       <Progress run={run} />
       <p className="kc-crew">{run.crew.map((id) => nameOf(view, id)).join(', ')}</p>

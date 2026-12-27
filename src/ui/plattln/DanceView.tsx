@@ -1,6 +1,7 @@
 // The dance itself: a stage above, the slaps coming down to four pads below. One canvas,
 // drawn once per frame; React only writes the few words around it.
 import { useEffect, useRef, useState } from 'react'
+import { t } from '../../lang'
 import { BOTS, botOf, type Dance, type PlIntent, type PlView, reportOf, shownAt, slapsOf, standings } from '../../game/plattln/game'
 import { Judge, Recorder, WINDOW } from '../../game/plattln/judge'
 import { type Bar, CLAP, FIG_BARS, figure, type Slap, sheet, slaps, slapsIn, songOf } from '../../game/plattln/songs'
@@ -8,12 +9,12 @@ import { awake, getDelay, perform, setDelay, slap, wake } from './band'
 import { drawDancer, dress, type Dress, type Pose } from './dancer'
 
 export const nameIn = (v: PlView, id: string | null) =>
-  id === null ? 'The Verein' : botOf(id) >= 0 ? BOTS[botOf(id)] : (v.players.find((p) => p.id === id)?.name ?? 'Someone')
+  id === null ? t('The Verein') : botOf(id) >= 0 ? BOTS[botOf(id)] : (v.players.find((p) => p.id === id)?.name ?? t('Someone'))
 export const lookOf = (v: PlView, id: string) => (botOf(id) >= 0 ? (botOf(id) === 1 ? 'dirndl' : 'hosn') : (v.looks[id] ?? 'hosn'))
 /** Fixed colours for a dancer: seats first, the Verein after them. */
 export const colourOf = (v: PlView, id: string) => (botOf(id) >= 0 ? 5 + botOf(id) : Math.max(0, v.players.findIndex((p) => p.id === id)))
 
-const WORD = ['Bassd!', 'Good', 'Close'] as const
+export const WORD = ['Bassd!', 'Good', 'Close'] as const
 const COLOUR = ['#ffd866', '#cfe8a8', '#e6c9a0'] as const
 /** From the top to the line, in ms. */
 const FALL = { easy: 1700, normal: 1450, hard: 1250 } as const
@@ -45,6 +46,7 @@ export function DanceView({ view, d, offset, send }: { view: PlView; d: Dance; o
     const { song, n } = d, sh = sheet(song), end = sh.ms
     const known = () => live.current.d
     const fixedPatterns = () => known().figs.map((f) => (f.fixed ? f.pattern : ''))
+    const said = { word: WORD.map((x) => t(x)), missed: t('Missed'), clap: t('CLAP  ·  any pad'), row: t('in a row') }
     const judge = new Judge(me ? slaps(song, level, fixedPatterns()).filter((s) => s.t > ms() - WINDOW[0]) : [], me ? d.reports[me] : undefined)
     let learnedFrom = fixedPatterns().join(' ')
     const rec = d.figs.map((f, i) => (me && f.leader === me && !f.fixed ? new Recorder(song, i) : null))
@@ -86,7 +88,7 @@ export function DanceView({ view, d, offset, send }: { view: PlView; d: Dance; o
       }
       slap(v.slap.lane)
       mine.lane = v.slap.lane
-      pops.push({ lane: v.slap.lane, at: now, text: WORD[v.kind], colour: COLOUR[v.kind] })
+      pops.push({ lane: v.slap.lane, at: now, text: said.word[v.kind], colour: COLOUR[v.kind] })
     }
 
     // ---------- where things are ----------
@@ -317,7 +319,7 @@ export function DanceView({ view, d, offset, send }: { view: PlView; d: Dance; o
       g.font = '800 15px Karla, system-ui, sans-serif'
       g.textAlign = 'center'
       g.fillStyle = '#6b2a20'
-      g.fillText('CLAP  ·  any pad', lx + lw / 2, y + 5)
+      g.fillText(said.clap, lx + lw / 2, y + 5)
       g.globalAlpha = 1
     }
 
@@ -333,7 +335,7 @@ export function DanceView({ view, d, offset, send }: { view: PlView; d: Dance; o
         learnedFrom = patterns
         judge.learn(slaps(song, level, fixedPatterns()), seen)
       }
-      if (me) for (const s of judge.sweep(seen)) pops.push({ lane: s.lane, at: now, text: 'Missed', colour: '#e8a194' })
+      if (me) for (const s of judge.sweep(seen)) pops.push({ lane: s.lane, at: now, text: said.missed, colour: '#e8a194' })
       const bot = window.__pl?.auto
       if (me && typeof bot === 'number') {
         for (const s of judge.ahead) if (s.t <= seen && !auto.has(s)) auto.add(s), hit(s.lane, now + (Math.random() * 2 - 1) * bot)
@@ -460,7 +462,7 @@ export function DanceView({ view, d, offset, send }: { view: PlView; d: Dance; o
       if (me && judge.streak >= 5) {
         g.globalAlpha = 0.55
         label(`${judge.streak}`, lx + lw / 2, top + (line - top) * 0.3, 40, '#ffe9b5', 800)
-        label('in a row', lx + lw / 2, top + (line - top) * 0.3 + 18, 13, '#ffe9b5')
+        label(said.row, lx + lw / 2, top + (line - top) * 0.3 + 18, 13, '#ffe9b5')
         g.globalAlpha = 1
       }
       const list = me ? judge.ahead : slaps(song, 'normal', fixedPatterns())
@@ -506,7 +508,7 @@ export function DanceView({ view, d, offset, send }: { view: PlView; d: Dance; o
 
   return (
     <div className="pl-dance">
-      <canvas ref={canvas} className="pl-canvas" aria-label="Dance floor. Slap the pads in time: D, F, J, K, or the arrow keys; space claps." role="img" />
+      <canvas ref={canvas} className="pl-canvas" aria-label={t('Dance floor. Slap the pads in time: D, F, J, K, or the arrow keys; space claps.')} role="img" />
       <Words view={view} d={d} ms={ms} me={me} learnt={learnt} />
     </div>
   )
@@ -516,25 +518,25 @@ export function DanceView({ view, d, offset, send }: { view: PlView; d: Dance; o
 function Words({ view, d, ms, me, learnt }: { view: PlView; d: Dance; ms: () => number; me: string | null; learnt: number | null }) {
   const [, again] = useState(0)
   useEffect(() => {
-    const t = setInterval(() => again((n) => n + 1), 200)
-    return () => clearInterval(t)
+    const timer = setInterval(() => again((n) => n + 1), 200)
+    return () => clearInterval(timer)
   }, [])
-  const t = ms(), sh = sheet(d.song)
-  const bar = t < 0 ? null : [...sh.bars].reverse().find((b) => b.t <= t)
-  const list = standings(d, t), place = list.findIndex((l) => l.id === me)
+  const at = ms(), sh = sheet(d.song)
+  const bar = at < 0 ? null : [...sh.bars].reverse().find((b) => b.t <= at)
+  const list = standings(d, at), place = list.findIndex((l) => l.id === me)
   const f = bar && bar.fig >= 0 ? d.figs[bar.fig] : null
   const mine = !!f && f.leader === me
   const says =
-    t < 0 ? (t > -3200 ? `${Math.min(3, Math.ceil(-t / 1000))}` : sh.song.name)
-    : t > sh.ms ? 'Juchhu!'
-    : bar?.part === 'show' ? (mine ? 'Your figure! Slap anything, in time' : bar.at < 2 ? `${nameIn(view, f!.leader)} makes something up` : `Watch ${f!.leader ? nameIn(view, f!.leader) : 'the Verein'}`)
-    : bar?.part === 'watch' ? (mine ? 'Remember it. The others are watching' : 'Remember it!')
-    : bar?.part === 'copy' && bar.at < 2 ? 'Now everybody!'
+    at < 0 ? (at > -3200 ? `${Math.min(3, Math.ceil(-at / 1000))}` : sh.song.name)
+    : at > sh.ms ? 'Juchhu!'
+    : bar?.part === 'show' ? (mine ? t('Your figure! Slap anything, in time') : bar.at < 2 ? t('{name} makes something up', { name: nameIn(view, f!.leader) }) : f!.leader ? t('Watch {name}', { name: nameIn(view, f!.leader) }) : t('Watch the Verein'))
+    : bar?.part === 'watch' ? t(mine ? 'Remember it. The others are watching' : 'Remember it!')
+    : bar?.part === 'copy' && bar.at < 2 ? t('Now everybody!')
     : ''
   return (
     <>
       <div className="pl-hud">
-        <span className="pl-place">{place >= 0 ? `${place + 1}. of ${list.length}` : 'Watching'}</span>
+        <span className="pl-place">{place >= 0 ? t('{n}. of {all}', { n: place + 1, all: list.length }) : t('Watching')}</span>
         <ol>
           {list.slice(0, 3).map((l) => (
             <li key={l.id} className={l.id === me ? 'me' : ''}>
@@ -542,11 +544,11 @@ function Words({ view, d, ms, me, learnt }: { view: PlView; d: Dance; ms: () => 
             </li>
           ))}
         </ol>
-        <i style={{ width: `${Math.max(0, Math.min(100, (t / sh.ms) * 100))}%` }} />
+        <i style={{ width: `${Math.max(0, Math.min(100, (at / sh.ms) * 100))}%` }} />
       </div>
-      <p className={`pl-call ${t < 0 && t > -3200 ? 'count' : ''} ${mine ? 'mine' : ''}`} role="status">{says}</p>
-      {!awake() && <p className="pl-hush">Tap once to hear the band</p>}
-      {learnt !== null && t > sh.ms && <p className="pl-hush">{Math.abs(learnt)} ms {learnt > 0 ? 'late' : 'early'} on average. Next time this device allows for that.</p>}
+      <p className={`pl-call ${at < 0 && at > -3200 ? 'count' : ''} ${mine ? 'mine' : ''}`} role="status">{says}</p>
+      {!awake() && <p className="pl-hush">{t('Tap once to hear the band')}</p>}
+      {learnt !== null && at > sh.ms && <p className="pl-hush">{t(learnt > 0 ? '{n} ms late on average. Next time this device allows for that.' : '{n} ms early on average. Next time this device allows for that.', { n: Math.abs(learnt) })}</p>}
     </>
   )
 }

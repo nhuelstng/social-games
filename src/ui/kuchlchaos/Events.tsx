@@ -3,36 +3,40 @@
 import { type ComponentType, type PointerEvent, useEffect, useRef, useState } from 'react'
 import { INSPECTIONS } from '../../game/kuchlchaos/game'
 import type { EventView, KcIntent, KcView, Kind } from '../../game/kuchlchaos/types'
+import { t } from '../../lang'
+import { rich } from '../../lang/rich'
 import { nameOf } from '../party/kit'
 import { Inspector, Tubist } from './art'
 import { Pic } from './pics'
+import { stepText } from '../../game/kuchlchaos/controls'
 import { buzz, play } from './sound'
+import { useTongue } from './words'
 
 export const HAPPENINGS: Record<Kind, { title: string; how: string; pic: string; good: string; bad: string }> = {
   prosit: {
     title: 'Prosit!', pic: 'mass',
     how: 'All of you lift your Maß and keep it up until the last one is there.',
-    good: 'Prosit! The guests cheer', bad: '{} never lifted the Maß',
+    good: 'Prosit! The guests cheer', bad: '{names} never lifted the Maß',
   },
   band: {
     title: 'The brass band', pic: 'tuba',
     how: 'They march right through the kitchen. Hands off everything until they are gone.',
-    good: 'The band is out. Nothing broken', bad: '{} bumped into the tuba',
+    good: 'The band is out. Nothing broken', bad: '{names} bumped into the tuba',
   },
   shake: {
     title: 'Out of butter', pic: 'butter',
     how: 'Everybody churns: shake your phone, or rub the screen like mad.',
-    good: 'Fresh butter for everyone', bad: '{} did not finish churning',
+    good: 'Fresh butter for everyone', bad: '{names} did not finish churning',
   },
   steam: {
     title: 'Steamed up', pic: 'cloud',
     how: 'Someone left the lid off. Wipe your screen, the orders keep running.',
-    good: 'Clear view again', bad: '{} is still in the fog',
+    good: 'Clear view again', bad: '{names} is still in the fog',
   },
   inspector: {
     title: 'Health inspector', pic: 'paper',
     how: 'He tells only one of you what he wants to see. All of you have to set it.',
-    good: 'The inspector found nothing', bad: 'The inspector wrote down {}',
+    good: 'The inspector found nothing', bad: 'The inspector wrote down {names}',
   },
   swap: {
     title: 'Staff rotation', pic: 'chefhat',
@@ -55,7 +59,7 @@ interface Props {
 
 const names = (view: KcView, ids: string[]) => {
   const all = ids.filter((id) => id !== view.me).map((id) => nameOf(view, id))
-  return all.length > 3 ? `${all.slice(0, 3).join(', ')} and ${all.length - 3} more` : all.join(', ')
+  return all.length > 3 ? t('{names} and {n} more', { names: all.slice(0, 3).join(', '), n: all.length - 3 }) : all.join(', ')
 }
 
 function TimeLeft({ event, now }: { event: EventView; now: number }) {
@@ -96,9 +100,9 @@ function Prosit({ view, event, now, send }: Props) {
   }, []) // only once, on arrival
   const others = names(view, event.who)
   return (
-    <div className="kc-event kc-prosit" role="dialog" aria-label="Prosit">
-      <h2>Prosit!</h2>
-      <p>Hold your Maß up. All of you, at the same time!</p>
+    <div className="kc-event kc-prosit" role="dialog" aria-label={t('Prosit!')}>
+      <h2>{t('Prosit!')}</h2>
+      <p>{t('Hold your Maß up. All of you, at the same time!')}</p>
       <button
         className={`kc-lift ${up ? 'up' : ''}`}
         onPointerDown={(e) => (e.currentTarget.setPointerCapture(e.pointerId), lift(true))}
@@ -112,9 +116,9 @@ function Prosit({ view, event, now, send }: Props) {
       >
         <span className="rays" aria-hidden />
         <Pic name="mass" />
-        <b>{up ? 'Keep it up!' : 'Press and hold'}</b>
+        <b>{t(up ? 'Keep it up!' : 'Press and hold')}</b>
       </button>
-      <p className="who">{others ? `Still missing: ${others}` : up ? '' : 'Only you are missing!'}</p>
+      <p className="who">{others ? t('Still missing: {names}', { names: others }) : up ? '' : t('Only you are missing!')}</p>
       <TimeLeft event={event} now={now} />
     </div>
   )
@@ -131,19 +135,19 @@ function Band({ view, event, now, send }: Props) {
     buzz([60, 40, 60])
     send({ type: 'touch', id: event.id })
   }
-  const caught = event.who.map((id) => (id === view.me ? 'you' : nameOf(view, id)))
+  const caught = event.who.map((id) => (id === view.me ? t('you') : nameOf(view, id)))
   return (
     <div className={`kc-event kc-band ${here ? 'here' : ''}`} onPointerDown={touch}>
       <div className="sign">
-        <h2>{here ? 'Hands off!' : 'The band is coming!'}</h2>
-        <p>{here ? 'Don’t touch the screen until they are gone.' : 'Let go of everything, now.'}</p>
+        <h2>{t(here ? 'Hands off!' : 'The band is coming!')}</h2>
+        <p>{t(here ? 'Don’t touch the screen until they are gone.' : 'Let go of everything, now.')}</p>
       </div>
       <div className="march" key={hit} data-hit={hit > 0 && here}>
         {['#3c8d4f', '#d8321f', '#1f4fa3', '#3c8d4f'].map((hat, i) => (
           <Tubist key={i} hat={hat} />
         ))}
       </div>
-      {caught.length > 0 && <p className="caught">Bumped into the tuba: {caught.join(', ')}</p>}
+      {caught.length > 0 && <p className="caught">{t('Bumped into the tuba: {names}', { names: caught.join(', ') })}</p>}
       <TimeLeft event={{ ...event, from: event.live }} now={now} />
     </div>
   )
@@ -199,9 +203,9 @@ function Churn({ view, event, now, send }: Props) {
         if (e.key === ' ') (e.preventDefault(), add(0.05))
       }}
     >
-      <h2>{f >= 1 ? 'Butter!' : 'Out of butter!'}</h2>
-      <p>{f >= 1 ? 'Yours is ready.' : 'Shake your phone, or rub the screen like mad!'}</p>
-      <svg className="churn" viewBox="0 0 160 200" role="img" aria-label={`${Math.round(f * 100)} percent churned`}>
+      <h2>{t(f >= 1 ? 'Butter!' : 'Out of butter!')}</h2>
+      <p>{t(f >= 1 ? 'Yours is ready.' : 'Shake your phone, or rub the screen like mad!')}</p>
+      <svg className="churn" viewBox="0 0 160 200" role="img" aria-label={t('{n} percent churned', { n: Math.round(f * 100) })}>
         <g style={{ transform: `translateY(${f >= 1 ? 26 : Math.sin(f * 90) * 24}px)` }}>
           <path d="M75 4 H85 V120 H75Z" fill="#8a5729" />
           <path d="M58 4 H102 V14 H58Z" fill="#8a5729" />
@@ -217,7 +221,7 @@ function Churn({ view, event, now, send }: Props) {
         <path d="M31 92 H129 L130.5 104 H29.5Z M23 160 H137 L138.5 172 H21.5Z" fill="#2a1710" />
         <path d="M28 58 H132 V70 H28Z" fill="#8a5729" />
       </svg>
-      <p className="who">{f >= 1 ? (others ? `Still churning: ${others}` : '') : `${Math.round(f * 100)}%`}</p>
+      <p className="who">{f >= 1 ? (others ? t('Still churning: {names}', { names: others }) : '') : `${Math.round(f * 100)}%`}</p>
       <TimeLeft event={event} now={now} />
     </div>
   )
@@ -288,7 +292,7 @@ function Fog({ view, event, now, send }: Props) {
     const others = names(view, event.who)
     return others ? (
       <div className="kc-echo wait" role="status">
-        Still wiping: {others}
+        {t('Still wiping: {names}', { names: others })}
       </div>
     ) : null
   }
@@ -321,8 +325,8 @@ function Fog({ view, event, now, send }: Props) {
       <canvas ref={canvas} />
       {f < 0.3 && (
         <div className="scrawl">
-          <h2>Wipe!</h2>
-          <p>Your screen is steamed up. Rub it clear.</p>
+          <h2>{t('Wipe!')}</h2>
+          <p>{t('Your screen is steamed up. Rub it clear.')}</p>
         </div>
       )}
       <TimeLeft event={event} now={now} />
@@ -331,27 +335,30 @@ function Fog({ view, event, now, send }: Props) {
 }
 
 function Inspection({ view, event, now, send }: Props) {
-  const { name, steps } = INSPECTIONS[event.theme]
+  // He speaks the language of the kitchen: what he wants has to be told to the others.
+  const { tongue, sung } = useTongue()
+  const check = INSPECTIONS[event.theme], name = sung(check.name), steps = check.steps.map((_, i) => sung(stepText(check, i)))
+  const thing = tongue === 'en' ? name.toLowerCase() : name
   const told = event.want !== null
   const [mine, setMine] = useState(event.mySet)
   const right = told && mine === event.want
   return (
-    <div className="kc-event kc-check" role="dialog" aria-label="Health inspector">
+    <div className="kc-event kc-check" role="dialog" aria-label={t('Health inspector')}>
       <div className="top">
         <Inspector />
         <div>
-          <h2>Health inspector!</h2>
+          <h2>{t('Health inspector!')}</h2>
           {told ? (
             <p>
-              He told only you. Tell them all: <b className="wish">{name}: {steps[event.want!]}</b>
+              {rich('He told only you. Tell them all: {wish}', { wish: <b className="wish">{name}: {steps[event.want!]}</b> })}
             </p>
           ) : (
-            <p>He told one of you what he wants to see. Listen, and set your {name.toLowerCase()}.</p>
+            <p>{t('He told one of you what he wants to see. Listen, and set your {thing}.', { thing })}</p>
           )}
         </div>
       </div>
-      <h3>Your {name.toLowerCase()}</h3>
-      <div className="options" role="radiogroup" aria-label={`Your ${name}`}>
+      <h3>{t('Your {thing}', { thing })}</h3>
+      <div className="options" role="radiogroup" aria-label={t('Your {thing}', { thing: name })}>
         {steps.map((x, i) => (
           <button
             key={x}
@@ -368,14 +375,14 @@ function Inspection({ view, event, now, send }: Props) {
         <ul className="crew">
           {event.set!.map(([id, v]) => (
             <li key={id} className={v === event.want ? 'ok' : ''}>
-              <span>{id === view.me ? 'You' : nameOf(view, id)}</span> {v === event.want ? '✓ right' : steps[v]}
+              <span>{id === view.me ? t('You') : nameOf(view, id)}</span> {v === event.want ? t('✓ right') : steps[v]}
             </li>
           ))}
         </ul>
       ) : (
-        <p className="who">Ask who knows it!</p>
+        <p className="who">{t('Ask who knows it!')}</p>
       )}
-      {told && right && event.who.length > 0 && <p className="who">Louder! {names(view, event.who)} got it wrong.</p>}
+      {told && right && event.who.length > 0 && <p className="who">{t('Louder! {names} got it wrong.', { names: names(view, event.who) })}</p>}
       <TimeLeft event={event} now={now} />
     </div>
   )
@@ -387,8 +394,8 @@ function Swap() {
       <div className="sign">
         <Pic name="chefhat" />
         <div>
-          <h2>Staff rotation!</h2>
-          <p>Everybody has the next one’s panel now. Have a look.</p>
+          <h2>{t('Staff rotation!')}</h2>
+          <p>{t('Everybody has the next one’s panel now. Have a look.')}</p>
         </div>
       </div>
     </div>

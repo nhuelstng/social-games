@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { t } from '../../lang'
+import { rich } from '../../lang/rich'
 import { cratesOf, MINUTES, PER_SIDE, SIZES, TEAMS, thievesOf, winnerOf } from '../../game/maibaum/game'
 import { MAPS } from '../../game/maibaum/maps'
 import type { Crew, Deeds, Match, MbIntent, MbView, NightResult, Team } from '../../game/maibaum/types'
@@ -36,7 +38,7 @@ export default function MbRoom(props: GameRoomProps) {
       game="maibaum"
       className={(v) => `mb-room mb-in-${v?.match?.phase ?? 'lobby'}`}
       backdrop={(v) => v?.match?.phase !== 'night' && <Hill />}
-      where={(v) => v.match && `night ${v.match.night + 1} of 2`}
+      where={(v) => v.match && t('night {n} of 2', { n: v.match.night + 1 })}
       rules={<Rules />}
     >
       {({ view, send, now }) => {
@@ -60,7 +62,7 @@ function SoundSwitch() {
   return (
     <button className="mb-switch" role="switch" aria-checked={!muted} onClick={sound.toggle}>
       <i />
-      Sound on this device
+      {t('Sound on this device')}
     </button>
   )
 }
@@ -70,25 +72,25 @@ function NightMenu({ code, host, send, onClose, onLeave }: GameRoomProps & { hos
   return (
     <div className="sheet-backdrop" onClick={onClose}>
       <div className="sheet mb-sheet" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
-        <h3>Room {code}</h3>
+        <h3>{t('Room {code}', { code })}</h3>
         <button className="btn primary" onClick={onClose}>
-          Back into the night
+          {t('Back into the night')}
         </button>
         <details>
-          <summary>How to play</summary>
+          <summary>{t('How to play')}</summary>
           <div className="pt-rules"><Rules /></div>
         </details>
         <SoundSwitch />
         <StickSide />
         {host && (
           <button className="btn small" onClick={() => (sure ? (onClose(), send({ type: 'skip' })) : setSure(true))}>
-            {sure ? 'Yes, end this night for everybody' : 'End the night now'}
+            {t(sure ? 'Yes, end this night for everybody' : 'End the night now')}
           </button>
         )}
         <button className="btn ghost" onClick={onLeave}>
-          {host ? 'Close the room for everyone' : 'Leave the room'}
+          {t(host ? 'Close the room for everyone' : 'Leave the room')}
         </button>
-        {!host && <p>The computer carries on for you. Come back with the same code.</p>}
+        {!host && <p>{t('The computer carries on for you. Come back with the same code.')}</p>}
       </div>
     </div>
   )
@@ -97,40 +99,40 @@ function NightMenu({ code, host, send, onClose, onLeave }: GameRoomProps & { hos
 function Lobby({ view, send, detour }: { view: MbView; send: (i: MbIntent) => void; detour?: boolean }) {
   const host = isHost(view), s = view.settings, map = MAPS.find((m) => m.id === s.map)
   const set = (settings: Partial<MbView['settings']>) => send({ type: 'settings', settings })
-  const of = (t: Team | null) => view.players.filter((p) => (Object.hasOwn(view.villages, p.id) ? view.villages[p.id] : null) === t)
+  const of = (team: Team | null) => view.players.filter((p) => (Object.hasOwn(view.villages, p.id) ? view.villages[p.id] : null) === team)
   const nobody = of(null), mine = Object.hasOwn(view.villages, view.me) ? view.villages[view.me] : null
   return (
-    <PartyLobby view={view} min={1} start="Into the night" send={send as Parameters<typeof PartyLobby>[0]['send']}>
+    <PartyLobby view={view} min={1} start={t('Into the night')} send={send as Parameters<typeof PartyLobby>[0]['send']}>
       {detour && <NoDirect />}
-      <p className="label">Where do you belong?</p>
+      <p className="label">{t('Where do you belong?')}</p>
       <div className="mb-teams">
-        {([0, 1] as const).map((t) => (
-          <button key={t} className={`mb-team t${t} ${mine === t ? 'on' : ''}`} aria-pressed={mine === t} disabled={mine !== t && of(t).length >= PER_SIDE} onClick={() => send({ type: 'village', team: t })}>
-            <b>{TEAMS[t]}</b>
-            <span>{of(t).map((p) => p.name).join(', ') || 'Tap to join'}</span>
+        {([0, 1] as const).map((team) => (
+          <button key={team} className={`mb-team t${team} ${mine === team ? 'on' : ''}`} aria-pressed={mine === team} disabled={mine !== team && of(team).length >= PER_SIDE} onClick={() => send({ type: 'village', team })}>
+            <b>{TEAMS[team]}</b>
+            <span>{of(team).map((p) => p.name).join(', ') || t('Tap to join')}</span>
           </button>
         ))}
       </div>
       <p className="mb-about">
-        {nobody.length ? `${nobody.map((p) => p.name).join(', ')} will be placed where people are missing. ` : ''}Neighbours from the computer fill up both villages. All of you in one village? Then you play together against them.
+        {nobody.length ? `${t('{names} will be placed where people are missing.', { names: nobody.map((p) => p.name).join(', ') })} ` : ''}{t('Neighbours from the computer fill up both villages. All of you in one village? Then you play together against them.')}
       </p>
-      <p className="label">Which village?</p>
-      <div className="mb-maps" role="radiogroup" aria-label="Village">
+      <p className="label">{t('Which village?')}</p>
+      <div className="mb-maps" role="radiogroup" aria-label={t('Village')}>
         {MAPS.map((m) => (
           <button key={m.id} role="radio" aria-checked={m.id === s.map} className={m.id === s.map ? 'on' : ''} disabled={!host} onClick={() => set({ map: m.id })}>
             <Plan id={m.id} />
             <b>{m.name}</b>
-            <small>{{ simple: 'Easy to get around', medium: 'With a brook', hard: 'Tight corners' }[m.level]}</small>
+            <small>{t(LEVEL[m.level])}</small>
           </button>
         ))}
       </div>
-      <p className="mb-about">{map?.about}</p>
-      <Choice label="People per village" value={s.size} options={SIZES.map((n) => [n, String(n)] as const)} disabled={!host} onPick={(size) => set({ size })} />
-      <Choice label="Length of a night" value={s.minutes} options={MINUTES.map((n) => [n, `${n} min`] as const)} disabled={!host} onPick={(minutes) => set({ minutes })} />
+      <p className="mb-about">{map && t(map.about)}</p>
+      <Choice label={t('People per village')} value={s.size} options={SIZES.map((n) => [n, String(n)] as const)} disabled={!host} onPick={(size) => set({ size })} />
+      <Choice label={t('Length of a night')} value={s.minutes} options={MINUTES.map((n) => [n, t('{n} min', { n })] as const)} disabled={!host} onPick={(minutes) => set({ minutes })} />
       <SoundSwitch />
       {(view.wins[0] > 0 || view.wins[1] > 0) && (
         <p className="mb-about">
-          Won so far: {TEAMS[0]} <b>{view.wins[0]}</b>, {TEAMS[1]} <b>{view.wins[1]}</b>
+          {rich('Won so far: {one} <b>{n}</b>, {two} <b>{m}</b>', { one: TEAMS[0], n: view.wins[0], two: TEAMS[1], m: view.wins[1] })}
         </p>
       )}
     </PartyLobby>
@@ -141,21 +143,24 @@ function Lobby({ view, send, detour }: { view: MbView; send: (i: MbIntent) => vo
 function Asleep({ m, now }: { m: Match; now: number }) {
   return (
     <div className="content center">
-      <h2>They are out there right now</h2>
-      <p className="lede">Both villages are complete tonight. As soon as a place is free, or in the next match, you are in.</p>
+      <h2>{t('They are out there right now')}</h2>
+      <p className="lede">{t('Both villages are complete tonight. As soon as a place is free, or in the next match, you are in.')}</p>
       <p className="mb-left">{formatClock(Math.max(0, m.endsAt - now))}</p>
-      <p className="label">until dawn</p>
+      <p className="label">{t('until dawn')}</p>
     </div>
   )
 }
 
-const AWARDS: [keyof Deeds, string, (n: number) => string, number][] = [
-  ['saved', 'Guardian of the pole', (n) => `saved it ${n === 1 ? 'once' : `${n} times`}`, 1],
-  ['tickled', 'Quick fingers', (n) => `tickled ${n} ${n === 1 ? 'watchman' : 'watchmen'} off the pole`, 1],
-  ['caught', 'Long arm', (n) => `caught ${n} ${n === 1 ? 'thief' : 'thieves'}`, 1],
-  ['carried', 'Strong shoulder', (n) => `carried it for ${n} m`, 3],
-  ['noise', 'Alarm bell', (n) => `woke half the village ${n === 1 ? 'once' : `${n} times`}`, 1],
+/** Deed, title, what they did, how much of it is worth a title. */
+export const AWARDS: [keyof Deeds, string, (n: number) => string, number][] = [
+  ['saved', 'Guardian of the pole', (n) => t(n === 1 ? 'saved it once' : 'saved it {n} times', { n }), 1],
+  ['tickled', 'Quick fingers', (n) => t(n === 1 ? 'tickled {n} watchman off the pole' : 'tickled {n} watchmen off the pole', { n }), 1],
+  ['caught', 'Long arm', (n) => t(n === 1 ? 'caught {n} thief' : 'caught {n} thieves', { n }), 1],
+  ['carried', 'Strong shoulder', (n) => t('carried it for {n} m', { n }), 3],
+  ['noise', 'Alarm bell', (n) => t(n === 1 ? 'woke half the village once' : 'woke half the village {n} times', { n }), 1],
 ]
+/** What a village is like to walk through. */
+export const LEVEL = { simple: 'Easy to get around', medium: 'With a brook', hard: 'Tight corners' }
 /** Each title goes to whoever did it most; nobody gets a second while somebody has none. */
 function awards(m: Match, r: NightResult) {
   const out: { crew: Crew; title: string; what: string }[] = []
@@ -171,42 +176,42 @@ function Dawn({ view, m, send }: { view: MbView; m: Match; send: (i: MbIntent) =
   const mine = m.crew.find((c) => c.id === view.me)?.team
   useEffect(() => {
     sound.play('dawn')
-    const t = setTimeout(() => sound.play(final && winner !== null && winner !== mine ? 'lost' : 'stolen', 0.8), 1100)
-    return () => clearTimeout(t)
+    const timer = setTimeout(() => sound.play(final && winner !== null && winner !== mine ? 'lost' : 'stolen', 0.8), 1100)
+    return () => clearTimeout(timer)
   }, [])
   const story = r.stolen
-    ? `${TEAMS[thieves]} carried the pole over the border after ${formatClock(r.secs * 1000)}.`
+    ? t('{village} carried the pole over the border after {time}.', { village: TEAMS[thieves], time: formatClock(r.secs * 1000) })
     : r.far > 24
-      ? `${TEAMS[thieves]} got it ${r.far} percent of the way. The rest of the beer stays where it is.`
-      : `${TEAMS[thieves]} hardly moved it. ${TEAMS[1 - thieves]} slept badly for nothing.`
+      ? t('{village} got it {n} percent of the way. The rest of the beer stays where it is.', { village: TEAMS[thieves], n: r.far })
+      : t('{thieves} hardly moved it. {watch} slept badly for nothing.', { thieves: TEAMS[thieves], watch: TEAMS[1 - thieves] })
   return (
     <>
       <div className="content center mb-dawn">
-        <h2>{final ? (winner === null ? 'Even. Drink it together' : `${TEAMS[winner]} wins!`) : r.stolen ? 'Stolen!' : 'The pole stays home'}</h2>
+        <h2>{final ? (winner === null ? t('Even. Drink it together') : t('{village} wins!', { village: TEAMS[winner] })) : t(r.stolen ? 'Stolen!' : 'The pole stays home')}</h2>
         <p className="lede">{story}</p>
         <div className="mb-stacks">
-          {([0, 1] as const).map((t) => {
-            const n = cratesOf(m, t), done = m.results[t === m.first ? 0 : 1] !== null
+          {([0, 1] as const).map((team) => {
+            const n = cratesOf(m, team), done = m.results[team === m.first ? 0 : 1] !== null
             return (
-              <section key={t} className={`t${t} ${final && winner === t ? 'won' : ''}`} aria-label={`${TEAMS[t]}: ${done ? `${n} crates` : 'still to come'}`}>
+              <section key={team} className={`t${team} ${final && winner === team ? 'won' : ''}`} aria-label={`${TEAMS[team]}: ${done ? t('{n} crates', { n }) : t('still to come')}`}>
                 <div className="mb-stack">
                   {done ? (
-                    n ? Array.from({ length: n }, (_, i) => <span key={i} style={{ animationDelay: `${(t === thieves ? 0.5 : 0) + i * 0.06}s` }}><Crate /></span>) : <Crate empty />
+                    n ? Array.from({ length: n }, (_, i) => <span key={i} style={{ animationDelay: `${(team === thieves ? 0.5 : 0) + i * 0.06}s` }}><Crate /></span>) : <Crate empty />
                   ) : (
-                    <em>steals tonight</em>
+                    <em>{t('steals tonight')}</em>
                   )}
                 </div>
                 <b>{done ? n : '?'}</b>
-                <span>{TEAMS[t]}</span>
+                <span>{TEAMS[team]}</span>
               </section>
             )
           })}
         </div>
         <p className="mb-tally">
           {[
-            r.caught ? `${r.caught} ${r.caught === 1 ? 'thief' : 'thieves'} caught` : 'Nobody caught',
-            r.saves && `pole saved ${r.saves === 1 ? 'once' : `${r.saves} times`}`,
-            r.mess && `${r.mess} ${r.mess === 1 ? 'thing' : 'things'} woken up or knocked over`,
+            r.caught ? t(r.caught === 1 ? '{n} thief caught' : '{n} thieves caught', { n: r.caught }) : t('Nobody caught'),
+            r.saves && t(r.saves === 1 ? 'pole saved once' : 'pole saved {n} times', { n: r.saves }),
+            r.mess && t(r.mess === 1 ? '{n} thing woken up or knocked over' : '{n} things woken up or knocked over', { n: r.mess }),
           ].filter(Boolean).join(', ')}
         </p>
         <ul className="mb-awards">
@@ -214,10 +219,10 @@ function Dawn({ view, m, send }: { view: MbView; m: Match; send: (i: MbIntent) =
             <li key={crew.slot} className={`t${crew.team}`}>
               <b>
                 {crew.name}
-                {crew.id === view.me && ' (you)'}
+                {crew.id === view.me && ` (${t('you')})`}
               </b>
               <span>
-                {title}: {what}
+                {t(title)}: {what}
               </span>
             </li>
           ))}
@@ -228,19 +233,19 @@ function Dawn({ view, m, send }: { view: MbView; m: Match; send: (i: MbIntent) =
           final ? (
             <>
               <button className="btn primary" disabled={!settled} onClick={() => send({ type: 'start' })}>
-                Two more nights
+                {t('Two more nights')}
               </button>
               <button className="btn ghost" disabled={!settled} onClick={() => send({ type: 'lobby' })}>
-                Another village
+                {t('Another village')}
               </button>
             </>
           ) : (
             <button className="btn primary" disabled={!settled} onClick={() => send({ type: 'next' })}>
-              Now {TEAMS[1 - thieves]} steals
+              {t('Now {village} steals', { village: TEAMS[1 - thieves] })}
             </button>
           )
         ) : (
-          <p className="waiting">Waiting for {nameOf(view, view.hostId)} to go on…</p>
+          <p className="waiting">{t('Waiting for {name} to go on…', { name: nameOf(view, view.hostId) })}</p>
         )}
       </div>
     </>

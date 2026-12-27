@@ -1,9 +1,11 @@
 // Cards in all sizes, and the sheet that shows one up close.
 import type { ReactNode } from 'react'
-import { ABILITY, type Ability, card, doing, type Kind, ROWS, VEREIN, type VereinId } from '../../game/gwand/cards'
+import { ABILITY, type Ability, card, type CardDef, type Kind, ROWS, VEREIN, type VereinId } from '../../game/gwand/cards'
 import type { Held, Unit } from '../../game/gwand/rules'
+import { lang, t } from '../../lang'
 import { Crest, RowIcon } from './art'
 import { Portrait } from './people'
+import { does } from './talk'
 
 const SIGN: Record<Ability, ReactNode> = {
   spy: <path d="M2 10C6 4 14 4 18 10 14 16 6 16 2 10ZM10 7A3 3 0 1 0 10 13 3 3 0 0 0 10 7Z" fillRule="evenodd" />,
@@ -19,7 +21,7 @@ export const Glyph = ({ a }: { a: Ability }) => (
   </svg>
 )
 
-const KIND: Record<Exclude<Kind, 'guest'>, string> = {
+export const KIND: Record<Exclude<Kind, 'guest'>, string> = {
   weather: 'Weather', clear: 'Weather', prosit: 'Song', watschn: 'Trouble', brotzeit: 'Snack', roast: 'Speech',
 }
 
@@ -39,30 +41,31 @@ export function CardFace({ c, value, roasted }: { c: string; value?: number; roa
 
 export function label(c: string, value?: number): string {
   const d = card(c)
-  if (d.kind !== 'guest') return `${d.name}, ${KIND[d.kind].toLowerCase()}`
-  return `${d.name}, ${value ?? d.power}, ${d.rows.map((r) => ROWS[r]).join(' or ')}${d.star ? ', Prominenz' : ''}${d.ability ? `, ${ABILITY[d.ability].name}` : ''}`
+  if (d.kind !== 'guest') return `${t(d.name)}, ${lang === 'en' ? KIND[d.kind].toLowerCase() : t(KIND[d.kind])}`
+  return [t(d.name), value ?? d.power, seats(d), d.star && t('Prominenz'), d.ability && t(ABILITY[d.ability].name)].filter((x) => x !== false && x !== undefined).join(', ')
 }
+const seats = (d: CardDef) => (d.rows.length > 1 ? t('{one} or {two}', { one: t(ROWS[d.rows[0]]), two: t(ROWS[d.rows[1]]) }) : t(ROWS[d.rows[0]]))
 
 /** Where it sits and what kind of card it is, in one line. */
 export function Where({ c }: { c: string }) {
   const d = card(c)
   return (
     <span className="gw-where">
-      {d.star && <em>Prominenz</em>}
+      {d.star && <em>{t('Prominenz')}</em>}
       {d.kind === 'guest' ? (
         <span>
           {d.rows.map((r) => (
             <RowIcon key={r} r={r} />
           ))}
-          {d.rows.map((r) => ROWS[r]).join(' or ')}
+          {seats(d)}
         </span>
       ) : (
-        <span>{KIND[d.kind]}</span>
+        <span>{t(KIND[d.kind])}</span>
       )}
       {d.ability && (
         <span>
           <Glyph a={d.ability} />
-          {ABILITY[d.ability].name}
+          {t(ABILITY[d.ability].name)}
         </span>
       )}
     </span>
@@ -96,18 +99,18 @@ export function Strip({ cards, onPick, className = '', on, values, off }: {
 /** One card up close. */
 export function CardSheet({ c, value, note, onClose }: { c: string; value?: number; note?: string; onClose: () => void }) {
   const d = card(c)
-  const does = doing(d)
+  const what = does(d)
   return (
     <div className="sheet-backdrop" onClick={onClose}>
-      <div className="gw-close" role="dialog" aria-modal="true" aria-label={d.name} onClick={(e) => e.stopPropagation()}>
+      <div className="gw-close" role="dialog" aria-modal="true" aria-label={t(d.name)} onClick={(e) => e.stopPropagation()}>
         <CardFace c={c} value={value} />
-        <h3>{d.name}</h3>
+        <h3>{t(d.name)}</h3>
         <Where c={c} />
-        {does && <p>{does}</p>}
+        {what && <p>{what}</p>}
         {note && <p>{note}</p>}
-        <p className="gw-line">{d.line}</p>
+        <p className="gw-line">{t(d.line)}</p>
         <button className="btn small" onClick={onClose}>
-          Close
+          {t('Close')}
         </button>
       </div>
     </div>
@@ -119,30 +122,30 @@ export function DeckSheet({ id, onClose, onCard }: { id: VereinId; onClose: () =
   const v = VEREIN[id]
   return (
     <div className="sheet-backdrop" onClick={onClose}>
-      <div className="sheet gw-deck" role="dialog" aria-modal="true" aria-label={`${v.name}, all cards`} onClick={(e) => e.stopPropagation()}>
+      <div className="sheet gw-deck" role="dialog" aria-modal="true" aria-label={t('{club}, all cards', { club: t(v.name) })} onClick={(e) => e.stopPropagation()}>
         <header>
           <Crest id={id} size={44} />
-          <h3>{v.name}</h3>
+          <h3>{t(v.name)}</h3>
         </header>
         <p>
-          <b>Always:</b> {v.power}
+          <b>{t('Always:')}</b> {t(v.power)}
         </p>
         <p>
-          <b>{v.leader.name}, once:</b> {v.leader.does}
+          <b>{t('{leader}, once:', { leader: t(v.leader.name) })}</b> {t(v.leader.does)}
         </p>
         <ul>
           {Object.entries(v.deck).map(([c, n]) => (
             <li key={c}>
-              <button onClick={() => onCard(c)} aria-label={`${n > 1 ? `${n} times ` : ''}${label(c)}`}>
+              <button onClick={() => onCard(c)} aria-label={n > 1 ? t('{n} times {card}', { n, card: label(c) }) : label(c)}>
                 <CardFace c={c} />
-                <span>{card(c).name}</span>
+                <span>{t(card(c).name)}</span>
                 {n > 1 && <b>×{n}</b>}
               </button>
             </li>
           ))}
         </ul>
         <button className="btn primary" onClick={onClose}>
-          Close
+          {t('Close')}
         </button>
       </div>
     </div>

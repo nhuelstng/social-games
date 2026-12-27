@@ -1,12 +1,14 @@
 import { useEffect, useLayoutEffect } from 'react'
 import type { SeatIntent } from '../../game/party/party'
-import { type Cat, CATS, type SchmarrnIntent, type SchmarrnView } from '../../game/schmarrn/game'
+import { type Cat, CATS, langOf, type SchmarrnIntent, type SchmarrnView } from '../../game/schmarrn/game'
+import { lang, LANGS, t } from '../../lang'
 import { Choice, isHost, nameOf, PartyLobby } from '../party/kit'
 import { PartyRoom, type PartyScreen } from '../party/PartyRoom'
 import type { GameRoomProps } from '../Room'
 import { Zenzi } from './art'
 import { CAT } from './bits'
-import { remember, seen } from './memory'
+import { light, questionsIn } from './decks'
+import { remember } from './memory'
 import { Pick, Write } from './Play'
 import { Reveal } from './Reveal'
 import { Podium, Score } from './Score'
@@ -34,7 +36,7 @@ export default function SchmarrnRoom(props: GameRoomProps) {
           <div className="sm-cloth" />
         </div>
       }
-      where={(v) => v.match && (v.match.phase === 'podium' ? 'the bill' : v.match.double ? 'last question' : `question ${v.match.n} of ${v.match.of}`)}
+      where={(v) => v.match && (v.match.phase === 'podium' ? t('the bill') : v.match.double ? t('last question') : t('question {n} of {of}', { n: v.match.n, of: v.match.of }))}
       art={<Zenzi size={150} ladle mood="wow" />}
       rules={<Rules />}
     >
@@ -71,32 +73,44 @@ function Phase(s: Screen) {
 function Lobby({ view, send }: Screen) {
   const host = isHost(view)
   const { cats, rounds, write, pick } = view.settings
+  const spoken = langOf(view.settings)
   const set = (settings: Partial<SchmarrnView['settings']>) => send({ type: 'settings', settings })
+  // The questions start out in the language of the host's phone, and follow it until somebody chooses.
+  useEffect(() => {
+    if (host && view.settings.phone !== lang) set({ phone: lang })
+  }, [])
+  // So that nobody waits for them later.
+  useEffect(() => {
+    if (host) void questionsIn(spoken)
+  }, [host, spoken])
   const toggle = (c: Cat) => {
     const next = cats.includes(c) ? cats.filter((x) => x !== c) : [...cats, c]
     if (next.length) set({ cats: next })
   }
   return (
-    <PartyLobby view={view} min={3} send={(i) => send(i.type === 'start' ? { type: 'start', seen: seen() } : i)} start="Light the stove">
+    <PartyLobby view={view} min={3} send={(i) => (i.type === 'start' ? void light(view.settings, send) : send(i))} start={t('Light the stove')}>
       <div className="sm-lobby-zenzi">
         <Zenzi size={92} ladle />
         <p className="sm-says">
-          {host ? 'What are we cooking tonight? Tap what goes into the pan.' : `${nameOf(view, view.hostId)} picks the menu. You practise a straight face.`}
+          {host
+            ? t('What are we cooking tonight? Tap what goes into the pan.')
+            : t('{name} picks the menu. You practise a straight face.', { name: nameOf(view, view.hostId) })}
         </p>
       </div>
-      <p className="label">Questions</p>
-      <div className="sm-cats" role="group" aria-label="Questions">
+      <p className="label">{t('Questions')}</p>
+      <div className="sm-cats" role="group" aria-label={t('Questions')}>
         {CATS.map((c) => (
           <button key={c} className={`sm-cat ${cats.includes(c) ? 'on' : ''}`} aria-pressed={cats.includes(c)} disabled={!host} onClick={() => toggle(c)}>
-            <b>{CAT[c].name}</b>
-            <span>{CAT[c].about}</span>
+            <b>{t(CAT[c].name)}</b>
+            <span>{t(CAT[c].about)}</span>
             <i aria-hidden>{cats.includes(c) ? '✓' : ''}</i>
           </button>
         ))}
       </div>
-      <Choice label="How many" value={rounds} disabled={!host} onPick={(v) => set({ rounds: v })} options={[[4, '4'], [6, '6'], [8, '8'], [12, '12']]} />
-      <Choice label="Time to write a lie" value={write} disabled={!host} onPick={(v) => set({ write: v })} options={[[45, '45 s'], [75, '75 s'], [120, '2 min']]} />
-      <Choice label="Time to choose" value={pick} disabled={!host} onPick={(v) => set({ pick: v })} options={[[20, '20 s'], [35, '35 s'], [60, '1 min']]} />
+      <Choice label={t('Language of the questions')} value={spoken} disabled={!host} onPick={(v) => set({ lang: v })} options={LANGS.map((l) => [l.id, l.name])} />
+      <Choice label={t('How many')} value={rounds} disabled={!host} onPick={(v) => set({ rounds: v })} options={[[4, '4'], [6, '6'], [8, '8'], [12, '12']]} />
+      <Choice label={t('Time to write a lie')} value={write} disabled={!host} onPick={(v) => set({ write: v })} options={[[45, t('{n} s', { n: 45 })], [75, t('{n} s', { n: 75 })], [120, t('{n} min', { n: 2 })]]} />
+      <Choice label={t('Time to choose')} value={pick} disabled={!host} onPick={(v) => set({ pick: v })} options={[[20, t('{n} s', { n: 20 })], [35, t('{n} s', { n: 35 })], [60, t('{n} min', { n: 1 })]]} />
     </PartyLobby>
   )
 }

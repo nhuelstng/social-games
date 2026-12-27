@@ -73,7 +73,7 @@ function open(s: BzState, env: Env): BzState {
   return { ...s, run: { ...r, phase: 'night', startAt: env.now + OPENING_MS, endsAt: 0, bars: openUp(planned, r.occasion, r.stools, env.rng, SPERRSTUND) } }
 }
 
-const TOLD: Record<string, string> = {
+export const TOLD: Record<string, string> = {
   rumour: 'Somebody said you water down the beer.',
   report: 'Somebody had a word with the neighbour.',
   send: 'Somebody sent you Kare.',

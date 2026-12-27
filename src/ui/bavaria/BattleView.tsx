@@ -1,5 +1,7 @@
 // A battle on this device: picture, picking and sending, and everything around the edge.
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { t } from '../../lang'
+import { rich } from '../../lang/rich'
 import { LOCAL_MODE } from '../../app/store'
 import { BattleRuntime } from '../../game/bavaria/battle'
 import { plan } from '../../game/bavaria/bot'
@@ -16,6 +18,7 @@ import { isHost } from '../party/kit'
 import type { GameRoomProps } from '../Room'
 import { advice } from './advice'
 import { Arms, Icon, type IconName, PowerIcon } from './art'
+import { sideName } from './names'
 import { Rules } from './rules'
 import { Hands } from './input'
 import { LittleMap } from './LittleMap'
@@ -179,51 +182,51 @@ export function BattleView({ room, view, run, menu, onMenu }: { room: GameRoomPr
           case 'fall':
             if (now.current.picked[0] === e.id) pick([])
             if (loud(e.x, e.y) > 0.05 || mine) sound.crack()
-            if (mine) say({ text: `Lost: ${BUILDINGS[e.k].name}`, bad: true, at: e })
+            if (mine) say({ text: t('Lost: {what}', { what: t(BUILDINGS[e.k].name) }), bad: true, at: e })
             return
           case 'built':
             if (e.k === 'wunder') {
-              call(mine ? 'Your wonder stands!' : `${who!.name} finished a wonder!`)
-              say({ text: `${PEOPLES[who!.people].wonder} has to stand for ${WONDER_S / 60} minutes`, bad: !mine, at: e })
+              call(mine ? t('Your wonder stands!') : t('{name} finished a wonder!', { name: sideName(who!) }))
+              say({ text: t('{wonder} has to stand for {n} minutes', { wonder: t(PEOPLES[who!.people].wonder), n: WONDER_S / 60 }), bad: !mine, at: e })
               return sound.lap(true)
             }
-            if (mine) say({ text: `Finished: ${BUILDINGS[e.k].name}`, at: e }), sound.fence()
+            if (mine) say({ text: t('Finished: {what}', { what: t(BUILDINGS[e.k].name) }), at: e }), sound.fence()
             return
           case 'raised': {
             if (!mine) return
             const c = UNITS[e.k].cls
-            if (c === 'myth') return call(`${UNITS[e.k].name}!`), sound.voice(e.k === 'wolpertinger' ? 'wolpi' : e.k === 'krampus' ? 'kramperl' : e.k === 'habergeiss' ? 'mankei' : 'zenzi')
+            if (c === 'myth') return call(`${t(UNITS[e.k].name)}!`), sound.voice(e.k === 'wolpertinger' ? 'wolpi' : e.k === 'krampus' ? 'kramperl' : e.k === 'habergeiss' ? 'mankei' : 'zenzi')
             return e.k === 'dackl' ? sound.bark(0.6) : c === 'horse' ? sound.hop() : sound.tick()
           }
           case 'age':
-            if (mine) return call(AGES[e.age - 1].name), sound.lap(true)
-            return say({ text: `${who!.name} reached the ${AGES[e.age - 1].name}` })
+            if (mine) return call(t(AGES[e.age - 1].name)), sound.lap(true)
+            return say({ text: t('{name} reached the {age}', { name: sideName(who!), age: t(AGES[e.age - 1].name) }) })
           case 'tech':
-            return mine ? (say({ text: `${TECHS[e.k].name}, level ${e.level}` }), sound.gotItem()) : undefined
+            return mine ? (say({ text: t('{tech}, level {n}', { tech: t(TECHS[e.k].name), n: e.level }) }), sound.gotItem()) : undefined
           case 'beds':
-            return mine ? say({ text: 'No beds left: build a farmhouse', bad: true }) : undefined
+            return mine ? say({ text: t('No beds left: build a farmhouse'), bad: true }) : undefined
           case 'raid':
             if (!mine) return
-            say({ text: 'We are under attack!', bad: true, at: e })
+            say({ text: t('We are under attack!'), bad: true, at: e })
             navigator.vibrate?.(80)
             return sound.clang(0.8)
           case 'power': {
             const near = loud(e.x, e.y) > 0 || mine
             if (!near) return
-            call(POWERS[e.k].name)
+            call(t(POWERS[e.k].name))
             if (e.k === 'freibier') return sound.prost()
             if (e.k === 'lawine') return sound.whoosh(true), sound.boom()
-            if (e.k === 'wolfauslassen') return [0, 160, 320, 480].forEach((t, i) => setTimeout(() => sound.bell(((i % 3) + 1) as 1 | 2 | 3), t))
+            if (e.k === 'wolfauslassen') return [0, 160, 320, 480].forEach((ms, i) => setTimeout(() => sound.bell(((i % 3) + 1) as 1 | 2 | 3), ms))
             if (e.k === 'schnuerlregen') return sound.gust()
             if (e.k === 'kernoel') return sound.squelch()
             if (e.k === 'fugger') return sound.gotItem()
             return sound.cheer()
           }
           case 'shrine':
-            return mine ? (say({ text: 'The shrine is yours. It will tell you stories.', at: e }), sound.bell(2)) : undefined
+            return mine ? (say({ text: t('The shrine is yours. It will tell you stories.'), at: e }), sound.bell(2)) : undefined
           case 'out':
-            if (mine) return call('Your village has fallen'), sound.finish(5)
-            return call(`${who!.name} is out`), sound.cheer()
+            if (mine) return call(t('Your village has fallen')), sound.finish(5)
+            return call(t('{name} is out', { name: sideName(who!) })), sound.cheer()
         }
       }
 
@@ -255,9 +258,9 @@ export function BattleView({ room, view, run, menu, onMenu }: { room: GameRoomPr
       const place = (more: boolean) => {
         const g = handle.scene?.ghost, sim = rt.sim!
         if (!g) return
-        if (!g.ok) return say({ text: 'It doesn’t fit there', bad: true })
+        if (!g.ok) return say({ text: t('It doesn’t fit there'), bad: true })
         const crew = mineOf(now.current.picked).filter((u) => u.k === 'leit')
-        if (!sim.can(me(), buildingCost(now.current.run.sides[me()].people, g.k))) return say({ text: 'Not enough for that', bad: true })
+        if (!sim.can(me(), buildingCost(now.current.run.sides[me()].people, g.k))) return say({ text: t('Not enough for that'), bad: true })
         send({ c: 'build', ids: crew.map((u) => u.id), k: g.k, x: g.x, y: g.y })
         sound.fence()
         if (!more) setMode(null)
@@ -452,37 +455,37 @@ export function BattleView({ room, view, run, menu, onMenu }: { room: GameRoomPr
       const full = house.queue.length >= 5
       if (house.k === 'hof' && p.age < AGES.length) {
         const cost = sim.costOf(slot, 'age'), a = AGES[p.age]
-        buttons.push({ key: 'age', icon: 'age', name: a.name, about: 'New buildings and fighters.', cost, off: sim.queued(slot, 'age') ? 'On its way' : full ? 'Queue is full' : null, poor: !afford(cost), do: () => send({ c: 'age', b: house.id }) })
+        buttons.push({ key: 'age', icon: 'age', name: t(a.name), about: t('New buildings and fighters.'), cost, off: sim.queued(slot, 'age') ? t('On its way') : full ? t('Queue is full') : null, poor: !afford(cost), do: () => send({ c: 'age', b: house.id }) })
       }
       for (const k of raises(side.people, house.k)) {
         const cost = sim.costOf(slot, k)
-        buttons.push({ key: k, pic: k, name: UNITS[k].name, about: UNITS[k].about, cost, off: UNITS[k].age > p.age ? AGES[UNITS[k].age - 1].name : full ? 'Queue is full' : null, poor: !afford(cost), do: () => send({ c: 'train', b: house.id, k }) })
+        buttons.push({ key: k, pic: k, name: t(UNITS[k].name), about: t(UNITS[k].about), cost, off: UNITS[k].age > p.age ? t(AGES[UNITS[k].age - 1].name) : full ? t('Queue is full') : null, poor: !afford(cost), do: () => send({ c: 'train', b: house.id, k }) })
       }
       for (const k of TECH_IDS) if (TECHS[k].from === house.k && p.tech[k] < 3) {
         const cost = sim.costOf(slot, k), age = techAge(p.tech[k])
-        buttons.push({ key: k, icon: k as IconName, name: `${TECHS[k].name} ${'I'.repeat(p.tech[k] + 1)}`, about: TECHS[k].about, cost, off: age > p.age ? AGES[age - 1].name : sim.queued(slot, k) ? 'On its way' : full ? 'Queue is full' : null, poor: !afford(cost), do: () => send({ c: 'tech', b: house.id, k }) })
+        buttons.push({ key: k, icon: k as IconName, name: `${t(TECHS[k].name)} ${'I'.repeat(p.tech[k] + 1)}`, about: t(TECHS[k].about), cost, off: age > p.age ? t(AGES[age - 1].name) : sim.queued(slot, k) ? t('On its way') : full ? t('Queue is full') : null, poor: !afford(cost), do: () => send({ c: 'tech', b: house.id, k }) })
       }
     } else if (units.length && units[0].own === slot) {
       const folk = units.some((u) => u.k === 'leit')
       if (folk && building) for (const k of [...BUILDING_IDS].sort((a, b) => +(BUILDINGS[a].age > p.age) - +(BUILDINGS[b].age > p.age))) {
         const cost = buildingCost(side.people, k), b = BUILDINGS[k], one = k === 'wunder' && s!.buildings.some((o) => o.own === slot && o.k === 'wunder')
-        buttons.push({ key: k, pic: k, name: k === 'wunder' ? PEOPLES[side.people].wonder : b.name, about: b.about, cost, off: b.age > p.age ? AGES[b.age - 1].name : one ? 'One is enough' : null, poor: !afford(cost), do: () => setMode({ k: 'place', b: k }) })
+        buttons.push({ key: k, pic: k, name: t(k === 'wunder' ? PEOPLES[side.people].wonder : b.name), about: t(b.about), cost, off: b.age > p.age ? t(AGES[b.age - 1].name) : one ? t('One is enough') : null, poor: !afford(cost), do: () => setMode({ k: 'place', b: k }) })
       }
     }
   }
   const more: Btn[] = []
   if (playing && units.length && units[0].own === slot && !building) {
-    if (units.some((u) => u.k === 'leit')) more.push({ key: 'build', icon: 'build', name: 'Build', about: 'Choose a building.', off: null, do: () => setBuilding(true) })
-    if (units.some((u) => u.k !== 'leit')) more.push({ key: 'run', icon: 'run', name: 'Don’t fight', about: 'Just walk, whatever happens on the way.', on: running, off: null, do: () => setRunning(!running) })
-    more.push({ key: 'stop', icon: 'stop', name: 'Stop', about: 'Stay here.', off: null, do: () => send({ c: 'stop', ids: picked }) })
+    if (units.some((u) => u.k === 'leit')) more.push({ key: 'build', icon: 'build', name: t('Build'), about: t('Choose a building.'), off: null, do: () => setBuilding(true) })
+    if (units.some((u) => u.k !== 'leit')) more.push({ key: 'run', icon: 'run', name: t('Don’t fight'), about: t('Just walk, whatever happens on the way.'), on: running, off: null, do: () => setRunning(!running) })
+    more.push({ key: 'stop', icon: 'stop', name: t('Stop'), about: t('Stay here.'), off: null, do: () => send({ c: 'stop', ids: picked }) })
   }
-  if (playing && house && house.own === slot && isMade(house) && raises(side.people, house.k).length) more.push({ key: 'rally', icon: 'flag', name: 'Meeting point', about: 'Where new people go. A tree or a field works too.', on: mode?.k === 'rally', off: null, do: () => setMode(mode?.k === 'rally' ? null : { k: 'rally', b: house.id }) })
-  if (playing && house && house.own === slot && house.k !== 'hof') more.push({ key: 'raze', icon: 'trash', name: 'Tear down', about: 'Press twice.', off: null, twice: true, do: () => send({ c: 'raze', ids: [house.id] }) })
+  if (playing && house && house.own === slot && isMade(house) && raises(side.people, house.k).length) more.push({ key: 'rally', icon: 'flag', name: t('Meeting point'), about: t('Where new people go. A tree or a field works too.'), on: mode?.k === 'rally', off: null, do: () => setMode(mode?.k === 'rally' ? null : { k: 'rally', b: house.id }) })
+  if (playing && house && house.own === slot && house.k !== 'hof') more.push({ key: 'raze', icon: 'trash', name: t('Tear down'), about: t('Press twice.'), off: null, twice: true, do: () => send({ c: 'raze', ids: [house.id] }) })
 
   const power = side && PEOPLES[side.people].power, rest = p ? Math.max(0, p.power - s!.t) / HZ : 0, canPower = !!p && p.age >= POWER_AGE && p.res[3] >= POWER_COST && rest <= 0
   const callPower = () => {
     if (!power || !p || !canPower) {
-      if (p) api.current.say({ text: p.age < POWER_AGE ? `${POWERS[power!].name} needs the ${AGES[POWER_AGE - 1].name}` : rest > 0 ? `${POWERS[power!].name} needs a rest: ${Math.ceil(rest)} s` : `${POWERS[power!].name} costs ${POWER_COST} lore`, bad: true })
+      if (p) api.current.say({ text: p.age < POWER_AGE ? t('{power} needs the {age}', { power: t(POWERS[power!].name), age: t(AGES[POWER_AGE - 1].name) }) : rest > 0 ? t('{power} needs a rest: {n} s', { power: t(POWERS[power!].name), n: Math.ceil(rest) }) : t('{power} costs {n} lore', { power: t(POWERS[power!].name), n: POWER_COST }), bad: true })
       return
     }
     if (!POWERS[power].radius) return send({ c: 'power', x: 1, y: 1 })
@@ -514,8 +517,8 @@ export function BattleView({ room, view, run, menu, onMenu }: { room: GameRoomPr
       <div className="bv-map" ref={box}>
         <div className="bv-frame" ref={frameEl} />
       </div>
-      {!ready && !broken && <p className="bv-wait">{sim || session.isHost ? 'Drawing the land…' : 'Asking for the state of things…'}</p>}
-      {broken && <p className="bv-wait">This device can’t draw the land. Another browser may help.</p>}
+      {!ready && !broken && <p className="bv-wait">{t(sim || session.isHost ? 'Drawing the land…' : 'Asking for the state of things…')}</p>}
+      {broken && <p className="bv-wait">{t('This device can’t draw the land. Another browser may help.')}</p>}
 
       <header className="bv-top">
         {p && (
@@ -523,43 +526,43 @@ export function BattleView({ room, view, run, menu, onMenu }: { room: GameRoomPr
             {RES.map((r, i) => {
               const n = s!.units.reduce((a, u) => a + (u.own === slot && u.o === 'work' && u.cr === i ? 1 : 0), 0)
               return (
-                <button key={r} data-res={r} className={trade === r ? 'on' : ''} disabled={r === 'lore' || p.age < 2} aria-label={`${Math.floor(p.res[i])} ${r}, ${n} villagers at it`} onClick={() => setTrade(trade === r ? null : r)}>
+                <button key={r} data-res={r} className={trade === r ? 'on' : ''} disabled={r === 'lore' || p.age < 2} aria-label={t('{have} {what}, {n} villagers at it', { have: Math.floor(p.res[i]), what: t(r), n })} onClick={() => setTrade(trade === r ? null : r)}>
                   <Icon name={r} />
                   <b>{Math.floor(p.res[i])}</b>
                   <small>{n}</small>
                 </button>
               )
             })}
-            <span className={sim!.pop(slot) >= sim!.beds(slot) ? 'full' : ''} aria-label="People and beds">
+            <span className={sim!.pop(slot) >= sim!.beds(slot) ? 'full' : ''} aria-label={t('People and beds')}>
               <Icon name="beds" />
               <b>{sim!.pop(slot)}/{sim!.beds(slot)}</b>
             </span>
           </div>
         )}
         <div className="bv-time">
-          {p && <span>{AGES[p.age - 1].name}</span>}
+          {p && <span>{t(AGES[p.age - 1].name)}</span>}
           <time className={left !== null && left < 60_000 ? 'late' : ''}>{formatClock(left ?? (s?.t ?? 0) * (1000 / HZ))}</time>
         </div>
-        <button className="bv-round" aria-label="Menu" onClick={() => onMenu(true)}><Icon name="menu" /></button>
+        <button className="bv-round" aria-label={t('Menu')} onClick={() => onMenu(true)}><Icon name="menu" /></button>
       </header>
       {trade && p && (
-        <div className="bv-trade" role="dialog" aria-label="Trade">
-          <p>Give 100 {trade}, get {PEOPLES[side!.people].trade ?? 70}</p>
+        <div className="bv-trade" role="dialog" aria-label={t('Trade')}>
+          <p>{t('Give 100 {what}, get {n}', { what: t(trade), n: PEOPLES[side!.people].trade ?? 70 })}</p>
           {(['food', 'wood', 'salt'] as const).filter((r) => r !== trade).map((r) => (
-            <button key={r} disabled={p.res[RES.indexOf(trade)] < 100} onClick={() => send({ c: 'trade', give: trade, get: r })}><Icon name={r} />{r}</button>
+            <button key={r} disabled={p.res[RES.indexOf(trade)] < 100} onClick={() => send({ c: 'trade', give: trade, get: r })}><Icon name={r} />{t(r)}</button>
           ))}
-          <button className="bv-x" aria-label="Close" onClick={() => setTrade(null)}><Icon name="close" /></button>
+          <button className="bv-x" aria-label={t('Close')} onClick={() => setTrade(null)}><Icon name="close" /></button>
         </div>
       )}
 
-      {wonder && !s!.over && <p className="bv-wonder" style={{ borderColor: COLORS[wonder.own] }}>{PEOPLES[run.sides[wonder.own].people].wonder} stands: {formatClock((WONDER_S - (s!.t - wonder.since) / HZ) * 1000)}</p>}
+      {wonder && !s!.over && <p className="bv-wonder" style={{ borderColor: COLORS[wonder.own] }}>{t('{wonder} stands: {time}', { wonder: t(PEOPLES[run.sides[wonder.own].people].wonder), time: formatClock((WONDER_S - (s!.t - wonder.since) / HZ) * 1000) })}</p>}
       <div className="bv-notes" role="status">
-        {status !== 'connected' ? <p className="bad">Connection lost. Looking for the others…</p> : waiting ? <p className="bad">Waiting for the host…</p> : g?.runtime.still && !menu ? <p>The host has stopped the clock.</p> : null}
+        {status !== 'connected' ? <p className="bad">{t('Connection lost. Looking for the others…')}</p> : waiting ? <p className="bad">{t('Waiting for the host…')}</p> : g?.runtime.still && !menu ? <p>{t('The host has stopped the clock.')}</p> : null}
         {notes.map((n) => <button key={n.id} className={n.bad ? 'bad' : ''} disabled={!n.at} onClick={() => n.at && jump(n.at.x, n.at.y)}>{n.text}</button>)}
         {!notes.length && hint && (
           <p className="hint">
             {hint}
-            <button aria-label="No more hints" onClick={() => {
+            <button aria-label={t('No more hints')} onClick={() => {
               setHints(false)
               try {
                 localStorage.setItem(HINTS, 'off')
@@ -571,8 +574,8 @@ export function BattleView({ room, view, run, menu, onMenu }: { room: GameRoomPr
         )}
       </div>
       {shout && <p className="bv-shout" key={shout.id}>{shout.text}</p>}
-      {p?.out && !s!.over && <p className="bv-notes low"><span>You are out. Watch how it ends, or leave through the menu.</span></p>}
-      {s?.over && <p className="bv-shout stay">{s.over.team === null ? 'It is over' : side && side.team === s.over.team ? 'Victory!' : side ? 'Defeat' : 'It is over'}</p>}
+      {p?.out && !s!.over && <p className="bv-notes low"><span>{t('You are out. Watch how it ends, or leave through the menu.')}</span></p>}
+      {s?.over && <p className="bv-shout stay">{t(s.over.team === null ? 'It is over' : side && side.team === s.over.team ? 'Victory!' : side ? 'Defeat' : 'It is over')}</p>}
 
       <div className="bv-foot" ref={foot}>
         <div className="bv-corner">
@@ -580,12 +583,12 @@ export function BattleView({ room, view, run, menu, onMenu }: { room: GameRoomPr
         </div>
         {playing && (
           <div className="bv-quick">
-            <button className="bv-round" aria-label="Village square" title="Village square (H)" onClick={goHome}><Icon name="home" /></button>
-            <button className={`bv-round ${idle.length ? 'call' : ''}`} aria-label="Idle villagers" title="Idle villagers (I)" disabled={!idle.length} onClick={nextIdle}><Icon name="sleep" />{idle.length > 0 && <i>{idle.length}</i>}</button>
-            <button className="bv-round" aria-label="All fighters" title="All fighters (F)" disabled={!army.length} onClick={allArmy}><Icon name="sword" />{army.length > 0 && <i>{army.length}</i>}</button>
-            <button className={`bv-round only-touch ${framing ? 'on' : ''}`} aria-label="Draw a frame around people" onClick={() => setFraming(!framing)}><Icon name="frame" /></button>
+            <button className="bv-round" aria-label={t('Village square')} title={`${t('Village square')} (H)`} onClick={goHome}><Icon name="home" /></button>
+            <button className={`bv-round ${idle.length ? 'call' : ''}`} aria-label={t('Idle villagers')} title={`${t('Idle villagers')} (I)`} disabled={!idle.length} onClick={nextIdle}><Icon name="sleep" />{idle.length > 0 && <i>{idle.length}</i>}</button>
+            <button className="bv-round" aria-label={t('All fighters')} title={`${t('All fighters')} (F)`} disabled={!army.length} onClick={allArmy}><Icon name="sword" />{army.length > 0 && <i>{army.length}</i>}</button>
+            <button className={`bv-round only-touch ${framing ? 'on' : ''}`} aria-label={t('Draw a frame around people')} onClick={() => setFraming(!framing)}><Icon name="frame" /></button>
             {power && (
-              <button className={`bv-round bv-power ${canPower ? 'ready' : ''} ${mode?.k === 'power' ? 'on' : ''}`} aria-label={POWERS[power].name} title={`${POWERS[power].name}: ${POWERS[power].about} (Q)`} onClick={() => (mode?.k === 'power' ? setMode(null) : callPower())}>
+              <button className={`bv-round bv-power ${canPower ? 'ready' : ''} ${mode?.k === 'power' ? 'on' : ''}`} aria-label={t(POWERS[power].name)} title={`${t(POWERS[power].name)}: ${t(POWERS[power].about)} (Q)`} onClick={() => (mode?.k === 'power' ? setMode(null) : callPower())}>
                 <PowerIcon of={power} />
                 {rest > 0 ? <i>{Math.ceil(rest)}</i> : null}
               </button>
@@ -596,12 +599,12 @@ export function BattleView({ room, view, run, menu, onMenu }: { room: GameRoomPr
         {mode ? (
           <div className="bv-panel bv-ask">
             <p>
-              {mode.k === 'place' ? <><b>{mode.b === 'wunder' ? PEOPLES[side!.people].wonder : BUILDINGS[mode.b].name}</b> {touch ? 'Tap where it should stand.' : 'Click where it should stand. Shift for several.'}</>
-                : mode.k === 'power' ? <><b>{POWERS[power!].name}</b> {POWERS[power!].about}</>
-                  : <><b>Meeting point</b> {touch ? 'Tap' : 'Click'} where new people should go.</>}
+              {mode.k === 'place' ? <><b>{t(mode.b === 'wunder' ? PEOPLES[side!.people].wonder : BUILDINGS[mode.b].name)}</b> {t(touch ? 'Tap where it should stand.' : 'Click where it should stand. Shift for several.')}</>
+                : mode.k === 'power' ? <><b>{t(POWERS[power!].name)}</b> {t(POWERS[power!].about)}</>
+                  : rich(touch ? '<b>Meeting point</b> Tap where new people should go.' : '<b>Meeting point</b> Click where new people should go.')}
             </p>
-            {mode.k === 'place' && touch && <button className="bv-round yes" aria-label="Build here" disabled={!scene?.ghost?.ok} onClick={() => placeRef.current()}><Icon name="ok" /></button>}
-            <button className="bv-round" aria-label="Never mind" onClick={() => setMode(null)}><Icon name="close" /></button>
+            {mode.k === 'place' && touch && <button className="bv-round yes" aria-label={t('Build here')} disabled={!scene?.ghost?.ok} onClick={() => placeRef.current()}><Icon name="ok" /></button>}
+            <button className="bv-round" aria-label={t('Never mind')} onClick={() => setMode(null)}><Icon name="close" /></button>
           </div>
         ) : house || units.length ? (
           <div className="bv-panel">
@@ -611,18 +614,18 @@ export function BattleView({ room, view, run, menu, onMenu }: { room: GameRoomPr
                   : (
                     <div className="bv-kinds">
                       {kinds.map((k) => (
-                        <button key={k} title={`Only ${UNITS[k].name}`} onClick={() => pick(units.filter((u) => u.k === k).map((u) => u.id))}>
+                        <button key={k} title={t('Only {what}', { what: t(UNITS[k].name) })} onClick={() => pick(units.filter((u) => u.k === k).map((u) => u.id))}>
                           <Pic k={k} side={side!} color={color} />
                           <b>{units.filter((u) => u.k === k).length}</b>
                         </button>
                       ))}
                     </div>
                   )}
-              <button className="bv-x" aria-label={building ? 'Back' : 'Pick nobody'} onClick={() => (building ? setBuilding(false) : pick([]))}><Icon name="close" /></button>
+              <button className="bv-x" aria-label={t(building ? 'Back' : 'Pick nobody')} onClick={() => (building ? setBuilding(false) : pick([]))}><Icon name="close" /></button>
             </div>
             {(buttons.length > 0 || more.length > 0) && (
               <div className="bv-buttons">
-                {buttons.map((b, i) => <Action key={b.key} b={b} n={touch ? 0 : i + 1} pic={b.pic && <Pic k={b.pic} side={side!} color={color} />} cost={b.cost?.map((c, i) => c > 0 && <em key={i}><Icon name={RES[i]} />{c}</em>)} onPoor={() => api.current.say({ text: 'Not enough for that', bad: true })} />)}
+                {buttons.map((b, i) => <Action key={b.key} b={b} n={touch ? 0 : i + 1} pic={b.pic && <Pic k={b.pic} side={side!} color={color} />} cost={b.cost?.map((c, i) => c > 0 && <em key={i}><Icon name={RES[i]} />{c}</em>)} onPoor={() => api.current.say({ text: t('Not enough for that'), bad: true })} />)}
                 {more.map((b, i) => <Action key={b.key} b={b} n={touch ? 0 : buttons.length + i + 1} onPoor={() => {}} />)}
               </div>
             )}
@@ -641,18 +644,18 @@ interface Order extends Btn {
 }
 function Pic({ k, side, color }: { k: UnitId | BuildingId; side: Battle['sides'][number]; color: string }) {
   const src = picOf(k, side.people, color)
-  return src ? <img className="bv-pic" src={src} alt="" draggable={false} /> : <span className="bv-pic none">{(UNITS[k as UnitId] ?? BUILDINGS[k as BuildingId]).name.slice(0, 1)}</span>
+  return src ? <img className="bv-pic" src={src} alt="" draggable={false} /> : <span className="bv-pic none">{t((UNITS[k as UnitId] ?? BUILDINGS[k as BuildingId]).name).slice(0, 1)}</span>
 }
-const DOING = { food: 'gathering food', wood: 'felling trees', salt: 'breaking salt', lore: 'telling stories' }
+export const DOING = { food: 'gathering food', wood: 'felling trees', salt: 'breaking salt', lore: 'telling stories' }
 function UnitCard({ sim, unit: u, side }: { sim: Sim; unit: Unit; side: Battle['sides'][number] }) {
-  const d = UNITS[u.k], max = sim.maxHp(u.own, u.k), doing = u.k === 'leit' ? (u.o === 'work' ? (u.home ? `carrying ${RES[u.cr]} home` : DOING[RES[u.cr]]) : u.o === 'build' ? 'building' : u.o === 'idle' ? 'nothing to do' : 'on the way') : null
+  const d = UNITS[u.k], max = sim.maxHp(u.own, u.k), doing = u.k === 'leit' ? (u.o === 'work' ? (u.home ? t('carrying {what} home', { what: t(RES[u.cr]) }) : t(DOING[RES[u.cr]])) : t(u.o === 'build' ? 'building' : u.o === 'idle' ? 'nothing to do' : 'on the way')) : null
   return (
     <div className="bv-card">
       <Arms of={side.people} />
       <div>
-        <b>{d.name}</b>
+        <b>{t(d.name)}</b>
         <Health hp={u.hp} max={max} />
-        <small>{doing ? `${side.name}, ${doing}` : d.about}</small>
+        <small>{doing ? `${sideName(side)}, ${doing}` : t(d.about)}</small>
       </div>
     </div>
   )
@@ -664,19 +667,19 @@ function HouseCard({ sim, house: b, mine, side, onCancel }: { sim: Sim; house: N
     <div className="bv-card">
       <Arms of={side.people} />
       <div>
-        <b>{b.k === 'wunder' ? PEOPLES[side.people].wonder : b.k === 'hof' ? `${d.name} of ${PEOPLES[side.people].town}` : d.name}</b>
+        <b>{b.k === 'hof' ? t('Village square of {town}', { town: t(PEOPLES[side.people].town) }) : t(b.k === 'wunder' ? PEOPLES[side.people].wonder : d.name)}</b>
         <Health hp={made ? b.hp : b.made} max={made ? sim.hpOf(b) : d.work * HZ} />
         {mine && b.queue.length > 0 ? (
           <span className="bv-queue">
             {b.queue.map((q, i) => (
-              <button key={i} aria-label="Cancel" title="Cancel" onClick={() => onCancel(i)}>
+              <button key={i} aria-label={t('Cancel')} title={t('Cancel')} onClick={() => onCancel(i)}>
                 {Object.hasOwn(UNITS, q.k) ? <Pic k={q.k as UnitId} side={side} color={COLORS[b.own]} /> : <Icon name={q.k as IconName} />}
                 {i === 0 && <i style={{ height: `${(1 - q.left / total(q.k)) * 100}%` }} />}
               </button>
             ))}
           </span>
         ) : (
-          <small>{!made ? 'Under construction. More villagers build faster.' : !mine ? side.name : b.k === 'wirtshaus' ? `${work} of 6 storytellers. Send villagers here for lore.` : b.k === 'acker' ? (work ? 'Somebody is working here.' : 'Nobody works here. Send a villager.') : d.about}</small>
+          <small>{!made ? t('Under construction. More villagers build faster.') : !mine ? sideName(side) : b.k === 'wirtshaus' ? t('{n} of 6 storytellers. Send villagers here for lore.', { n: work }) : b.k === 'acker' ? t(work ? 'Somebody is working here.' : 'Nobody works here. Send a villager.') : t(d.about)}</small>
         )}
       </div>
     </div>
@@ -690,20 +693,20 @@ function BattleMenu({ room, view, run, hints, setHints, game, playing, onClose, 
   return (
     <div className="sheet-backdrop" onClick={onClose}>
       <div className="sheet bv-sheet" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
-        <h3>Room {room.code}</h3>
+        <h3>{t('Room {code}', { code: room.code })}</h3>
         <ul className="bv-sides">
           {run.sides.map((x, i) => (
             <li key={i} className={game?.runtime.sim?.s.players[i].out ? 'out' : ''}>
               <i style={{ background: COLORS[i] }} />
-              <b>{x.name}</b>
-              <span>{PEOPLES[x.people].name}{new Set(run.sides.map((s) => s.team)).size < run.sides.length && `, team ${x.team + 1}`}</span>
+              <b>{sideName(x)}</b>
+              <span>{t(PEOPLES[x.people].name)}{new Set(run.sides.map((s) => s.team)).size < run.sides.length && `, ${t('team {n}', { n: x.team + 1 })}`}</span>
             </li>
           ))}
         </ul>
-        <button className="btn primary" onClick={onClose}>Back to the battle</button>
-        {host && view.players.filter((p) => p.connected).length > 1 && <button className="btn" onClick={() => (game?.runtime.setStill(!still), onClose())}>{still ? 'Start the clock again' : 'Stop the clock for everybody'}</button>}
-        {host && <Sure label="End the battle and count points" onSure={() => (game?.runtime.stop(), onClose())} />}
-        {!host && playing && <Sure label="Give up" onSure={() => (onResign(), onClose())} />}
+        <button className="btn primary" onClick={onClose}>{t('Back to the battle')}</button>
+        {host && view.players.filter((p) => p.connected).length > 1 && <button className="btn" onClick={() => (game?.runtime.setStill(!still), onClose())}>{t(still ? 'Start the clock again' : 'Stop the clock for everybody')}</button>}
+        {host && <Sure label={t('End the battle and count points')} onSure={() => (game?.runtime.stop(), onClose())} />}
+        {!host && playing && <Sure label={t('Give up')} onSure={() => (onResign(), onClose())} />}
         <label className="bv-check">
           <input type="checkbox" checked={hints} onChange={(e) => {
             setHints(e.target.checked)
@@ -713,15 +716,15 @@ function BattleMenu({ room, view, run, hints, setHints, game, playing, onClose, 
               /* until next time */
             }
           }} />
-          Tell me what to do next
+          {t('Tell me what to do next')}
         </label>
         <details>
-          <summary>How to play</summary>
+          <summary>{t('How to play')}</summary>
           <Rules />
         </details>
         <Volume />
-        <button className="btn ghost" onClick={room.onLeave}>{host ? 'Close the room for everyone' : 'Leave the room'}</button>
-        {!host && <p>A mayor looks after your village. Come back with the same code.</p>}
+        <button className="btn ghost" onClick={room.onLeave}>{t(host ? 'Close the room for everyone' : 'Leave the room')}</button>
+        {!host && <p>{t('A mayor looks after your village. Come back with the same code.')}</p>}
       </div>
     </div>
   )

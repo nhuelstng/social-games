@@ -1,5 +1,6 @@
 // Bigger cut-paper pieces: the Maß that shows the mood, the Dackel that eats the
 // sausage, the wall of the kitchen, and who comes in when something happens.
+import { t } from '../../lang'
 import { Pic } from './pics'
 
 /** The guests' mood: a Maß, 0 to 100. Says the number as well, for whoever can't see how full it is. */
@@ -9,7 +10,7 @@ export function Mass({ mood, className = '' }: { mood: number; className?: strin
   const y = 122 - m * 0.96
   const face = m > 60 ? 'M34 0 Q46 11 58 0' : m > 30 ? 'M36 4 H56' : 'M34 9 Q46 -2 58 9'
   return (
-    <svg className={`kc-mass ${m <= 30 ? 'low' : ''} ${className}`} viewBox="0 0 122 136" role="img" aria-label={`Mood ${Math.round(m)} of 100`}>
+    <svg className={`kc-mass ${m <= 30 ? 'low' : ''} ${className}`} viewBox="0 0 122 136" role="img" aria-label={t('Mood {n} of 100', { n: Math.round(m) })}>
       <path d="M88 40 H100 C122 40 122 104 100 104 H88 V92 H98 C108 92 108 52 98 52 H88Z" fill="#a9d4ea" />
       <path d="M8 16 H92 L88 130 H12Z" fill="#d5ecf5" />
       <clipPath id="kc-glass">

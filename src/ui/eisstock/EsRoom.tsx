@@ -1,4 +1,6 @@
 import { useEffect, useRef } from 'react'
+import { t } from '../../lang'
+import { rich } from '../../lang/rich'
 import { LEVELS } from '../../game/eisstock/bot'
 import { CLOCKS, ENDS, type EsIntent, type EsView, leaders, type Match, minutes, MODES, sidesFor, sum, teamsOf } from '../../game/eisstock/game'
 import { RINKS } from '../../game/eisstock/rinks'
@@ -53,8 +55,8 @@ function RinkPick({ view, send }: Pick<Screen, 'view' | 'send'>) {
   const host = isHost(view), on = RINKS.find((r) => r.id === view.settings.rink)!
   return (
     <>
-      <p className="label">Rink</p>
-      <div className="es-rinks" role="radiogroup" aria-label="Rink">
+      <p className="label">{t('Rink')}</p>
+      <div className="es-rinks" role="radiogroup" aria-label={t('Rink')}>
         {RINKS.map((r) => (
           <button key={r.id} role="radio" aria-checked={r === on} disabled={!host} onClick={() => send({ type: 'settings', settings: { rink: r.id } })}>
             <RinkPic rink={r} />
@@ -62,7 +64,7 @@ function RinkPick({ view, send }: Pick<Screen, 'view' | 'send'>) {
           </button>
         ))}
       </div>
-      <p className="es-about">{on.about}</p>
+      <p className="es-about">{t(on.about)}</p>
     </>
   )
 }
@@ -70,14 +72,14 @@ function Teams({ view, send }: Pick<Screen, 'view' | 'send'>) {
   const teams = teamsOf(view), mine = teams[view.me]
   return (
     <div className="es-teams">
-      {[0, 1].map((t) => (
-        <div key={t} style={{ '--c': SIDES[t].c, '--ink': SIDES[t].ink } as React.CSSProperties}>
-          <h3><StockPic side={t} size={34} /> {SIDES[t].name}</h3>
+      {[0, 1].map((team) => (
+        <div key={team} style={{ '--c': SIDES[team].c, '--ink': SIDES[team].ink } as React.CSSProperties}>
+          <h3><StockPic side={team} size={34} /> {t(SIDES[team].name)}</h3>
           <ul>
-            {view.players.filter((p) => teams[p.id] === t).map((p) => <li key={p.id}>{p.name}{p.id === view.me && ' (you)'}</li>)}
-            {!view.players.some((p) => teams[p.id] === t && p.connected) && <li className="es-pc">the computer</li>}
+            {view.players.filter((p) => teams[p.id] === team).map((p) => <li key={p.id}>{p.name}{p.id === view.me && ` (${t('you')})`}</li>)}
+            {!view.players.some((p) => teams[p.id] === team && p.connected) && <li className="es-pc">{t('the computer')}</li>}
           </ul>
-          {mine !== t && <button onClick={() => send({ type: 'team', team: t })}>Join {SIDES[t].name}</button>}
+          {mine !== team && <button onClick={() => send({ type: 'team', team })}>{t('Join {team}', { team: t(SIDES[team].name) })}</button>}
         </div>
       ))}
     </div>
@@ -88,15 +90,15 @@ function Lobby({ view, send }: Screen) {
   const host = isHost(view), { settings: s } = view, set = (settings: Partial<typeof s>) => send({ type: 'settings', settings })
   const people = view.players.filter((p) => p.connected).length, time = minutes(sidesFor(people, s), s.mode, s.ends)
   return (
-    <PartyLobby view={view} min={1} send={send} start="Onto the ice">
+    <PartyLobby view={view} min={1} send={send} start={t('Onto the ice')}>
       <RinkPick view={view} send={send} />
-      <Choice label="Who against whom" value={s.mode} disabled={!host} options={MODES.map((x) => [x, MODE[x]] as const)} onPick={(mode) => set({ mode })} />
+      <Choice label={t('Who against whom')} value={s.mode} disabled={!host} options={MODES.map((x) => [x, t(MODE[x])] as const)} onPick={(mode) => set({ mode })} />
       {s.mode === 'teams' && <Teams view={view} send={send} />}
-      <Choice label="More players from the computer" value={people < 2 ? Math.max(1, s.bots) : s.bots} disabled={!host} options={([[0, 'none'], [1, '1'], [2, '2'], [3, '3']] as const).filter(([n]) => n || people > 1)} onPick={(bots) => set({ bots })} />
-      <Choice label="How well the computer throws" value={s.level} disabled={!host} options={LEVELS.map((l) => [l, LEVEL[l]] as const)} onPick={(level) => set({ level })} />
-      <Choice label="Ends" value={s.ends} disabled={!host} options={ENDS.map((n) => [n, String(n)] as const)} onPick={(ends) => set({ ends })} />
-      <p className="es-about">In every end each side throws all its Stöcke once. This makes about {time} minutes.</p>
-      <Choice label="Time for a throw" value={s.clock} disabled={!host} options={CLOCKS.map((n) => [n, `${n} s`] as const)} onPick={(clock) => set({ clock })} />
+      <Choice label={t('More players from the computer')} value={people < 2 ? Math.max(1, s.bots) : s.bots} disabled={!host} options={([[0, t('none')], [1, '1'], [2, '2'], [3, '3']] as const).filter(([n]) => n || people > 1)} onPick={(bots) => set({ bots })} />
+      <Choice label={t('How well the computer throws')} value={s.level} disabled={!host} options={LEVELS.map((l) => [l, t(LEVEL[l])] as const)} onPick={(level) => set({ level })} />
+      <Choice label={t('Ends')} value={s.ends} disabled={!host} options={ENDS.map((n) => [n, String(n)] as const)} onPick={(ends) => set({ ends })} />
+      <p className="es-about">{t('In every end each side throws all its Stöcke once. This makes about {n} minutes.', { n: time })}</p>
+      <Choice label={t('Time for a throw')} value={s.clock} disabled={!host} options={CLOCKS.map((n) => [n, `${n} s`] as const)} onPick={(clock) => set({ clock })} />
     </PartyLobby>
   )
 }
@@ -114,13 +116,13 @@ function Result({ view, send, m }: Screen & { m: Match }) {
       <div className="content es-result">
         <div className="es-winner">
           {won.slice(0, 3).map((i) => <StockPic key={i} side={i} size={one ? 110 : 76} />)}
-          <h2>{one ? (m.mode === 'teams' ? `${SIDES[won[0]].name} wins` : happy ? 'You win' : `${sideName(m, won[0])} wins`) : 'A draw'}</h2>
-          <p>{one ? (happy ? 'The Glühwein is on the others.' : mine ? 'You’re paying for the Glühwein.' : 'The others pay for the Glühwein.') : 'Then everybody pays for their own Glühwein.'}</p>
+          <h2>{!one ? t('A draw') : happy && m.mode !== 'teams' ? t('You win') : t('{name} wins', { name: sideName(m, won[0]) })}</h2>
+          <p>{t(!one ? 'Then everybody pays for their own Glühwein.' : happy ? 'The Glühwein is on the others.' : mine ? 'You’re paying for the Glühwein.' : 'The others pay for the Glühwein.')}</p>
         </div>
         <div className="es-slate">
           <table>
             <thead>
-              <tr><th scope="col">End</th>{m.tally.map((_, i) => <th key={i} scope="col">{i < m.ends ? i + 1 : '+'}</th>)}<th scope="col">Sum</th></tr>
+              <tr><th scope="col">{t('End##round')}</th>{m.tally.map((_, i) => <th key={i} scope="col">{i < m.ends ? i + 1 : '+'}</th>)}<th scope="col">{t('Sum')}</th></tr>
             </thead>
             <tbody>
               {rows.map(({ i, p }) => (
@@ -134,20 +136,20 @@ function Result({ view, send, m }: Screen & { m: Match }) {
           </table>
         </div>
         <ul className="es-honours">
-          {near && <li><b>{near.name}</b> threw nearest: {far(near.near! / 100)} from the Daube.</li>}
-          {rough.away > 0 && <li><b>{rough.name}</b> knocked {rough.away} of the others’ Stöcke out.</li>}
-          {duck.ducks > 0 && <li><b>{duck.name}</b> startled the duck{duck.ducks > 2 ? ` ${duck.ducks} times` : duck.ducks > 1 ? ' twice' : ''}.</li>}
+          {near && <li>{rich('<b>{name}</b> threw nearest: {far} from the Daube.', { name: near.name, far: far(near.near! / 100) })}</li>}
+          {rough.away > 0 && <li>{rich('<b>{name}</b> knocked {n} of the others’ Stöcke out.', { name: rough.name, n: rough.away })}</li>}
+          {duck.ducks > 0 && <li>{rich(duck.ducks > 2 ? '<b>{name}</b> startled the duck {n} times.' : duck.ducks > 1 ? '<b>{name}</b> startled the duck twice.' : '<b>{name}</b> startled the duck.', { name: duck.name, n: duck.ducks })}</li>}
         </ul>
-        {evening.length > 0 && (m.n > 1 || evening.some((p) => view.wins[p.id] > 1)) && <p className="es-evening">Games won so far: {evening.map((p) => `${p.name} ${view.wins[p.id]}`).join(', ')}</p>}
+        {evening.length > 0 && (m.n > 1 || evening.some((p) => view.wins[p.id] > 1)) && <p className="es-evening">{t('Games won so far: {list}', { list: evening.map((p) => `${p.name} ${view.wins[p.id]}`).join(', ') })}</p>}
         <section className="settings"><RinkPick view={view} send={send} /></section>
       </div>
       <div className="actions">
         {host ? (
           <>
-            <button className="btn primary" disabled={!settled} onClick={() => send({ type: 'start' })}>Another game</button>
-            <button className="btn ghost" disabled={!settled} onClick={() => send({ type: 'lobby' })}>Back to the lobby</button>
+            <button className="btn primary" disabled={!settled} onClick={() => send({ type: 'start' })}>{t('Another game')}</button>
+            <button className="btn ghost" disabled={!settled} onClick={() => send({ type: 'lobby' })}>{t('Back to the lobby')}</button>
           </>
-        ) : <p className="waiting">Waiting for {nameOf(view, view.hostId)}…</p>}
+        ) : <p className="waiting">{t('Waiting for {name}…', { name: nameOf(view, view.hostId) })}</p>}
       </div>
     </>
   )

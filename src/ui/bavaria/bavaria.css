@@ -810,10 +810,11 @@
 .bv-rows dl {
   grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(5, minmax(max-content, 1fr));
   margin: 0;
 }
 .bv-rows dt {
+  padding-right: 6px;
   font-size: 13px;
   color: var(--muted);
 }

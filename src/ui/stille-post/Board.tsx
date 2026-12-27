@@ -4,6 +4,7 @@
 // Only the strokes count (see ink.ts); the canvases can be painted again any time.
 import { type CSSProperties, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react'
 import { decodeInk, encodeStroke, GRID, MAX_INK, RUBBER, simplify, type Stroke } from '../../game/stille-post/ink'
+import { t } from '../../lang'
 import { Quill } from './art'
 import { LiveStroke, paint, paintStroke, prepare, Replay, wipe } from './paint'
 
@@ -235,7 +236,7 @@ export function Board({ ref, initial, colour, size, locked, onChange }: {
   }, [])
 
   return (
-    <div ref={box} className={`sp-board ${locked ? 'locked' : ''} ${colour === RUBBER ? 'rub' : ''}`} role="img" aria-label="Your drawing">
+    <div ref={box} className={`sp-board ${locked ? 'locked' : ''} ${colour === RUBBER ? 'rub' : ''}`} role="img" aria-label={t('Your drawing')}>
       <canvas ref={base} />
       <canvas ref={top} />
     </div>
@@ -302,7 +303,7 @@ export function Drawing({ ink, play = false, onDone, label, style }: { ink: stri
   return (
     <div ref={box} className="sp-sheet" role="img" aria-label={label} style={style}>
       <canvas ref={canvas} />
-      {ink === undefined && <span className="sp-sheet-wait">The picture is on its way…</span>}
+      {ink === undefined && <span className="sp-sheet-wait">{t('The picture is on its way…')}</span>}
       {drawing && (
         <div ref={quill} className="sp-quill">
           <Quill />

@@ -2,7 +2,7 @@
 // behind the bar does. Both change the bar they are given: the reducer hands in a copy.
 import { SHOP } from './day'
 import { isRegular, person } from './people'
-import { GOODS, type Bar, type Good, type Guest, type Item, type Night, type NightIntent, type NoteKind, type Occasion } from './types'
+import { GOODS, type Bar, type Good, type Guest, type Item, type Night, type NightIntent, type Note, type NoteKind, type Occasion } from './types'
 
 export const STEP = 500
 /** Official closing time. From here on it's "oane geht no": good money, and the neighbour is listening. */
@@ -32,8 +32,8 @@ export const neighbours = (n: Night, g: Guest, stools: number) => nextTo(g.seat,
 /** After closing time everything costs half as much again, and nobody complains. */
 export const drinkPrice = (item: Good, t: number) => (t >= SPERRSTUND ? Math.round(SHOP[item].price * 1.5) : SHOP[item].price)
 
-function note(n: Night, kind: NoteKind, text: string, g: Guest | null = null) {
-  n.notes = [...n.notes, { id: n.n++, g: g?.id ?? null, kind, text }].slice(-7)
+function note(n: Night, kind: NoteKind, text: string, g: Guest | null = null, vars?: Note['vars']) {
+  n.notes = [...n.notes, { id: n.n++, g: g?.id ?? null, kind, text, ...(vars && { vars }) }].slice(-7)
 }
 function like(b: Bar, who: string, d: number) {
   if (isRegular(who)) b.loyal[who] = clamp((b.loyal[who] ?? 0) + d)
@@ -53,7 +53,7 @@ function leave(b: Bar, g: Guest, rng: Rng, how: 'sent' | 'closing' | 'angry') {
     b.money += half - taxi
     n.sum.taken += half
     n.sum.lost += taxi
-    note(n, 'bad', taxi ? `Taxi for ${p.name}: −${taxi} €` : `Zenz takes ${p.name} home`)
+    note(n, 'bad', taxi ? 'Taxi for {name}: −{n} €' : 'Zenz takes {name} home', null, { name: p.name, n: taxi })
     drop(n, g)
     return
   }
@@ -72,8 +72,8 @@ function leave(b: Bar, g: Guest, rng: Rng, how: 'sent' | 'closing' | 'angry') {
   like(b, g.who, how === 'angry' ? -14 : Math.round((g.mood - 40) / 3.5))
   n.sum[g.mood >= 50 ? 'happy' : 'angry']++
   const sum = g.tab + tip + back
-  if (how === 'angry') note(n, 'bad', `${p.name} has had enough and leaves`)
-  else if (sum) note(n, 'money', `${p.name}: +${sum} €${back ? ` (old Deckel ${back} €)` : ''}`)
+  if (how === 'angry') note(n, 'bad', '{name} has had enough and leaves', null, { name: p.name })
+  else if (sum) note(n, 'money', back ? '{name}: +{n} € (old Deckel {old} €)' : '{name}: +{n} €', null, { name: p.name, n: sum, old: back })
   drop(n, g)
 }
 
@@ -82,7 +82,7 @@ function shut(b: Bar, rng: Rng, how: 'calls' | 'police') {
   if (how === 'police') {
     b.money -= FINE
     n.sum.lost += FINE
-    note(n, 'bad', `Police! Fine: ${FINE} €`)
+    note(n, 'bad', 'Police! Fine: {n} €', null, { n: FINE })
     for (const g of sitting(n)) feel(g, -20)
   }
   n.fight = null
@@ -106,7 +106,7 @@ function wish(b: Bar, g: Guest, stools: number, rng: Rng) {
       if (rng() < hot * (priest ? 0.2 : 1)) {
         n.fight = { a: g.id, b: o.id, until: n.t + 11_000 }
         o.want = null
-        note(n, 'bad', `${p.name} and ${person(o.who).name} are getting up!`)
+        note(n, 'bad', '{a} and {b} are getting up!', null, { a: p.name, b: person(o.who).name })
         return
       }
     }
@@ -156,7 +156,7 @@ export function step(b: Bar, stools: number, rng: Rng) {
       else {
         like(b, g.who, -4)
         n.sum.angry++
-        note(n, 'bad', `No stool for ${person(g.who).name}`)
+        note(n, 'bad', 'No stool for {name}', null, { name: person(g.who).name })
         drop(n, g)
       }
       continue
@@ -177,13 +177,13 @@ export function step(b: Bar, stools: number, rng: Rng) {
       g.want = null
       feel(g, -18)
       later(n, g, rng)
-      note(n, 'bad', `${p.name} is tired of waiting`, g)
+      note(n, 'bad', '{name} is tired of waiting', g, { name: p.name })
     }
     if (g.mood <= 0) leave(b, g, rng, 'angry')
     else if (g.pegel >= 99.5) {
       g.asleep = true
       g.want = null
-      note(n, 'bad', `${p.name} has fallen asleep`, g)
+      note(n, 'bad', '{name} has fallen asleep', g, { name: p.name })
     } else {
       if (b.gear.includes('slot') && rng() < (g.who === 'done' ? 0.06 : g.pegel > 30 ? 0.01 : 0)) {
         b.money += 2
@@ -196,7 +196,7 @@ export function step(b: Bar, stools: number, rng: Rng) {
     const pair = n.guests.filter((g) => g.id === n.fight!.a || g.id === n.fight!.b)
     b.money -= DAMAGE
     n.sum.lost += DAMAGE
-    note(n, 'bad', `A brawl! Broken glass: −${DAMAGE} €`)
+    note(n, 'bad', 'A brawl! Broken glass: −{n} €', null, { n: DAMAGE })
     for (const g of pair) {
       like(b, g.who, -8)
       n.sum.angry++
@@ -257,7 +257,7 @@ export function act(b: Bar, i: NightIntent, stools: number, rng: Rng, tomorrow: 
       note(n, 'good', 'Two Obstler on the house. Friends for life.')
       settle()
     } else if (i.how === 'out') {
-      note(n, 'say', `${person(x.who).name} is out, and the bill never got paid.`)
+      note(n, 'say', '{name} is out, and the bill never got paid.', null, { name: person(x.who).name })
       like(b, x.who, -8)
       n.sum.angry++
       feel(y, 5)
@@ -321,20 +321,20 @@ export function act(b: Bar, i: NightIntent, stools: number, rng: Rng, tomorrow: 
       const wrong = g.who !== 'rosi' && g.pegel > 60 && rng() < 0.5
       const o = wrong ? tomorrow.maybe.find((m) => m !== tomorrow.occasion)! : tomorrow.occasion
       b.heard = { who: g.who, occasion: o }
-      note(n, 'good', `${p.name} knows something about tomorrow`, g)
+      note(n, 'good', '{name} knows something about tomorrow', g, { name: p.name })
     } else note(n, fits ? 'good' : 'say', fits ? '“You understand me.”' : '“Hmpf.”', g)
   } else if (w.kind === 'tab') {
     if (i.yes) {
       b.debts[g.who] = (b.debts[g.who] ?? 0) + g.tab
       n.sum.owed += g.tab
-      note(n, 'say', `${g.tab} € on the Deckel`, g)
+      note(n, 'say', '{n} € on the Deckel', g, { n: g.tab })
       g.tab = 0
       feel(g, 14)
       like(b, g.who, 4)
     } else {
       b.money += g.tab
       n.sum.taken += g.tab
-      note(n, 'money', `${p.name} pays ${g.tab} €, coin by coin`, g)
+      note(n, 'money', '{name} pays {n} €, coin by coin', g, { name: p.name, n: g.tab })
       g.tab = 0
       feel(g, -14)
     }
@@ -348,7 +348,7 @@ export function act(b: Bar, i: NightIntent, stools: number, rng: Rng, tomorrow: 
       x.pegel = clamp(x.pegel + (dry ? 0 : KICK.helles * person(x.who).tender))
       feel(x, 16)
     }
-    note(n, 'good', `A round on ${p.name}!`, g)
+    note(n, 'good', 'A round on {name}!', g, { name: p.name })
   } else feel(g, -8)
   return true
 }

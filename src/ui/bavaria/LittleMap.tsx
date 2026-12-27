@@ -1,5 +1,6 @@
 // The whole land in a corner. Tap to look there, right-click to send people there.
 import { useEffect, useRef } from 'react'
+import { t } from '../../lang'
 import type { BattleRuntime } from '../../game/bavaria/battle'
 import { BUILDINGS } from '../../game/bavaria/catalog'
 import { FORD, ROCK, WATER } from '../../game/bavaria/land'
@@ -49,7 +50,7 @@ export function MiniMap({ painter, onGo, onSend }: { painter: MapPainter; onGo: 
   }
   return (
     <canvas
-      ref={ref} className="bv-little" role="img" aria-label="Map of the land"
+      ref={ref} className="bv-little" role="img" aria-label={t('Map of the land')}
       onPointerDown={(e) => {
         if (e.button === 2) return
         e.currentTarget.setPointerCapture(e.pointerId)

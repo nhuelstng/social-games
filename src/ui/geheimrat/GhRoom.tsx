@@ -1,3 +1,5 @@
+import { t } from '../../lang'
+import { rich } from '../../lang/rich'
 import { type GeheimratIntent, type GeheimratView, helpers, knowsHelpers, powers } from '../../game/geheimrat/game'
 import type { SeatIntent } from '../../game/party/party'
 import { isHost, PartyLobby } from '../party/kit'
@@ -17,22 +19,22 @@ function Cast({ n }: { n: number }) {
   const h = helpers(at)
   return (
     <div className="gh-cast-plan">
-      <p className="label">With {at} players</p>
+      <p className="label">{t('With {n} players', { n: at })}</p>
       <ul>
         <li>
           <Portrait role="local" />
-          <b>{at - 1 - h}</b> locals
+          {rich('<b>{n}</b> locals', { n: at - 1 - h })}
         </li>
         <li>
           <Portrait role="preiss" />
-          <b>{h}</b> {h === 1 ? 'Preiß' : 'Preißn'}
+          {rich(h === 1 ? '<b>{n}</b> Preiß' : '<b>{n}</b> Preißn', { n: h })}
         </li>
         <li>
           <Portrait role="geheimrat" />
-          <b>1</b> Geheimrat
+          <b>1</b> {t('Geheimrat')}
         </li>
       </ul>
-      <p>{knowsHelpers(at) ? 'The Preiß and the Geheimrat know each other.' : 'The Preißn know each other and the Geheimrat. The Geheimrat doesn’t know who they are.'}</p>
+      <p>{t(knowsHelpers(at) ? 'The Preiß and the Geheimrat know each other.' : 'The Preißn know each other and the Geheimrat. The Geheimrat doesn’t know who they are.')}</p>
       <PowerPlan powers={powers(at)} />
     </div>
   )
@@ -41,10 +43,10 @@ function Cast({ n }: { n: number }) {
 function Lobby({ view, send }: Screen) {
   const here = view.players.filter((p) => p.connected).length
   return (
-    <PartyLobby view={view} min={5} send={send} start="Open the meeting">
+    <PartyLobby view={view} min={5} send={send} start={t('Open the meeting')}>
       <Cast n={here} />
-      {here > 10 && <p>Only 10 fit on the council. The others watch this time.</p>}
-      {isHost(view) && <p>Sit so that nobody sees anybody else’s screen.</p>}
+      {here > 10 && <p>{t('Only 10 fit on the council. The others watch this time.')}</p>}
+      {isHost(view) && <p>{t('Sit so that nobody sees anybody else’s screen.')}</p>}
     </PartyLobby>
   )
 }
@@ -55,7 +57,7 @@ export default function GhRoom(props: GameRoomProps) {
       {...props}
       game="geheimrat"
       className={(v) => `gh ${v?.round ? (v.round.phase === 'reveal' ? 'gh-plain' : 'gh-play') : 'gh-plain'}`}
-      where={(v) => (v.round && v.round.phase !== 'reveal' && v.round.phase !== 'over' ? `term ${v.round.terms.length + (['nominate', 'vote'].includes(v.round.phase) ? 1 : 0)}` : null)}
+      where={(v) => (v.round && v.round.phase !== 'reveal' && v.round.phase !== 'over' ? t('term {n}', { n: v.round.terms.length + (['nominate', 'vote'].includes(v.round.phase) ? 1 : 0) }) : null)}
       art={<Portrait role="geheimrat" className="gh-wait" />}
       rules={<Rules />}
     >

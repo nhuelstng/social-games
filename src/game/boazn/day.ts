@@ -40,6 +40,8 @@ export const OCCASION: Record<Occasion, { name: string; what: string }> = {
   rain: { name: 'Pouring rain', what: 'Strangers come in to dry. The neighbour hears nothing but rain.' },
   fete: { name: 'Village fête', what: 'Fewer guests, and they’ve all had something already.' },
 }
+/** "wants a Helles": other languages need an article. */
+export const wanted = (g: Good) => `${SHOP[g].name}##wanted`
 export const OCCASIONS = Object.keys(OCCASION) as Occasion[]
 
 export const RENT = 35

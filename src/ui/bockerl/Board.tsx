@@ -4,6 +4,7 @@
 // out, and where the finger skips points or starts far from the own line, the surveyor
 // fills in the cheapest way. A tap on a place draws the whole way there.
 import { type CSSProperties, type PointerEvent, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { t } from '../../lang'
 import { trace } from '../../game/bockerl/bot'
 import { COLS, EDGES, edgeOf, NEXT, ROWS, TOWNS, townAt } from '../../game/bockerl/land'
 import { type Game, type Line, steep, type Strip } from '../../game/bockerl/rules'
@@ -208,7 +209,7 @@ export function Board({
   }
   const up = (e: PointerEvent) => {
     fingers.current.delete(e.pointerId)
-    if (astray.current && !pinched.current) pencil?.onHint('Your line has to begin in a town.')
+    if (astray.current && !pinched.current) pencil?.onHint(t('Your line has to begin in a town.'))
     astray.current = false
     if (pinched.current || !stroke || !pencil) return setStroke(null)
     const { nodes, moved } = stroke
@@ -216,9 +217,9 @@ export function Board({
     if (e.type === 'pointercancel') return
     const list = strips(nodes)
     if (!pencil.from.size && !list.length) return pencil.onBegin(nodes[0])
-    if (!list.length) return moved ? undefined : pencil.onHint(pencil.dig ? 'Draw along your line, and its hills and mountains get tunnels.' : 'Draw on from here, or tap a place to build all the way there.')
+    if (!list.length) return moved ? undefined : pencil.onHint(t(pencil.dig ? 'Draw along your line, and its hills and mountains get tunnels.' : 'Draw on from here, or tap a place to build all the way there.'))
     const can = affordable(list)
-    if (can.length < list.length) pencil.onHint(can.length ? 'The money ran out on the way.' : `That costs ${cost(list.slice(0, 1))} M. You have ${pencil.money} M left.`)
+    if (can.length < list.length) pencil.onHint(can.length ? t('The money ran out on the way.') : t('That costs {n} M. You have {left} M left.', { n: cost(list.slice(0, 1)), left: pencil.money }))
     if (can.length) pencil.onDraw(can)
   }
 
@@ -228,7 +229,7 @@ export function Board({
   const base = useMemo(() => sections.map((s) => <Section key={s.e} {...s} />), [sections])
   return (
     <div
-      ref={box} className={`bk-board ${pencil ? 'drawing' : ''} ${className}`} style={style} role="application" aria-label="Map. Draw track with a finger, two fingers move it."
+      ref={box} className={`bk-board ${pencil ? 'drawing' : ''} ${className}`} style={style} role="application" aria-label={t('Map. Draw track with a finger, two fingers move it.')}
       onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onContextMenu={(e) => e.preventDefault()}
     >
       <svg viewBox={viewBox} className="bk-ground" aria-hidden><Ground /></svg>
@@ -238,21 +239,21 @@ export function Board({
         <g fill="none">{drawn.map((s, i) => <Section key={s.e} e={s.e} line={{ o: [pencil!.seat], t: s.t }} look={i < ok ? 'plan' : 'over'} />)}</g>
         {over}
         <Towns open={open} lit={lit} />
-        {pencil && !pencil.from.size && TOWNS.map((t) => <circle key={t.at} className="bk-beckon" cx={pt(t.at).x} cy={pt(t.at).y} r="15" />)}
+        {pencil && !pencil.from.size && TOWNS.map((x) => <circle key={x.at} className="bk-beckon" cx={pt(x.at).x} cy={pt(x.at).y} r="15" />)}
         {stroke && <circle className="bk-tip" cx={pt(stroke.nodes.at(-1)!).x} cy={pt(stroke.nodes.at(-1)!).y} r="17" />}
       </svg>
       <svg viewBox={viewBox} className="bk-trains" aria-hidden>{trains}</svg>
       {tip && pencil && price > 0 && (
         <output className={`bk-price ${price > pencil.money ? 'short' : ''}`} style={{ left: Math.min(size.w - 70, Math.max(70, tip.left)), top: tip.top < 110 ? tip.top + 62 : tip.top - 62 }}>
-          <b>{price} M</b> {price > pencil.money ? `${price - pencil.money} too much` : `${pencil.money - price} left`}
+          <b>{price} M</b> {price > pencil.money ? t('{n} too much', { n: price - pencil.money }) : t('{n} left##money', { n: pencil.money - price })}
         </output>
       )}
       {zoom > 1.02 && (
-        <button className="bk-whole" onPointerDown={(e) => e.stopPropagation()} onClick={() => setView(HOME)}>Whole map</button>
+        <button className="bk-whole" onPointerDown={(e) => e.stopPropagation()} onClick={() => setView(HOME)}>{t('Whole map')}</button>
       )}
       <div className="bk-zoom" onPointerDown={(e) => e.stopPropagation()}>
-        <button aria-label="Closer" onClick={() => zoomBy(1.5, middle)}>+</button>
-        {zoom > 1.02 && <button aria-label="Further away" onClick={() => zoomBy(1 / 1.5, middle)}>−</button>}
+        <button aria-label={t('Closer')} onClick={() => zoomBy(1.5, middle)}>+</button>
+        {zoom > 1.02 && <button aria-label={t('Further away')} onClick={() => zoomBy(1 / 1.5, middle)}>−</button>}
       </div>
       {children}
     </div>

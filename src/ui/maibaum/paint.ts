@@ -1,6 +1,7 @@
 // The village by moonlight, painted once. Seen from above, but a little from the
 // south: roofs on top, the front of each house below, as in old picture maps.
 // Everything in metres; the caller sets the scale.
+import { t } from '../../lang'
 import { RIM, RING, type Village } from '../../game/maibaum/village'
 
 type G = CanvasRenderingContext2D
@@ -179,7 +180,7 @@ function border(g: G, v: Village) {
     g.font = '700 34px Karla, sans-serif'
     g.fillText(def.name, 0, -84, 186)
     g.font = '600 24px Karla, sans-serif'
-    g.fillText(e.name, 0, -56, 186)
+    g.fillText(t(e.name), 0, -56, 186)
     g.restore()
   }
 }

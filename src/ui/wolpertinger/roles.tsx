@@ -1,5 +1,6 @@
 // What the roles are called, what they do, and what they are asked at night.
 import type { Mix, Note, Role } from '../../game/wolpertinger/game'
+import { t } from '../../lang'
 
 interface RoleText {
   /** With article, for "You are …" and "Mara was …". */
@@ -60,7 +61,7 @@ export const ROLES: Record<Role, RoleText> = {
 
 /** "2 Wolpertingers, Kräuterweib, Wirt" */
 export const mixText = (m: Mix) =>
-  [`${m.wolpis} Wolpertinger${m.wolpis > 1 ? 's' : ''}`, ...m.specials.map((r) => ROLES[r].name)].join(', ')
+  [t(m.wolpis > 1 ? '{n} Wolpertingers' : '{n} Wolpertinger', { n: m.wolpis }), ...m.specials.map((r) => t(ROLES[r].name))].join(', ')
 
 /** Old house names, one per seat. They also fill the line in which the Wolpertingers see each other's choice. */
 export const HOUSES = [
@@ -71,16 +72,16 @@ export const HOUSES = [
 export function noteText(n: Note, name: (id: string) => string): string {
   switch (n.k) {
     case 'saw':
-      return n.antlers ? `${name(n.who)}’s tea leaves: antlers!` : `${name(n.who)}’s tea leaves: no antlers.`
+      return t(n.antlers ? '{name}’s tea leaves: antlers!' : '{name}’s tea leaves: no antlers.', { name: name(n.who) })
     case 'bed':
-      return `${name(n.who)} slept safely at your inn.`
+      return t('{name} slept safely at your inn.', { name: name(n.who) })
     case 'glue':
-      return `You glued antlers on ${name(n.who)}.`
+      return t('You glued antlers on {name}.', { name: name(n.who) })
     case 'hunt':
-      return n.empty ? `You went for ${name(n.who)}, but the bed was empty.` : `You paid ${name(n.who)} a visit.`
+      return t(n.empty ? 'You went for {name}, but the bed was empty.' : 'You paid {name} a visit.', { name: name(n.who) })
     case 'watched':
-      return `You kept an eye on ${name(n.who)}’s house until you nodded off.`
+      return t('You kept an eye on {name}’s house until you nodded off.', { name: name(n.who) })
     case 'glued':
-      return 'You woke up with glue in your hair. Somebody tried antlers on you!'
+      return t('You woke up with glue in your hair. Somebody tried antlers on you!')
   }
 }

@@ -1,6 +1,7 @@
 // Cut-paper Bavarian cards and the Wirtshausschild. All inline SVG built from
 // constant strings, so nothing extra to download and crisp at any size.
 import type { CSSProperties } from 'react'
+import { t } from '../../lang'
 import { type Card as CardT, RANK_NAME, rankOf, SUIT_NAME, type Suit as SuitT, suitOf } from '../../game/schafkopf/cards'
 
 const INK = '#222a38'
@@ -99,7 +100,7 @@ export function CardFace({ card, trump, dim, lift, className, style }: CardProps
       className={['sk-card', trump && 'trump', dim && 'dim', lift && 'lift', className].filter(Boolean).join(' ')}
       style={style}
       role="img"
-      aria-label={`${SUIT_NAME[s]}-${RANK_NAME[r]}`}
+      aria-label={t('{suit}-{rank}', { suit: t(SUIT_NAME[s]), rank: t(RANK_NAME[r]) })}
     >
       <span className="idx">
         <b>{LABEL[r]}</b>

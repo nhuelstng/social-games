@@ -1,5 +1,6 @@
 // Pictures for Gmoa: goods, the painted land, farms, the Maibaum, and Kneißl himself.
 import type { ReactNode } from 'react'
+import { t } from '../../lang'
 import type { Good, Terrain } from '../../game/gmoa/board'
 
 const INK = '#2a2018'
@@ -58,13 +59,13 @@ const GOOD: Record<Good, ReactNode> = {
 export const GOOD_NAME: Record<Good, string> = { wood: 'wood', barley: 'barley', hops: 'hops', cheese: 'cheese', salt: 'salt' }
 export function GoodIcon({ good, className = '' }: { good: Good; className?: string }) {
   return (
-    <svg viewBox="0 0 24 25" className={`gm-good ${className}`} role="img" aria-label={GOOD_NAME[good]} strokeLinejoin="round" strokeLinecap="round" strokeWidth="1.400">
+    <svg viewBox="0 0 24 25" className={`gm-good ${className}`} role="img" aria-label={t(GOOD_NAME[good])} strokeLinejoin="round" strokeLinecap="round" strokeWidth="1.400">
       {GOOD[good]}
     </svg>
   )
 }
 export const BrotzeitIcon = () => (
-  <svg viewBox="0 0 24 25" className="gm-good" role="img" aria-label="Brotzeit" fill="none" strokeLinecap="round" strokeLinejoin="round">
+  <svg viewBox="0 0 24 25" className="gm-good" role="img" aria-label={t('Brotzeit')} fill="none" strokeLinecap="round" strokeLinejoin="round">
     {[[INK, 5], ['#b5672a', 3]].map(([c, w]) => (
       <path key={c} d="M8 19c-6-3-7-14 0-14 5 0 5 8 9 13M16 19c6-3 7-14 0-14-5 0-5 8-9 13" stroke={c as string} strokeWidth={w} />
     ))}

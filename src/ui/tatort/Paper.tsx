@@ -1,15 +1,16 @@
 // The "Dorfbote", the village newspaper: it opens a case and closes it.
 import type { ReactNode } from 'react'
+import { t } from '../../lang'
 
 export function Paper({ no, head, sub, picture, children }: { no: number; head: string; sub: string; picture?: ReactNode; children: ReactNode }) {
   return (
     <article className="tt-paper">
       <header>
-        <b>Der Dorfbote</b>
+        <b>{'Der Dorfbote'}</b>
         <span>
-          <i>Special edition</i>
-          <i>No. {no}</i>
-          <i>Price: one beer</i>
+          <i>{t('Special edition')}</i>
+          <i>{t('No. {n}', { n: no })}</i>
+          <i>{t('Price: one beer')}</i>
         </span>
       </header>
       <h2>{head}</h2>

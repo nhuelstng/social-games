@@ -2,6 +2,8 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { type MatchView, MAX_LIE } from '../../game/schmarrn/game'
 import { dish, same } from '../../game/schmarrn/text'
+import { lang, t } from '../../lang'
+import { rich } from '../../lang/rich'
 import { isHost, nameOf } from '../party/kit'
 import { Fork, Zenzi } from './art'
 import { Careful, EggTimer, Question, Rail } from './bits'
@@ -26,14 +28,14 @@ export function Write({ view, m, now, send }: Props) {
     if (writing && matchMedia('(hover: hover)').matches) input.current?.focus({ preventScroll: true })
   }, [writing])
 
-  const change = (t: string) => {
-    setText(t)
-    saveDraft(key, t)
+  const change = (x: string) => {
+    setText(x)
+    saveDraft(key, x)
   }
   const submit = (e?: FormEvent) => {
     e?.preventDefault()
-    if (!dish(text)) return input.current?.focus()
-    setSent({ close: m.myClose, text: dish(text) })
+    if (!dish(text, m.lang)) return input.current?.focus()
+    setSent({ close: m.myClose, text: dish(text, m.lang) })
     send({ type: 'lie', text })
   }
   // The host has answered: either the lie is in, or it was the truth.
@@ -59,7 +61,7 @@ export function Write({ view, m, now, send }: Props) {
   const left = MAX_LIE - [...text].length
   /** Zenzi's lie has been taken: is it still hers? */
   const [took, setTook] = useState(false)
-  const hers = m.myTip !== null && same(text, m.myTip)
+  const hers = m.myTip !== null && same(text, m.myTip, m.lang)
   return (
     <>
       <div className="content sm-two">
@@ -70,7 +72,7 @@ export function Write({ view, m, now, send }: Props) {
           {writing ? (
             <form className="sm-form" onSubmit={submit}>
               <label className="label" htmlFor="sm-lie">
-                {caught ? 'Now a lie, please' : 'Your lie'}
+                {t(caught ? 'Now a lie, please' : 'Your lie')}
               </label>
               <input
                 id="sm-lie"
@@ -78,7 +80,7 @@ export function Write({ view, m, now, send }: Props) {
                 className="paper-input"
                 value={text}
                 maxLength={MAX_LIE}
-                placeholder="Short, like a real answer"
+                placeholder={t('Short, like a real answer')}
                 autoComplete="off"
                 autoCapitalize="off"
                 enterKeyHint="send"
@@ -86,25 +88,25 @@ export function Write({ view, m, now, send }: Props) {
               />
               {left <= 12 && (
                 <p className="sm-left" role="status">
-                  {left > 0 ? `${left} letter${left === 1 ? '' : 's'} left` : 'That is as long as a lie can be'}
+                  {left > 0 ? t(left === 1 ? '{n} letter left' : '{n} letters left', { n: left }) : t('That is as long as a lie can be')}
                 </p>
               )}
               <button className="btn primary" type="submit">
-                Into the pan
+                {t('Into the pan')}
               </button>
             </form>
           ) : plays ? (
             <div className="sm-served">
-              <p className="label">Your lie is in the pan</p>
+              <p className="label">{t('Your lie is in the pan')}</p>
               <p className="sm-piece s1 still">
                 <span>{m.myLie}</span>
               </p>
               <button className="btn ghost small" onClick={() => setEditing(true)}>
-                Change it
+                {t('Change it')}
               </button>
             </div>
           ) : (
-            <p className="sm-says">You are just in time to watch. The next question is yours too.</p>
+            <p className="sm-says">{t('You are just in time to watch. The next question is yours too.')}</p>
           )}
         </div>
         <div className="sm-side">
@@ -113,39 +115,35 @@ export function Write({ view, m, now, send }: Props) {
               <Zenzi size={84} mood={caught ? 'wow' : m.myTip ? 'whisper' : 'smile'} />
               {caught ? (
                 <p className="sm-says" role="alert">
-                  <b>Psst. That is the truth.</b> Nobody else has noticed. Keep a straight face and write a lie.
+                  {rich('<b>Psst. That is the truth.</b> Nobody else has noticed. Keep a straight face and write a lie.')}
                 </p>
               ) : m.myTip ? (
                 <div className="sm-says">
                   <p>
-                    {hers ? (
-                      'Like this, it brings half the plums. Change it, and you get them all.'
-                    ) : took && text ? (
-                      'Now it is your own lie, for all the plums.'
-                    ) : (
-                      <>
-                        Try <b>“{m.myTip}”</b>. It brings half the plums, or all of them if you change it.
-                      </>
-                    )}
+                    {hers
+                      ? t('Like this, it brings half the plums. Change it, and you get them all.')
+                      : took && text
+                        ? t('Now it is your own lie, for all the plums.')
+                        : rich('Try <b>“{lie}”</b>. It brings half the plums, or all of them if you change it.', { lie: m.myTip })}
                   </p>
                   {!hers && !(took && text) && (
                     <button className="btn secondary small" onClick={() => (setTook(true), change(m.myTip!), input.current?.focus())}>
-                      Take it
+                      {t('Take it')}
                     </button>
                   )}
                 </div>
               ) : (
                 <div className="sm-says">
-                  <p>No idea? I can whisper you a lie, for half the plums.</p>
+                  <p>{t('No idea? I can whisper you a lie, for half the plums.')}</p>
                   <button className="btn secondary small" onClick={() => send({ type: 'tip' })}>
-                    Help me lie
+                    {t('Help me lie')}
                   </button>
                 </div>
               )}
             </div>
           )}
-          <Rail view={view} m={m} busy="is cooking" done="done" />
-          {isHost(view) && <Careful label="Don't wait any longer" sure="Yes, everything into the pan" onYes={() => send({ type: 'skip' })} />}
+          <Rail view={view} m={m} busy={t('is cooking')} done={t('done')} />
+          {isHost(view) && <Careful label={t("Don't wait any longer")} sure={t('Yes, everything into the pan')} onYes={() => send({ type: 'skip' })} />}
         </div>
       </div>
     </>
@@ -170,16 +168,18 @@ export function Pick({ view, m, now, send }: Props) {
         </Question>
         <p className="sm-todo" role="status">
           {!plays
-            ? 'Watch them choose. You play from the next question on.'
+            ? t('Watch them choose. You play from the next question on.')
             : m.myPick === null
-              ? 'One of these is true. Take it.'
-              : waiting.length
-                ? `Taken. Waiting for ${waiting.length === 1 ? nameOf(view, waiting[0]) : `${waiting.length} more`}.`
-                : 'Taken.'}
+              ? t('One of these is true. Take it.')
+              : waiting.length > 1
+                ? t('Taken. Waiting for {n} more.', { n: waiting.length })
+                : waiting.length
+                  ? t('Taken. Waiting for {name}.', { name: nameOf(view, waiting[0]) })
+                  : t('Taken.')}
         </p>
       </div>
       <div className="sm-pan">
-        <div className="sm-pan-in">
+        <div className="sm-pan-in" lang={m.lang}>
           {m.options.map((text, i) => (
             <button
               key={i}
@@ -191,7 +191,7 @@ export function Pick({ view, m, now, send }: Props) {
             >
               <span>
                 {text}
-                {m.mine === i && <small>your lie</small>}
+                {m.mine === i && <small lang={lang}>{t('your lie')}</small>}
               </span>
               {m.myPick === i && <Fork className="sm-fork" />}
             </button>
@@ -199,8 +199,8 @@ export function Pick({ view, m, now, send }: Props) {
         </div>
       </div>
       <div className="sm-side sm-below">
-        <Rail view={view} m={m} busy="is choosing" done="has a piece" />
-        {isHost(view) && <Careful label="Don't wait any longer" sure="Yes, take the pan off the stove" onYes={() => send({ type: 'skip' })} />}
+        <Rail view={view} m={m} busy={t('is choosing')} done={t('has a piece')} />
+        {isHost(view) && <Careful label={t("Don't wait any longer")} sure={t('Yes, take the pan off the stove')} onYes={() => send({ type: 'skip' })} />}
       </div>
     </div>
   )

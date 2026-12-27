@@ -845,6 +845,16 @@
   --head: 66px;
   margin-inline: -6px;
 }
+/* Feuerwehrhaus, Heimatmuseum */
+.tt-grid:is(:lang(de), :lang(bar)) {
+  --head: 120px;
+}
+.tt-grid.many:is(:lang(de), :lang(bar)) {
+  --head: 80px;
+}
+.many:is(:lang(de), :lang(bar)) .tt-row em {
+  font-size: 11px;
+}
 .tt-col {
   display: flex;
   flex-direction: column;

@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { t } from '../../lang'
+import { LanguagePick } from '../../lang/Speaks'
 import { type KartIntent, type KartView, ownerOf, type Race } from '../../game/kart/types'
 import type { Session, Snapshot } from '../../net/session'
 import { useWakeLock } from '../hooks'
@@ -82,11 +84,11 @@ export default function KartRoom({ code, session, snap, onLeave }: Props) {
         <>
           <header className="kt-bar">
             <span className="kt-brand">
-              <Bell /> Almabtrieb
+              <Bell /> {'Almabtrieb'}
             </span>
             <Status status={status} />
             <button className="kt-link" onClick={() => setMenu('main')}>
-              Menu
+              {t('Menu')}
             </button>
           </header>
           {view && !gone ? <Garage view={view} send={send} bindings={bindings} onBind={bind} /> : <Connecting code={code} status={status} onLeave={onLeave} art={<Bell size={110} />} />}
@@ -96,11 +98,11 @@ export default function KartRoom({ code, session, snap, onLeave }: Props) {
 
       {menu === 'hands' && view && (
         <div className="kt-veil" onClick={() => setMenu(false)}>
-          <div className="kt-sheet" role="dialog" aria-modal="true" aria-label="Controls" onClick={(e) => e.stopPropagation()}>
-            <h3>Who steers with what</h3>
+          <div className="kt-sheet" role="dialog" aria-modal="true" aria-label={t('Controls')} onClick={(e) => e.stopPropagation()}>
+            <h3>{t('Who steers with what')}</h3>
             <HandsList view={view} seats={seats} bindings={bindings} onBind={bind} />
             <button className="kt-btn" onClick={() => setMenu(false)}>
-              {race && !race.results ? 'Back to the race' : 'Done'}
+              {t(race && !race.results ? 'Back to the race' : 'Done')}
             </button>
           </div>
         </div>
@@ -113,34 +115,35 @@ export default function KartRoom({ code, session, snap, onLeave }: Props) {
       {menu === 'main' && (
         <div className="kt-veil" onClick={() => setMenu(false)}>
           <div className="kt-sheet" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
-            <h3>Room {code}</h3>
+            <h3>{t('Room {code}', { code })}</h3>
             <button className="kt-btn" onClick={() => setMenu(false)}>
-              {race && !race.results ? 'Back to the race' : 'Stay'}
+              {t(race && !race.results ? 'Back to the race' : 'Stay')}
             </button>
             {race && !race.results && isHost && (
               <button className="kt-btn quiet" onClick={() => (setMenu(false), send({ type: 'lobby' }))}>
-                Stop the race for everyone
+                {t('Stop the race for everyone')}
               </button>
             )}
             {race && document.fullscreenEnabled && !document.fullscreenElement && (
               <button className="kt-btn quiet" onClick={() => (setMenu(false), void document.documentElement.requestFullscreen().catch(() => {}))}>
-                Full screen
+                {t('Full screen')}
               </button>
             )}
             {view && !gone && (
               <button className="kt-btn quiet" onClick={() => setMenu('hands')}>
-                Controls
+                {t('Controls')}
               </button>
             )}
             <button className="kt-btn quiet" onClick={() => setMenu('rules')}>
-              How to play
+              {t('How to play')}
             </button>
             {hasTouch() && <StickSide />}
             <Volume />
+            <LanguagePick className="kt-lang" />
             <button className="kt-btn quiet" onClick={onLeave}>
-              {isHost ? 'Close the room' : 'Leave the room'}
+              {t(isHost ? 'Close the room' : 'Leave the room')}
             </button>
-            <p>{isHost ? 'You are the host. If you close the room, the game ends for everyone.' : 'If you leave, a local takes over your kart. You can come back with the same code.'}</p>
+            <p>{t(isHost ? 'You are the host. If you close the room, the game ends for everyone.' : 'If you leave, a local takes over your kart. You can come back with the same code.')}</p>
           </div>
         </div>
       )}
@@ -156,10 +159,10 @@ function Results({ view, race, send, onLeave }: { view: KartView; race: Race; se
   const mine = results.findIndex((r) => ours(race.racers[r.racer].id))
   const humans = view.players.filter((p) => race.racers.some((r) => r.id === p.id))
   const shared = race.racers.filter((r) => ours(r.id)).length > 1
-  const title = mine === 0 ? `Zünftig! ${shared ? race.racers[results[0].racer].name : 'You'} won` : mine > 0 && mine < 3 ? 'On the podium' : mine >= 0 && !shared ? 'Home, all in one piece' : mine >= 0 ? 'Everybody’s home' : 'The race is over'
+  const title = mine === 0 ? (shared ? t('Zünftig! {name} won', { name: race.racers[results[0].racer].name }) : t('Zünftig! You won')) : t(mine > 0 && mine < 3 ? 'On the podium' : mine >= 0 && !shared ? 'Home, all in one piece' : mine >= 0 ? 'Everybody’s home' : 'The race is over')
   return (
     <div className="kt-results">
-      <div className="kt-sheet wide" role="dialog" aria-label="Results">
+      <div className="kt-sheet wide" role="dialog" aria-label={t('Results')}>
         <h2>{title}</h2>
         <ol className="kt-board">
           {results.map((r, i) => {
@@ -170,9 +173,9 @@ function Results({ view, race, send, onLeave }: { view: KartView; race: Race; se
                 <Pic of={`face:${x.driver}`} />
                 <span className="kt-name">
                   {x.name}
-                  {r.wreath && <em>full wreath +1</em>}
+                  {r.wreath && <em>{t('full wreath +1')}</em>}
                 </span>
-                <span className="kt-t">{r.ms === null ? 'still out' : clock(r.ms)}</span>
+                <span className="kt-t">{r.ms === null ? t('still out') : clock(r.ms)}</span>
                 <span className="kt-pts">+{r.points}</span>
               </li>
             )
@@ -180,27 +183,29 @@ function Results({ view, race, send, onLeave }: { view: KartView; race: Race; se
         </ol>
         {humans.length > 1 && view.racesRun > 1 && (
           <p className="kt-total">
-            After {view.racesRun} races:{' '}
-            {[...view.players]
-              .sort((a, b) => (view.scores[b.id] ?? 0) - (view.scores[a.id] ?? 0))
-              .map((p) => `${p.name} ${view.scores[p.id] ?? 0}`)
-              .join(' · ')}
+            {t('After {n} races: {scores}', {
+              n: view.racesRun,
+              scores: [...view.players]
+                .sort((a, b) => (view.scores[b.id] ?? 0) - (view.scores[a.id] ?? 0))
+                .map((p) => `${p.name} ${view.scores[p.id] ?? 0}`)
+                .join(' · '),
+            })}
           </p>
         )}
         {isHost ? (
           <div className="kt-row">
             <button className="kt-btn go" onClick={() => (sound.unlock(), send({ type: 'start' }))}>
-              Race again
+              {t('Race again')}
             </button>
             <button className="kt-btn" onClick={() => send({ type: 'lobby' })}>
-              Change karts
+              {t('Change karts')}
             </button>
           </div>
         ) : (
           <div className="kt-row">
-            <p className="kt-wait">Waiting for {host?.name ?? 'the host'} to go on…</p>
+            <p className="kt-wait">{t('Waiting for {name} to go on…', { name: host?.name ?? t('the host') })}</p>
             <button className="kt-btn quiet" onClick={onLeave}>
-              Leave
+              {t('Leave')}
             </button>
           </div>
         )}

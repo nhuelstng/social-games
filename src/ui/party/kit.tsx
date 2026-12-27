@@ -1,12 +1,14 @@
 // Pieces the party games are put together from.
 import type { ReactNode } from 'react'
+import { LanguagePick } from '../../lang/Speaks'
+import { t } from '../../lang'
 import type { PartyView, PlayerId } from '../../game/party/party'
 import { Dial, Token } from '../art'
 import { formatClock } from '../hooks'
 import { Share } from '../Lobby'
 
 export const isHost = (v: PartyView) => v.me === v.hostId
-export const nameOf = (v: PartyView, id: PlayerId | null | undefined) => v.players.find((p) => p.id === id)?.name ?? 'Someone'
+export const nameOf = (v: PartyView, id: PlayerId | null | undefined) => v.players.find((p) => p.id === id)?.name ?? t('Someone')
 export const seatOf = (v: PartyView, id: PlayerId) => Math.max(0, v.players.findIndex((p) => p.id === id))
 
 /** Code, invite, players. `children` is the place for settings or a summary of the rules. */
@@ -25,8 +27,8 @@ export function PartyLobby({
   return (
     <>
       <div className="content">
-        <p className="label">Friends join with this code</p>
-        <div className="room-code" aria-label={`Room code ${view.code.split('').join(' ')}`}>
+        <p className="label">{t('Friends join with this code')}</p>
+        <div className="room-code" aria-label={t('Room code {code}', { code: view.code.split('').join(' ') })}>
           {view.code}
         </div>
         <Share code={view.code} game={view.game} />
@@ -36,11 +38,11 @@ export function PartyLobby({
               <Token index={i} />
               <span className="name">
                 {p.name}
-                {p.id === view.me && <span className="you"> (you)</span>}
+                {p.id === view.me && <span className="you"> ({t('you')})</span>}
               </span>
-              <span className="meta">{p.id === view.hostId ? 'host' : p.connected ? '' : 'offline'}</span>
+              <span className="meta">{p.id === view.hostId ? t('host') : p.connected ? '' : t('offline')}</span>
               {host && p.id !== view.me && (
-                <button className="kick" aria-label={`Remove ${p.name}`} onClick={() => send({ type: 'kick', target: p.id })}>
+                <button className="kick" aria-label={t('Remove {name}', { name: p.name })} onClick={() => send({ type: 'kick', target: p.id })}>
                   ×
                 </button>
               )}
@@ -48,19 +50,20 @@ export function PartyLobby({
           ))}
           {Array.from({ length: Math.max(0, min - view.players.length) }, (_, i) => (
             <li key={`empty${i}`} className="slip empty">
-              waiting for a player…
+              {t('waiting for a player…')}
             </li>
           ))}
         </ul>
         {children && <section className="settings">{children}</section>}
+        <LanguagePick />
       </div>
       <div className="actions">
         {host ? (
           <button className="btn primary" disabled={missing > 0} onClick={() => send({ type: 'start' })}>
-            {missing > 0 ? `Need ${missing} more player${missing > 1 ? 's' : ''}` : start}
+            {missing > 0 ? t(missing > 1 ? 'Need {n} more players' : 'Need {n} more player', { n: missing }) : start}
           </button>
         ) : (
-          <p className="waiting">Waiting for {nameOf(view, view.hostId)} to start…</p>
+          <p className="waiting">{t('Waiting for {name} to start…', { name: nameOf(view, view.hostId) })}</p>
         )}
       </div>
     </>
@@ -102,7 +105,7 @@ export function Timer({ endsAt, total, now }: { endsAt: number | null; total: nu
   if (!endsAt) return null
   const left = endsAt - now
   return (
-    <div className={`timer ${left < 10_000 ? 'urgent' : ''}`} role="timer" aria-label={`${Math.max(0, Math.ceil(left / 1000))} seconds left`}>
+    <div className={`timer ${left < 10_000 ? 'urgent' : ''}`} role="timer" aria-label={t('{n} seconds left', { n: Math.max(0, Math.ceil(left / 1000)) })}>
       <Dial fraction={left / total} />
       <b>{formatClock(left)}</b>
     </div>
@@ -119,7 +122,7 @@ export function Scores({ view, scores, note }: { view: PartyView; scores: Record
           <Token index={seatOf(view, p.id)} />
           <span className="name">
             {p.name}
-            {p.id === view.me && <span className="you"> (you)</span>}
+            {p.id === view.me && <span className="you"> ({t('you')})</span>}
           </span>
           <span className="meta">{note?.(p.id)}</span>
           <span className="pts">{scores[p.id] ?? 0}</span>
