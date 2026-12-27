@@ -5,8 +5,24 @@ import { COW_BADGE } from './kart/art'
 import { PARTY_UI } from './party'
 import { SIGN_BADGE } from './schafkopf/art'
 
+/** The shelves of the menu, top to bottom. */
+export const KINDS = [
+  { id: 'talk', name: 'Talk and bluff' },
+  { id: 'hands', name: 'Quick hands' },
+  { id: 'build', name: 'Build and rule' },
+  { id: 'cards', name: 'Cards' },
+] as const
+export type Kind = (typeof KINDS)[number]['id']
+
 export interface GameInfo extends DialGame {
   id: GameId
+  kind: Kind
+  /** Fewest and most people. The menu hides games that don't suit the group. */
+  players: readonly [number, number]
+  /** A few words for its sign in the menu. */
+  short: string
+  /** Colour of the sign; cream text has to be readable on it. */
+  sign: string
   desc: string
   /** Longer intro on the create/join screen. */
   lede: string
@@ -16,6 +32,10 @@ export interface GameInfo extends DialGame {
 export const GAMES: GameInfo[] = [
   {
     id: 'imposter',
+    kind: 'talk',
+    players: [3, 12],
+    short: 'One of you doesn’t know the word',
+    sign: '#8c2f2a',
     name: 'Zuagroast',
     icon: MASK_BADGE,
     desc: 'An imposter game for 3 to 12 people in one room. The whole Stammtisch knows the secret word. One of you only just moved here and is bluffing.',
@@ -24,6 +44,10 @@ export const GAMES: GameInfo[] = [
   },
   {
     id: 'schafkopf',
+    kind: 'cards',
+    players: [4, 4],
+    short: 'The real thing, for exactly four',
+    sign: '#2f4a3e',
     name: 'Schafkopf',
     icon: SIGN_BADGE(),
     desc: 'The Bavarian card game for exactly four, as played in the Wirtshaus: Sauspiel, Wenz, Solo, Ramsch and Tout.',
@@ -32,6 +56,10 @@ export const GAMES: GameInfo[] = [
   },
   {
     id: 'kart',
+    kind: 'hands',
+    players: [1, 8],
+    short: 'Karts, dumplings, cows on the road',
+    sign: '#2d6a8a',
     name: 'Almabtrieb',
     icon: COW_BADGE,
     desc: 'A kart race down the Alm for 1 to 8: bath tubs, beer barrels and a tractor, with dumplings to throw and cows on the road.',
@@ -40,5 +68,7 @@ export const GAMES: GameInfo[] = [
   },
   ...PARTY_UI,
 ]
+
+export const suits = (g: GameInfo, people: number | null) => !people || (g.players[0] <= people && people <= g.players[1])
 
 export const gameInfo = (id: GameId | null | undefined) => GAMES.find((g) => g.id === id) ?? null

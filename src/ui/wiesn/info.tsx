@@ -6,6 +6,10 @@ import './home.css'
 export const info: PartyUi = {
   id: 'wiesn',
   order: 16,
+  kind: 'hands',
+  players: [1, 6],
+  short: 'Run a beer tent together',
+  sign: '#2f6fb8',
   name: 'Ozapft',
   desc: 'Run a beer tent together: carry ten Maß through the crowd, throw out the drunks, pocket the tips.',
   lede: 'You are the crew of a Wiesn tent. Pour, roast, carry and collect your tips, all at once and all together. The aisles are narrow, and not everybody in them walks straight.',

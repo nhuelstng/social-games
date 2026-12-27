@@ -6,7 +6,7 @@ import type { GameInfo } from '../games'
 import type { GameRoomProps } from '../Room'
 
 export interface PartyUi extends GameInfo {
-  /** Place on the menu dial, after the first three. */
+  /** Place on its shelf in the menu; the oldest games come first. */
   order: number
   /** Class for the name screen and the loading screen; override the colour tokens here. */
   homeClass: string

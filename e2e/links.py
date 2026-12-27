@@ -47,14 +47,25 @@ with sync_playwright() as p:
     # From the menu: the address follows, and back leads back.
     pg = phone()
     pg.goto(f"{BASE}?local")
-    expect(pg.get_by_text("Pick a game")).to_be_visible()
+    expect(pg.get_by_text("What shall we play?")).to_be_visible()
     pg.get_by_role("button", name="Schafkopf", exact=True).click()
-    expect(pg.locator(".cw-info h2")).to_have_text("Schafkopf")
-    pg.get_by_role("button", name="Play").click()
     expect(title(pg)).to_have_text("Schafkopf")
     expect(pg).to_have_url(re.compile(r"#/schafkopf$"))
     pg.go_back()
-    expect(pg.get_by_text("Pick a game")).to_be_visible()
+    expect(pg.get_by_text("What shall we play?")).to_be_visible()
+
+    # The group decides what hangs on the wall, and the clock only picks from that.
+    signs = pg.locator(".mn-sign")
+    every = signs.count()
+    pg.get_by_role("radio", name="10 or more").click()
+    assert 0 < signs.count() < every, (signs.count(), every)
+    expect(pg.get_by_role("button", name="Schafkopf", exact=True)).to_have_count(0)
+    names = set(pg.locator(".mn-sign b").all_inner_texts())
+    pg.get_by_role("button", name="Turn the clock").click()
+    expect(pg.get_by_role("button", name="Play it")).to_be_visible(timeout=8_000)
+    assert pg.locator(".mn-said h2").inner_text() in names
+    pg.get_by_role("radio", name="Any").click()
+    assert signs.count() == every
     pg.go_forward()
     expect(title(pg)).to_have_text("Schafkopf")
 
@@ -65,7 +76,7 @@ with sync_playwright() as p:
     pg.wait_for_function("__sg.snapshot()?.view")
     room, code = pg.url, pg.evaluate("__sg.code")
     pg.go_back()
-    expect(pg.get_by_text("Pick a game")).to_be_visible()
+    expect(pg.get_by_text("What shall we play?")).to_be_visible()
     assert pg.evaluate("__sg.code") is None
     pg.go_forward()
     pg.wait_for_function("c => __sg.snapshot()?.view?.code === c", arg=code)

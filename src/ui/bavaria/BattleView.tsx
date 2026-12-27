@@ -19,8 +19,10 @@ import { Arms, Icon, type IconName, PowerIcon } from './art'
 import { RULES } from './BvRoom'
 import { Hands } from './input'
 import { LittleMap } from './LittleMap'
+import { Action, type Btn, Health, Sure } from './panel'
 import { onPics, picOf, takePics } from './pics'
-import { BattleScene, COLORS } from './scene'
+import { BattleScene } from './scene'
+import { COLORS } from './stage'
 
 const store: Storage = LOCAL_MODE ? sessionStorage : localStorage
 const saveKey = (code: string) => `sg:bv:${code}`
@@ -443,7 +445,7 @@ export function BattleView({ room, view, run, menu, onMenu }: { room: GameRoomPr
     if (h) pick([h.id]), jump(h.x + 2, h.y + 2.5)
   }
 
-  const buttons: Btn[] = []
+  const buttons: Order[] = []
   const afford = (c: Cost) => !!sim && sim.can(slot, c)
   if (playing && sim && side) {
     if (house && house.own === slot && isMade(house)) {
@@ -620,7 +622,7 @@ export function BattleView({ room, view, run, menu, onMenu }: { room: GameRoomPr
             </div>
             {(buttons.length > 0 || more.length > 0) && (
               <div className="bv-buttons">
-                {buttons.map((b, i) => <Action key={b.key} b={b} n={touch ? 0 : i + 1} pic={b.pic && <Pic k={b.pic} side={side!} color={color} />} onPoor={() => api.current.say({ text: 'Not enough for that', bad: true })} />)}
+                {buttons.map((b, i) => <Action key={b.key} b={b} n={touch ? 0 : i + 1} pic={b.pic && <Pic k={b.pic} side={side!} color={color} />} cost={b.cost?.map((c, i) => c > 0 && <em key={i}><Icon name={RES[i]} />{c}</em>)} onPoor={() => api.current.say({ text: 'Not enough for that', bad: true })} />)}
                 {more.map((b, i) => <Action key={b.key} b={b} n={touch ? 0 : buttons.length + i + 1} onPoor={() => {}} />)}
               </div>
             )}
@@ -633,57 +635,14 @@ export function BattleView({ room, view, run, menu, onMenu }: { room: GameRoomPr
   )
 }
 
-/** A button that has to be pressed twice. */
-function useSure() {
-  const [sure, setSure] = useState(false)
-  useEffect(() => {
-    if (!sure) return
-    const t = setTimeout(() => setSure(false), 2500)
-    return () => clearTimeout(t)
-  }, [sure])
-  return [sure, setSure] as const
-}
-function Sure({ label, onSure }: { label: string; onSure: () => void }) {
-  const [sure, setSure] = useSure()
-  return <button className="btn" onClick={() => (sure ? onSure() : setSure(true))}>{sure ? 'Sure?' : label}</button>
-}
-
-interface Btn {
-  key: string
-  name: string
-  about: string
-  icon?: IconName
+interface Order extends Btn {
   pic?: UnitId | BuildingId
   cost?: Cost
-  /** Why not, or null. */
-  off: string | null
-  poor?: boolean
-  on?: boolean
-  /** Only counts when pressed twice. */
-  twice?: boolean
-  do: () => void
-}
-function Action({ b, n, pic, onPoor }: { b: Btn; n: number; pic?: React.ReactNode; onPoor: () => void }) {
-  const [sure, setSure] = useSure()
-  return (
-    <button
-      className={`bv-action ${b.on || sure ? 'on' : ''} ${b.poor ? 'poor' : ''} ${b.cost ? '' : 'plain'}`} disabled={!!b.off} title={`${b.name}: ${b.about}`} aria-label={b.name}
-      onClick={() => (b.poor ? onPoor() : b.twice && !sure ? setSure(true) : (sound.tick(), b.do()))}
-    >
-      {pic ?? (b.icon && <Icon name={b.icon} className="big" />)}
-      <span>{sure ? 'Sure?' : b.name}</span>
-      {b.off ? <small className="bv-off">{b.off}</small> : b.cost && <small className="bv-cost">{b.cost.map((c, i) => c > 0 && <em key={i}><Icon name={RES[i]} />{c}</em>)}</small>}
-      {n > 0 && n < 10 && <kbd>{n}</kbd>}
-    </button>
-  )
 }
 function Pic({ k, side, color }: { k: UnitId | BuildingId; side: Battle['sides'][number]; color: string }) {
   const src = picOf(k, side.people, color)
   return src ? <img className="bv-pic" src={src} alt="" draggable={false} /> : <span className="bv-pic none">{(UNITS[k as UnitId] ?? BUILDINGS[k as BuildingId]).name.slice(0, 1)}</span>
 }
-const Health = ({ hp, max }: { hp: number; max: number }) => (
-  <span className="bv-health" aria-label={`${Math.ceil(hp)} of ${max} health`}><i style={{ width: `${Math.max(0, Math.min(100, (hp / max) * 100))}%`, background: hp > max * 0.6 ? '#4c9a2a' : hp > max * 0.3 ? '#d98a12' : '#c8321f' }} /></span>
-)
 const DOING = { food: 'gathering food', wood: 'felling trees', salt: 'breaking salt', lore: 'telling stories' }
 function UnitCard({ sim, unit: u, side }: { sim: Sim; unit: Unit; side: Battle['sides'][number] }) {
   const d = UNITS[u.k], max = sim.maxHp(u.own, u.k), doing = u.k === 'leit' ? (u.o === 'work' ? (u.home ? `carrying ${RES[u.cr]} home` : DOING[RES[u.cr]]) : u.o === 'build' ? 'building' : u.o === 'idle' ? 'nothing to do' : 'on the way') : null

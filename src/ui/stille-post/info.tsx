@@ -6,6 +6,10 @@ import './home.css'
 export const info: PartyUi = {
   id: 'stille-post',
   order: 11,
+  kind: 'talk',
+  players: [3, 10],
+  short: 'The telephone game, with drawings',
+  sign: '#a26a0c',
   name: 'Stille Post',
   icon: HORN_BADGE,
   desc: 'The telephone game with drawings, for 3 to 10. One writes, the next one draws it, the next one says what they see. Then you open the letters.',

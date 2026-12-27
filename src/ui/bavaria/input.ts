@@ -88,7 +88,8 @@ export class Hands {
     const [x, y] = this.at(e), old = this.fingers.get(e.pointerId), f = this.from
     if (e.pointerType === 'mouse') {
       this.mouse = { x, y }
-      this.w.hover(x, y, 'mouse')
+      // Not while on a button in front of the map.
+      if (this.el.contains(e.target as Node)) this.w.hover(x, y, 'mouse')
     }
     if (!old || !f) return
     if (f.mode === 'zoom') {

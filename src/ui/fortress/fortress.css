@@ -1,0 +1,260 @@
+/* Bavaria Fortress: what Age of Bavaria (bavaria.css) doesn't have. Palette in home.css. */
+.ft-art svg {
+  width: 120px;
+  display: block;
+}
+.ft-siege .low {
+  color: #b3261a;
+}
+.ft-siege .bv-purse b {
+  min-width: 0;
+}
+.ft-siege .bv-purse small {
+  min-width: 0.8em;
+  font-size: 10px;
+}
+.ft-time {
+  padding-right: 6px;
+}
+.ft-dare {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 34px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 6px;
+  color: var(--ink);
+  background: var(--sheet);
+  font-size: 15px;
+  font-weight: 700;
+}
+.ft-dare .bv-icon {
+  width: 16px;
+  height: 16px;
+}
+.ft-hammer {
+  color: #fff8e6;
+  background: var(--red);
+}
+.ft-hammer.on {
+  color: var(--ink);
+  background: var(--sheet);
+}
+.ft-dot {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-left: 4px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+}
+.ft-tabs {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 2px 4px 6px;
+}
+.ft-tabs > [role='tab'] {
+  min-height: 40px;
+  padding: 0 10px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  color: var(--soft);
+  background: none;
+  font-size: 16px;
+}
+.ft-tabs > [aria-selected='true'] {
+  color: var(--ink);
+  border-color: var(--red);
+  font-weight: 700;
+}
+
+/* ---------- the books ---------- */
+
+.ft-book {
+  position: absolute;
+  z-index: 4;
+  top: calc(54px + var(--safe-t));
+  left: 6px;
+  width: min(420px, calc(100vw - 12px));
+  max-height: calc(100dvh - 190px - var(--safe-t) - var(--safe-b));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: grid;
+  gap: 10px;
+  padding: 4px 12px 12px;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  background: var(--sheet);
+  box-shadow: 0 10px 30px rgba(20, 28, 34, 0.35);
+}
+.ft-book header {
+  position: sticky;
+  top: -4px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  margin: 0 -8px 0 0;
+  background: var(--sheet);
+}
+.ft-book h3,
+.ft-book p {
+  margin: 0;
+}
+.ft-book h3 {
+  font-size: 26px;
+}
+.ft-small {
+  font-size: 15px;
+  color: var(--soft);
+}
+.ft-mood {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  align-items: center;
+  gap: 8px;
+  line-height: 1.3;
+}
+.ft-mood .bv-icon {
+  width: 40px;
+  height: 40px;
+}
+.ft-mood b {
+  font: 800 34px/1 var(--display);
+}
+.ft-why {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.ft-why li {
+  display: flex;
+  justify-content: space-between;
+  padding: 2px 0;
+  border-bottom: 1px dotted rgba(38, 49, 58, 0.35);
+}
+.ft-why b {
+  color: #2f6b22;
+  font-variant-numeric: tabular-nums;
+}
+.ft-why .bad b {
+  color: #b3261a;
+}
+.ft-why .sum {
+  border: 0;
+  font-weight: 700;
+}
+.ft-pick > div {
+  display: flex;
+  gap: 4px;
+  margin-top: 5px;
+}
+.ft-pick button {
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  padding: 2px 0;
+  border: 2px solid transparent;
+  border-radius: 6px;
+  color: var(--ink);
+  background: var(--tile);
+  font-size: 15px;
+  line-height: 1.15;
+}
+.ft-pick button[aria-checked='true'] {
+  border-color: var(--ink);
+  color: #fff8e6;
+  background: var(--red);
+}
+.ft-pick small {
+  display: block;
+  font-size: 13px;
+}
+.ft-shelf ul {
+  list-style: none;
+  margin: 3px 0 0;
+  padding: 0;
+}
+.ft-shelf li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  border-top: 1px dotted rgba(38, 49, 58, 0.35);
+}
+.ft-shelf li > span {
+  flex: 1;
+}
+.ft-shelf li > b {
+  font-variant-numeric: tabular-nums;
+}
+.ft-shelf li button {
+  min-width: 78px;
+  min-height: 40px;
+  margin: 2px 0;
+  padding: 0 6px;
+  border: 1.500px solid var(--ink);
+  border-radius: 6px;
+  color: var(--ink);
+  background: var(--tile);
+  font-size: 14px;
+}
+.ft-shelf li button:disabled {
+  opacity: 0.45;
+}
+.ft-shelf em {
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+}
+.ft-room .bv-rows dl {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+@media (max-width: 560px) {
+  .ft-siege .bv-purse b {
+    font-size: 14px;
+  }
+  .ft-siege .bv-purse small {
+    position: static;
+    min-width: 0;
+    font-size: 8px;
+  }
+  .ft-time {
+    min-height: 38px;
+  }
+  .ft-siege .bv-notes {
+    top: calc(94px + var(--safe-t));
+  }
+  .ft-book {
+    max-height: calc(100dvh - 130px - var(--safe-t) - var(--safe-b));
+  }
+  .ft-tabs > [role='tab'] {
+    padding: 0 8px;
+    font-size: 15px;
+  }
+}
+@media (max-height: 480px) and (min-width: 561px) {
+  .ft-siege .bv-purse {
+    flex: none;
+  }
+  .ft-siege .bv-purse > * {
+    padding: 0 5px;
+    font-size: 14px;
+  }
+  .ft-siege .bv-purse .bv-icon {
+    width: 18px;
+  }
+  .ft-time span {
+    font-size: 13px;
+    line-height: 1.15;
+  }
+}
+@media (max-height: 480px) {
+  .ft-book {
+    max-height: calc(100dvh - 64px);
+  }
+  .ft-tabs > [role='tab'] {
+    min-height: 34px;
+  }
+}

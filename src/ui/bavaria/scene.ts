@@ -4,37 +4,13 @@ import * as THREE from 'three'
 import type { BattleRuntime } from '../../game/bavaria/battle'
 import { BUILDINGS, type BuildingId, type PeopleId, type PowerId, POWERS, type UnitId, UNITS } from '../../game/bavaria/catalog'
 import { type Building, isMade, type SimEvent, type Unit } from '../../game/bavaria/sim'
-import { Adapt, LEVELS } from '../kart/adapt'
-import { bake, box, cyl, disposeTree, G, L, M, S, sph } from '../kart/kit'
+import { box, cyl, G, L, M, S } from '../kart/kit'
 import { buildGround, mushrooms, saltRock, shrine, stump, tree } from './ground'
 import { buildHouse, scaffold } from './houses'
-import { Bits, Pool } from './pools'
-import { type Figure, FIGURES, LOADS, villageWoman } from './units'
+import { Pool } from './pools'
+import { COLORS, FOE, PICK, PITCH, type Pose, Stage, TINT } from './stage'
+import { FIGURES, LOADS, villageWoman } from './units'
 
-/** The villages, by number. Clear against meadows and against each other, also for the colour-blind. */
-export const COLORS = ['#2f86e8', '#e0402f', '#f5c02a', '#a14fd6']
-const TINT = COLORS.map((c) => new THREE.Color(c))
-const FOV = 26, PITCH = 0.92
-/** Pixels per metre at the point looked at. */
-const NEAR = 74, FAR = 15
-const LEVEL_KEY = 'sg:bv:level'
-const FOLK = new THREE.Color('#ffffff'), GOOD = new THREE.Color('#6fd64a'), HURT = new THREE.Color('#f2b632'), BAD = new THREE.Color('#e8402c'), DARK = new THREE.Color('#1d1a16'), PICK = new THREE.Color('#ffffff'), FOE = new THREE.Color('#ff4b33')
-
-interface Troop {
-  fig: Figure
-  body: Pool
-  team: Pool
-  limbs: Pool[]
-}
-/** What only the picture knows about somebody. */
-interface Pose {
-  x: number
-  y: number
-  dir: number
-  phase: number
-  v: number
-  strike: number
-}
 export interface Ghost {
   k: BuildingId
   x: number
@@ -48,15 +24,6 @@ interface Spell {
   y: number
   left: number
 }
-interface Shot {
-  from: THREE.Vector3
-  to: THREE.Vector3
-  t: number
-  dur: number
-  arc: number
-  kind: 'bolt' | 'ball' | 'orb'
-}
-
 const FOG = {
   vertexShader: 'varying vec2 at; void main() { at = position.xz; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }',
   fragmentShader: `uniform sampler2D map; uniform float n; uniform float t; varying vec2 at;
@@ -76,41 +43,25 @@ const FOG = {
 /** Spruce, beech, mushrooms, salt. */
 const groupOf = (o: { k: number; x: number; y: number }) => (o.k === 0 ? ((o.x * 7 + o.y * 13) % 5 < 2 ? 1 : 0) : o.k + 1)
 
-export class BattleScene {
+export class BattleScene extends Stage {
   /** Which tiles my side sees right now; null while everything is open. */
   seeing: Uint8Array | null = null
-  /** The point the camera looks at, and how close. */
-  readonly at = { x: 0, z: 0, px: 34 }
-  selected = new Set<number>()
   ghost: Ghost | null = null
   /** Circle under the finger while choosing a spot for the power. */
   aim: { x: number; y: number; r: number } | null = null
   rally: { x: number; y: number } | null = null
 
-  private r: THREE.WebGLRenderer
-  private scene = new THREE.Scene()
-  private cam = new THREE.PerspectiveCamera(FOV, 1, 1, 400)
-  private sun = new THREE.DirectionalLight('#fff0d0', 2.4)
-  private troops = new Map<string, Troop>()
   private houses = new Map<string, { body: Pool; team: Pool; tall: number }>()
   private sites = new Map<BuildingId, Pool>()
   private loads: Pool[]
   private nodes: Pool[] = []
   private stumps: Pool
   private felled: [number, number][] = []
-  private bars: Pool
-  private rings: Pool
   private plots: Pool
   private waves: Pool
-  private bolts: Pool
-  private balls: Pool
   private shrineTeam: THREE.Mesh[] = []
-  private poses = new Map<number, Pose>()
-  private dying: { k: string; pose: Pose; own: number; t: number }[] = []
   private falling: { key: string; x: number; y: number; own: number; t: number }[] = []
-  private shots: Shot[] = []
   private spells: Spell[] = []
-  private bits: Bits
   private fog: THREE.DataTexture
   private fogNow: Float32Array
   private fogMesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>
@@ -118,45 +69,14 @@ export class BattleScene {
   private pad: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>
   private circle: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>
   private flag: THREE.Object3D
-  private marks: { x: number; y: number; t: number; foe: boolean }[] = []
   private seen = new Set<number>()
   private lookAt = -1
-  private t = 0
-  private w = 1
-  private h = 1
-  private lift = 0
-  private adapt: Adapt
-  private ratio: number
-  private m = new THREE.Matrix4()
-  private l = new THREE.Matrix4()
-  private o = new THREE.Object3D()
-  private v = new THREE.Vector3()
-  private shake = 0
-  readonly n: number
 
-  constructor(canvas: HTMLCanvasElement, private rt: BattleRuntime, private low: boolean) {
+  constructor(canvas: HTMLCanvasElement, private rt: BattleRuntime, low: boolean) {
     const sim = rt.sim!, { land } = sim
-    this.n = land.n
-    this.r = new THREE.WebGLRenderer({ canvas, antialias: !low, powerPreference: 'high-performance' })
-    this.r.debug.checkShaderErrors = import.meta.env.DEV
-    this.r.toneMapping = THREE.NeutralToneMapping
-    this.r.shadowMap.enabled = !low
-    this.r.shadowMap.type = THREE.PCFShadowMap
-    this.ratio = Math.min(devicePixelRatio, low ? 1.25 : 2)
-    let level = 0
-    try {
-      level = Number(localStorage.getItem(LEVEL_KEY)) || 0
-    } catch {
-      /* private window */
-    }
-    this.adapt = new Adapt(low ? 1 : level)
-    const { scene, sun } = this
-    scene.background = new THREE.Color('#a9bcc6')
-    sun.castShadow = !low
-    sun.shadow.mapSize.set(2048, 2048)
-    sun.shadow.bias = -0.0006
-    sun.shadow.normalBias = 0.05
-    scene.add(new THREE.HemisphereLight('#eef6ff', '#8f9a5e', 1.7), sun, sun.target, buildGround(land, low))
+    super(canvas, { n: land.n, low, levelKey: 'sg:bv:level' })
+    const { scene } = this
+    scene.add(buildGround(land, low))
 
     // Trees, mushrooms, salt.
     const models = [tree(0), tree(1), mushrooms(), saltRock()]
@@ -173,29 +93,12 @@ export class BattleScene {
       scene.add(body, team)
     }
 
-    const flat = (g: THREE.BufferGeometry, order: number, opacity = 1, depthTest = false) => {
-      const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: '#fff', transparent: true, opacity, depthTest, depthWrite: false, toneMapped: false }))
-      m.renderOrder = order
-      return m
-    }
-    this.bars = new Pool(scene, flat(new THREE.PlaneGeometry(1, 1), 20), 900, true, false)
-    const ring = new THREE.RingGeometry(0.86, 1.08, 28)
-    ring.rotateX(-Math.PI / 2)
-    this.rings = new Pool(scene, flat(ring, 2, 0.9, true), 420, true, false)
     const wave = new THREE.RingGeometry(0.95, 1, 56)
     wave.rotateX(-Math.PI / 2)
-    this.waves = new Pool(scene, flat(wave, 2, 0.9, true), 24, true, false)
+    this.waves = new Pool(scene, this.flat(wave, 2, 0.9, true), 24, true, false)
     const plot = new THREE.RingGeometry(1.36, 1.44, 4, 1, Math.PI / 4)
     plot.rotateX(-Math.PI / 2)
-    this.plots = new Pool(scene, flat(plot, 2, 0.95, true), 24, true, false)
-    const bolt = G()
-    M(bolt, cyl(0.018, 0.018, 0.55, 4), S('#4a2e1a'), [0, 0, 0], [Math.PI / 2, 0, 0]), M(bolt, box(0.09, 0.09, 0.1), S('#fbf7ea'), [0, 0, -0.24])
-    this.bolts = new Pool(scene, bake(bolt), 160, false, false)
-    const ball = G()
-    M(ball, sph(0.13, 8, 6), S('#2b2a30'))
-    this.balls = new Pool(scene, bake(ball), 60, false, false)
-    this.bits = new Bits(scene, low ? 220 : 520)
-
+    this.plots = new Pool(scene, this.flat(plot, 2, 0.95, true), 24, true, false)
     this.fogNow = new Float32Array(this.n ** 2 * 2)
     this.fog = new THREE.DataTexture(new Uint8Array(this.n ** 2 * 4), this.n, this.n)
     this.fog.magFilter = this.fog.minFilter = THREE.LinearFilter
@@ -209,10 +112,10 @@ export class BattleScene {
 
     const tile = new THREE.PlaneGeometry(1, 1)
     tile.rotateX(-Math.PI / 2)
-    this.pad = flat(tile, 12, 0.4) as never
+    this.pad = this.flat(tile, 12, 0.4) as never
     const disc = new THREE.RingGeometry(0.93, 1, 56)
     disc.rotateX(-Math.PI / 2)
-    this.circle = flat(disc, 12, 0.95) as never
+    this.circle = this.flat(disc, 12, 0.95) as never
     this.flag = G()
     M(this.flag, cyl(0.03, 0.03, 1.1, 5), S('#4a2e1a'), [0, 0.55, 0]), M(this.flag, box(0.5, 0.3, 0.03), S('#ffffff'), [0.27, 0.92, 0]), M(this.flag, cyl(0.13, 0.16, 0.06, 8), L('#c9ccd0'), [0, 0.03, 0])
     scene.add(this.pad, this.circle, this.flag)
@@ -240,30 +143,9 @@ export class BattleScene {
     const { s, land } = this.rt.sim!, h = s.buildings.find((b) => b.own === slot && b.k === 'hof')
     this.go(h ? h.x + 2 : land.n / 2, h ? h.y + 2.5 : land.n / 2)
   }
-  go(x: number, z: number) {
-    this.at.x = Math.max(2, Math.min(this.n - 2, x))
-    this.at.z = Math.max(2, Math.min(this.n - 2, z))
-  }
-  /** Zoom by a factor, keeping the point under the finger where it is. */
-  zoom(k: number, px = this.w / 2, py = this.h / 2) {
-    const a = this.ground(px, py)
-    this.at.px = Math.max(FAR, Math.min(NEAR, this.at.px * k))
-    this.place()
-    const b = this.ground(px, py)
-    this.go(this.at.x + a.x - b.x, this.at.z + a.y - b.y)
-    this.place()
-  }
-  pan(dx: number, dy: number) {
-    this.go(this.at.x - dx / this.at.px, this.at.z - dy / this.at.px / Math.sin(PITCH))
-  }
-
   private fell(x: number, y: number) {
     this.felled.push([x, y])
     if (this.felled.length > 160) this.felled.shift()
-  }
-  /** How far from the middle something can be and still be in the picture. */
-  private sight() {
-    return [this.w / this.at.px / 2 + 3, this.h / this.at.px / 1.4 + 4]
   }
   private nature() {
     const { o, at } = this, { land, s } = this.rt.sim!, [half, deep] = this.sight()
@@ -277,14 +159,6 @@ export class BattleScene {
       this.nodes[groupOf(node)].put(o.matrix)
     })
   }
-  private troop(key: string): Troop {
-    let t = this.troops.get(key)
-    if (!t) {
-      const fig = key === 'frau' ? villageWoman() : FIGURES[key as UnitId](), max = key === 'leit' || key === 'frau' ? 150 : UNITS[key as UnitId].cls === 'myth' ? 40 : 200, { scene } = this
-      this.troops.set(key, (t = { fig, body: new Pool(scene, fig.body, max), team: new Pool(scene, fig.team, max, true), limbs: fig.limbs.map((l) => new Pool(scene, l.o, max)) }))
-    }
-    return t
-  }
   private houseOf(k: BuildingId, people: PeopleId) {
     const key = `${k}/${people}`
     let h = this.houses.get(key)
@@ -294,44 +168,6 @@ export class BattleScene {
     }
     return h
   }
-
-  // ---------- camera ----------
-
-  /** `foot`: how much of the picture the panel at the bottom covers, in CSS pixels. */
-  resize(w: number, h: number, foot: number) {
-    this.w = w
-    this.h = h
-    this.lift = foot / 2
-    this.sharp()
-  }
-  private sharp() {
-    this.r.setPixelRatio(this.ratio * LEVELS[this.adapt.level])
-    this.r.setSize(this.w, this.h, false)
-    this.r.shadowMap.enabled = !this.low && this.adapt.level < 3
-    this.cam.aspect = this.w / this.h
-    this.place()
-  }
-  private place() {
-    const { cam, at } = this, dist = this.h / (2 * Math.tan((FOV * Math.PI) / 360) * at.px), z = at.z + this.lift / at.px / Math.sin(PITCH), jolt = this.shake > 0 ? (Math.random() - 0.5) * this.shake : 0
-    cam.position.set(at.x + jolt, dist * Math.sin(PITCH), z + dist * Math.cos(PITCH) + jolt)
-    cam.lookAt(at.x + jolt, 0, z)
-    cam.far = dist * 2.5 + 60
-    cam.near = Math.max(1, dist * 0.3)
-    cam.updateProjectionMatrix()
-    cam.updateMatrixWorld()
-  }
-  project(x: number, y: number, z: number): [number, number] {
-    this.v.set(x, y, z).project(this.cam)
-    return [(this.v.x * 0.5 + 0.5) * this.w, (-this.v.y * 0.5 + 0.5) * this.h]
-  }
-  /** The spot on the ground under a pixel. */
-  ground(px: number, py: number): { x: number; y: number } {
-    this.v.set((px / this.w) * 2 - 1, 1 - (py / this.h) * 2, 0.5).unproject(this.cam).sub(this.cam.position)
-    const k = -this.cam.position.y / this.v.y
-    return { x: this.cam.position.x + this.v.x * k, y: this.cam.position.z + this.v.z * k }
-  }
-  /** Corners of what can be seen, for the little map. */
-  corners = () => [[0, 0], [this.w, 0], [this.w, this.h - this.lift * 2], [0, this.h - this.lift * 2]].map(([x, y]) => this.ground(x, y))
 
   // ---------- what is where ----------
 
@@ -386,10 +222,6 @@ export class BattleScene {
 
   // ---------- things that happen ----------
 
-  /** Shows where a command went. */
-  mark(x: number, y: number, foe: boolean) {
-    this.marks.push({ x, y, t: 0, foe })
-  }
   happen(e: SimEvent) {
     const { bits } = this
     if ('x' in e && e.e !== 'gone' && e.e !== 'fall' && e.e !== 'power' && !this.visible(e.x, e.y)) return
@@ -474,6 +306,10 @@ export class BattleScene {
     }
   }
 
+  figure(key: string) {
+    return { fig: key === 'frau' ? villageWoman() : FIGURES[key as UnitId](), max: key === 'leit' || key === 'frau' ? 150 : UNITS[key as UnitId].cls === 'myth' ? 40 : 200 }
+  }
+
   // ---------- frame ----------
 
   private lookOf = (id: number, k: UnitId) => (k === 'leit' && id % 2 ? 'frau' : k)
@@ -482,15 +318,7 @@ export class BattleScene {
     const { rt } = this, sim = rt.sim!, { s } = sim
     this.t += dt
     this.shake = Math.max(0, this.shake - dt * 1.4)
-    if (this.adapt.frame(dt)) {
-      this.sharp()
-      try {
-        localStorage.setItem(LEVEL_KEY, String(this.adapt.level))
-      } catch {
-        /* finds out again next time */
-      }
-    }
-    this.place()
+    this.tune(dt)
     if (s.t !== this.lookAt && (this.lookAt < 0 || s.t < this.lookAt || s.t - this.lookAt >= 3)) this.look()
     this.mist(dt)
     const pools = this.all()
@@ -503,24 +331,11 @@ export class BattleScene {
     // Pools may have been added on the way.
     for (const p of this.all()) p.done()
     this.bits.step(dt)
-    const { sun, at } = this, span = Math.min(46, (this.h / at.px) * 0.75 + 4), sx = Math.round(at.x), sz = Math.round(at.z)
-    if (sun.castShadow) {
-      const c = sun.shadow.camera
-      if (Math.abs(c.right - span) > 1) {
-        Object.assign(c, { left: -span, right: span, top: span, bottom: -span, near: 1, far: 140 })
-        c.updateProjectionMatrix()
-      }
-    }
-    sun.position.set(sx - 22, 48, sz + 14)
-    sun.target.position.set(sx, 0, sz)
+    this.light()
     this.r.render(this.scene, this.cam)
   }
   private *all() {
-    for (const t of this.troops.values()) {
-      yield t.body
-      yield t.team
-      yield* t.limbs
-    }
+    yield* this.crowd()
     for (const h of this.houses.values()) {
       yield h.body
       yield h.team
@@ -528,7 +343,7 @@ export class BattleScene {
     yield* this.sites.values()
     yield* this.loads
     yield* this.nodes
-    yield* [this.bars, this.rings, this.plots, this.waves, this.bolts, this.balls, this.stumps]
+    yield* [this.plots, this.waves, this.stumps]
   }
 
   /** What my side can see now, and which houses it has come to know. */
@@ -602,20 +417,7 @@ export class BattleScene {
       }
       if (on || (u.hp < max - 1 && u.k !== 'dackl')) this.bar(x, t.fig.tall, y, Math.max(0.5, t.fig.wide * 1.7), u.hp / max)
     }
-    // Those who fell sink into the grass.
-    this.dying = this.dying.filter((d) => {
-      d.t += dt
-      const t = this.troop(d.k), k = Math.min(1, d.t * 3)
-      o.position.set(d.pose.x, t.fig.floats ? d.t * 0.8 : -Math.max(0, d.t - 1) * 0.6, d.pose.y)
-      o.rotation.set(t.fig.floats ? 0 : -k * 1.45, d.pose.dir, 0, 'YXZ')
-      o.scale.setScalar(t.fig.floats ? Math.max(0.01, 1 - d.t / 1.8) : 1)
-      o.updateMatrix()
-      this.m.copy(o.matrix)
-      t.body.put(this.m)
-      t.team.put(this.m, TINT[d.own])
-      t.fig.limbs.forEach((l, i) => t.limbs[i].put(this.l.makeTranslation(...l.at).premultiply(this.m)))
-      return d.t < 1.8
-    })
+    this.sink(dt)
   }
   /** Which way somebody looks who isn't walking. */
   private facing(u: Unit, p: Pose): number | null {
@@ -626,39 +428,6 @@ export class BattleScene {
     const s = t < 0 ? 0.5 : 'made' in to ? BUILDINGS[to.k as BuildingId].size / 2 : 0, x = to.x + s - p.x, y = to.y + s - p.y
     return Math.hypot(x, y) < 0.6 ? (t > 0 && 'made' in to ? Math.sin(this.t * 0.5 + u.id) * 3 : null) : Math.atan2(x, y)
   }
-  private pose(t: Troop, p: Pose, own: number, walk: number, busy: boolean, tilt: number) {
-    const { o, m, l } = this, hop = t.fig.floats ? 0.25 + Math.sin(this.t * 2.5 + p.phase) * 0.1 : Math.abs(Math.sin(p.phase)) * 0.05 * walk
-    o.position.set(p.x, hop, p.y)
-    o.rotation.set(busy ? 0.18 : 0, p.dir, tilt + (t.fig.floats ? 0 : Math.sin(p.phase) * 0.05 * walk), 'YXZ')
-    o.scale.setScalar(1)
-    o.updateMatrix()
-    m.copy(o.matrix)
-    t.body.put(m)
-    t.team.put(m, TINT[own])
-    const swing = Math.sin(p.phase) * 0.62 * walk
-    t.fig.limbs.forEach((limb, i) => {
-      let a = limb.beat === 9 ? p.phase * 1.3 : swing * limb.beat
-      if (limb.arm) a = p.strike > 0 ? -2.1 * Math.sin(Math.min(1, p.strike * 1.25) * Math.PI) : busy ? -1.1 - Math.sin(this.t * 6.5 + p.phase) * 0.9 : a * 0.5
-      o.position.set(...limb.at)
-      o.rotation.set(a, 0, 0)
-      o.updateMatrix()
-      t.limbs[i].put(l.multiplyMatrices(m, o.matrix))
-    })
-  }
-  private bar(x: number, y: number, z: number, w: number, share: number) {
-    const { o } = this
-    share = Math.max(0, Math.min(1, share))
-    o.rotation.set(PITCH - Math.PI / 2 + 0.65, 0, 0)
-    o.position.set(x, y, z)
-    o.scale.set(w + 0.08, 0.15, 1)
-    o.updateMatrix()
-    this.bars.put(o.matrix, DARK)
-    o.position.x = x - (w * (1 - share)) / 2
-    o.scale.set(Math.max(0.01, w * share), 0.085, 1)
-    o.updateMatrix()
-    this.bars.put(o.matrix, share > 0.6 ? GOOD : share > 0.3 ? HURT : BAD)
-  }
-
   private village() {
     const { rt, o, m } = this, sim = rt.sim!, [half, deep] = this.sight()
     for (const b of sim.s.buildings) {
@@ -717,32 +486,7 @@ export class BattleScene {
       m.color.set(h.own >= 0 && this.visible(sim.land.shrines[i].x, sim.land.shrines[i].y) ? COLORS[h.own] : h.own < 0 ? '#d8d2c4' : `#${m.color.getHexString()}`)
       if (h.for > 0 && h.by >= 0 && this.visible(sim.land.shrines[i].x, sim.land.shrines[i].y)) this.bar(sim.land.shrines[i].x + 0.5, 2.6, sim.land.shrines[i].y + 0.5, 1.2, h.for / 50)
     })
-    this.shots = this.shots.filter((s) => {
-      s.t += dt
-      const k = Math.min(1, s.t / s.dur), y = (q: number) => s.from.y + (s.to.y - s.from.y) * q + Math.sin(q * Math.PI) * s.arc
-      o.position.set(s.from.x + (s.to.x - s.from.x) * k, y(k), s.from.z + (s.to.z - s.from.z) * k)
-      if (s.kind === 'orb') this.bits.add(o.position.x, o.position.y, o.position.z, 0, 0.2, 0, 0.08, 0.3, '#ffe27a', 0)
-      else {
-        const e = Math.min(1, k + 0.05)
-        o.rotation.set(0, 0, 0)
-        o.scale.setScalar(1)
-        o.lookAt(s.from.x + (s.to.x - s.from.x) * (e + 0.01), y(e), s.from.z + (s.to.z - s.from.z) * (e + 0.01))
-        o.updateMatrix()
-        ;(s.kind === 'ball' ? this.balls : this.bolts).put(o.matrix)
-      }
-      if (k >= 1 && s.kind === 'ball') this.bits.burst(s.to.x, 0.3, s.to.z, 14, ['#6b4a2e', '#b9a98e', '#ffcf5a'], { speed: 2.2, up: 2.6, size: 0.1 })
-      return k < 1
-    })
-    this.marks = this.marks.filter((k) => {
-      k.t += dt
-      o.position.set(k.x, 0.07, k.y)
-      o.rotation.set(0, 0, 0)
-      o.scale.setScalar(Math.max(0.05, 0.6 - k.t * 1.1))
-      o.updateMatrix()
-      this.rings.put(o.matrix, k.foe ? FOE : GOOD)
-      return k.t < 0.5
-    })
-
+    this.fly(dt)
     const { ghost, aim, rally, pad, circle, flag } = this
     for (const [k, g] of this.ghosts) g.visible = ghost?.k === k
     pad.visible = !!ghost
@@ -766,7 +510,7 @@ export class BattleScene {
         o.rotation.set(0, 0, 0)
         o.scale.setScalar(range + size / 2)
         o.updateMatrix()
-        this.rings.put(o.matrix, FOLK)
+        this.rings.put(o.matrix, PICK)
       }
     }
     circle.visible = !!aim
@@ -786,9 +530,7 @@ export class BattleScene {
     await Promise.race([this.r.compileAsync(this.scene, this.cam), new Promise((r) => setTimeout(r, 4000))]).catch(() => {})
   }
   dispose() {
-    disposeTree(this.scene, false)
     this.fog.dispose()
-    this.r.dispose()
-    this.r.forceContextLoss()
+    super.dispose()
   }
 }

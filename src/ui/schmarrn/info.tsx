@@ -6,6 +6,10 @@ import './home.css'
 export const info: PartyUi = {
   id: 'schmarrn',
   order: 12,
+  kind: 'talk',
+  players: [3, 10],
+  short: 'Everybody lies, one answer is true',
+  sign: '#c4572a',
   name: 'Schmarrn',
   icon: PAN_BADGE,
   desc: 'A bluffing game for 3 to 10. The answer sounds made up, so everybody makes one up. Who finds the true one in the pan?',

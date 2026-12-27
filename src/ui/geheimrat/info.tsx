@@ -42,6 +42,10 @@ function Backdrop() {
 export const info: PartyUi = {
   id: 'geheimrat',
   order: 15,
+  kind: 'talk',
+  players: [5, 10],
+  short: 'Secret roles on the village council',
+  sign: '#3f5a3a',
   name: 'Geheimrat',
   icon: HELMET_BADGE,
   desc: 'Undercover Preißn sit on the village council, and one of them is the Geheimrat. Hidden roles, votes and straight-faced lies for 5 to 10 people in one room.',
