@@ -25,7 +25,6 @@ export const RANK_NAME: Record<Rank, string> = {
 
 export const suitOf = (c: Card) => c[0] as Suit
 export const rankOf = (c: Card) => c[1] as Rank
-export const cardName = (c: Card) => `${SUIT_NAME[suitOf(c)]}-${RANK_NAME[rankOf(c)]}`
 
 const POINTS: Record<Rank, number> = { A: 11, X: 10, K: 4, O: 3, U: 2, 9: 0, 8: 0, 7: 0 }
 export const points = (c: Card) => POINTS[rankOf(c)]

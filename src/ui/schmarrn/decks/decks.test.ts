@@ -77,7 +77,7 @@ describe.each(['de', 'bar'] as const)('a whole game in %s', (lang) => {
       for (const id of ['p0', 'p1', 'p2']) {
         expect(view(id)).toMatchObject({ lang, q: q.q, options: [] })
         const json = JSON.stringify(game.viewFor(s, id))
-        for (const secret of [q.why, ...(q.a.length > 4 ? [dish(q.a, lang)] : []), `"${q.a}"`, ...q.house.map((h) => `"${h}"`), 'deck']) expect(json).not.toContain(secret)
+        for (const secret of [q.why, ...(dish(q.a, lang).length > 4 ? [dish(q.a, lang)] : []), `"${dish(q.a, lang)}"`, `"${q.a}"`, ...q.house.map((h) => `"${h}"`), 'deck']) expect(json).not.toContain(secret)
       }
       send('p1', { type: 'lie', text: q.a.toLowerCase() })
       expect(view('p1')).toMatchObject({ myClose: 1, myLie: null })
