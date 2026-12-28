@@ -9,13 +9,15 @@ import { DRIVERS, VEHICLES } from './catalog'
 import { isMapId, MAPS } from './maps'
 import { type KartAction, type KartIntent, type KartSettings, type KartState, type KartView, MAX_SEATS, ownerOf, type Pick, type Racer, seatId } from './types'
 
-export const MAX_RACERS = 8
+export const MAX_RACERS = 12
+/** Locals fill the grid up to here; more than that only race if they are people. */
+export const FIELD = 8
 export const COUNTDOWN_MS = 6500
 /** Time left for the others once the first player is home. */
 export const STRAGGLER_MS = 40_000
 /** A race nobody ends (host asleep) stops by itself. */
 export const MAX_RACE_MS = 12 * 60_000
-export const POINTS = [10, 8, 6, 5, 4, 3, 2, 1]
+export const POINTS = [15, 12, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1]
 const MIN_LAP_MS = 12_000
 export const LAPS = [1, 3, 5]
 
@@ -183,7 +185,7 @@ function start(s: KartState, env: Env): KartState {
   const bots: Racer[] =
     s.settings.bots === 'off'
       ? []
-      : Array.from({ length: MAX_RACERS - humans.length }, (_, i) => ({
+      : Array.from({ length: Math.max(0, FIELD - humans.length) }, (_, i) => ({
           id: `bot:${i}`,
           name: names[i],
           bot: true,

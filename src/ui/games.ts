@@ -57,14 +57,14 @@ export const GAMES: GameInfo[] = [
   {
     id: 'kart',
     kind: 'hands',
-    players: [1, 8],
+    players: [1, 12],
     short: 'Karts, dumplings, cows on the road',
     sign: '#2d6a8a',
     name: 'Almabtrieb',
     icon: COW_BADGE,
-    desc: 'A kart race down the Alm for 1 to 8: bath tubs, beer barrels and a tractor, with dumplings to throw and cows on the road.',
-    lede: 'A kart race for 1 to 8 players. Pick who drives and in what, collect flowers for your wreath, and mind the cows. Everyone plays on their own phone or computer.',
-    facts: 'Up to 8 players. Locals fill the empty places.',
+    desc: 'A kart race down the Alm for 1 to 12: bath tubs, beer barrels and a tractor, with dumplings to throw and cows on the road.',
+    lede: 'A kart race for 1 to 12 players. Pick who drives and in what, collect flowers for your wreath, and mind the cows. Everyone plays on their own phone or computer.',
+    facts: 'Up to 12 players. Locals fill the empty places.',
   },
   ...PARTY_UI,
 ]

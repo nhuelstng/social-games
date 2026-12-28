@@ -776,6 +776,21 @@ body:has(.kt-screen) {
 .kt-order :is(img, .kt-nopic) {
   width: 34px;
 }
+/* Up to twelve have to fit under the place and the wreath. */
+.kt-order.many li {
+  height: clamp(20px, calc((100vh - 400px) / 12), 36px);
+  font-size: clamp(14px, calc((100vh - 400px) / 22), 17px);
+}
+.kt-order.many :is(img, .kt-nopic) {
+  width: clamp(18px, calc((100vh - 400px) / 13), 34px);
+}
+.kt-rest .kt-order.many li {
+  height: 22px;
+  font-size: 14px;
+}
+.kt-rest .kt-order.many :is(img, .kt-nopic) {
+  width: 20px;
+}
 .kt-pads {
   position: absolute;
   right: var(--sr);

@@ -38,7 +38,7 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
     Zusammenwerfen (Hausregel), Klopfen/Kontra/Re, Laufende/Schneider/Schwarz.
     Die View enthält `legal` und `bidOptions`, die UI rechnet keine Regeln.
     Host kann für Offline-Spieler ziehen (`autoplay`). Tests: `schafkopf.test.ts`.
-  - Kart „Almabtrieb“ (`kart/`): 1–8 Fahrer, Rest Bots; lobby → race → result.
+  - Kart „Almabtrieb“ (`kart/`): 1–12 Fahrer, Rest Bots; lobby → race → result.
     Der Reducer (`kart.ts`) hält nur Raum, Wahl, Startzeit und Ergebnisse. Das
     Rennen selbst läuft in Echtzeit daneben (`race.ts`): Jedes Gerät fährt sein
     eigenes Kart sofort (`physics.ts`) und meldet es 20×/s dem Host, der Host
@@ -46,6 +46,13 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
     einen vollständigen Schnappschuss (<1 kB, `codec.ts`) an alle. Verlorene
     Pakete, Reload und spätes Beitreten brauchen deshalb keinen Sonderfall. Wer
     2,5 s schweigt, wird vom Host gefahren (`epoch` regelt, wer am Steuer sitzt).
+    Schlechte Leitung: Das eigene Kart gehört immer dem, der es fährt, und wird nicht zurückgesetzt, solange die Seite wach war.
+    Wo die anderen gerade sein müssten, schätzt `guess.ts` (folgt der Straße); ab 350 ms Schweigen fährt solange ein Bot
+    (`guessed`), wen man nur schätzt, den kann man nicht rammen (`vague`). Gäste sagen einander zusätzlich direkt, wo sie sind (`rt.near`, 10×/s).
+    Treffer u. Ä. stehen 1,2 s lang in jedem Schnappschuss (`news`), Item-Knopfdrücke werden gezählt statt gemeldet (`tap`): beides
+    übersteht verlorene Pakete. Wessen Leitung verstopft (`strain`), der bekommt seltener Schnappschüsse. Gemessen wird das mit
+    `badnet.ts` (schlechte Leitungen im Test, `LINES`): Wer am Netz des Karts etwas ändert, prüft es dort.
+    Bis zu 12 Leute (`MAX_RACERS`), Bots füllen nur bis 8 auf (`FIELD`). Voll gezeichnet werden nur die nächsten Karts, der Rest als Silhouette (`scene.ts`).
     `catalog.ts` = 16 Fahrer, 16 Fahrzeuge, Items: neue einfach
     anhängen (Reihenfolge der Items geht über die Leitung). Fahrer brauchen eine Figur in
     `ui/kart/figures.ts` und eine Stimme in `audio.ts`, Fahrzeuge ein Modell in
@@ -180,7 +187,8 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
   `endsAt` in Host-Zeit; Clients korrigieren per Clock-Offset.
 - `Session.rt` – Echtzeit-Nebenkanal für Spiele, die nicht auf den Reducer warten
   können: `fast` (verlustbehaftet, WebRTC-DataChannel ohne Retransmits) und
-  `event` (zuverlässig). Clients sprechen nur mit dem Host.
+  `event` (zuverlässig). Clients sprechen nur mit dem Host; einzige Ausnahme ist `near` (verlustbehaftet, Gast an Gäste, nur als Abkürzung:
+  es muss auch ohne gehen).
 - Umweg (`detour.ts`, `relay.ts`): Kommt 5 s lang keine direkte Verbindung zustande (VPN, Gäste-WLAN, strenge Router),
   laufen die Nachrichten verschlüsselt (ECDH je Gerätepaar) über öffentliche Nostr-Relays. Reicht für alle Spiele
   außer Kart, Ozapft und Maibaumdiebe, die `sendFast` brauchen; die sagen es dem Spieler (`Snapshot.detour`).
@@ -254,7 +262,7 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
   `e2e/schafkopf_local.py` (Schafkopf, ein Spiel über die UI; `W=1440 H=860` für Desktop),
   `e2e/kart_local.py` (Almabtrieb, ganzes Rennen; `COURSE=Sudhaus` wählt die Strecke, `WEBRTC=1` für zwei getrennte
   Browser über echtes WebRTC), `e2e/kart_split.py` (3 Fahrer an einem Gerät gegen 2 an
-  einem anderen, ebenso mit `WEBRTC=1`), `e2e/kart_controls.py` (4 Fahrer an einem Gerät, Steuerung
+  einem anderen, ebenso mit `WEBRTC=1`), `e2e/kart_twelve.py` (12 Fahrer in 12 Tabs, eine Runde; `WEBRTC=1 N=4` mit echtem WebRTC), `e2e/kart_controls.py` (4 Fahrer an einem Gerät, Steuerung
   zuweisen und tauschen, Lautstärke am Ausgang gemessen; `PADS=real` nimmt ein virtuelles Gamepad des Systems aus
   `vpad.py`, braucht sudo ohne Passwort), `e2e/wiesn.py` (Ozapft, eine Schicht zu zweit mit Reloads, ebenso `WEBRTC=1`), `e2e/boazn.py` (Oane geht no, ein Abend, Rauferei, Finale, gemeinsame Boazn), `e2e/bavaria.py` (Age of Bavaria, zu zweit, beide müssen dieselbe Schlacht rechnen, mit Reloads, ebenso `WEBRTC=1`), `e2e/fortress.py` (Bavaria Fortress, zu zweit in einer Burg, ebenso), `e2e/plattln.py` (ein Lied zu zweit mit Reload und Zuschauer; `window.__pl.auto = 40` plattelt selbst, höchstens 40 ms daneben), `e2e/gmoa.py` (eine Partie; braucht den Dev-Server, weil die Seite sich ihren Computergegner als Modul holt), `e2e/watten.py` (Watten, ein ganzes Match zu zweit gegeneinander, mit Reload und spätem Gast), `e2e/eisstock.py` (`PART=teams|alone`), `e2e/maibaum.py` (Maibaumdiebe, `MAP=`, `TOGETHER=1`, `WEBRTC=1`), `e2e/bockerl.py` (Bockerlbahn, eine ganze Partie), `e2e/tatort.py` (Tatort Stammtisch, ein ganzer Fall, `N=3…8`), `e2e/music.py` (Musikbox an, aus, Wechsel, am Ausgang gemessen), `e2e/hock.py` (Hock di her, ein Abend und jede Kartenart einmal), `e2e/fastlane.py` (nur der schnelle Kanal) und
   `e2e/detour.py` (Beitreten und Spielen ohne direkte Verbindung, über die Relays),

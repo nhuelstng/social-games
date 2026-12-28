@@ -43,9 +43,12 @@ export interface Session<V extends AnyView = AnyView, I extends AnyIntent = AnyI
  * to the host only; the host talks to everyone. `from` is the sending player.
  */
 export interface Realtime {
-  /** Lossy and quick; see Transport.sendFast. */
-  fast(data: Uint8Array): void
+  /** Lossy and quick; see Transport.sendFast. The host may leave some players out. */
+  fast(data: Uint8Array, skip?: (to: PlayerId) => boolean): void
   onFast(cb: (data: Uint8Array, from: PlayerId) => void): Unsub
+  /** Straight from one guest to all others, past the host: a second way for the same news. Lossy. */
+  near(data: Uint8Array): void
+  onNear(cb: (data: Uint8Array, from: PlayerId) => void): Unsub
   /** Reliable, for things that must arrive. */
   event(e: unknown): void
   onEvent(cb: (e: unknown, from: PlayerId) => void): Unsub
@@ -77,9 +80,11 @@ export class HostSession<S extends AnyState = RoomState, V extends AnyView = Pla
   private timer: ReturnType<typeof setInterval> | undefined
   private events = new Emitter<[unknown, PlayerId]>()
   readonly rt: Realtime = {
-    fast: (data) => {
-      for (const peer of this.peers.keys()) this.t.sendFast(data, peer)
+    fast: (data, skip) => {
+      for (const [peer, pid] of this.peers) if (!skip?.(pid)) this.t.sendFast(data, peer)
     },
+    near: () => {},
+    onNear: () => () => {},
     onFast: (cb) =>
       this.t.onFast((data, peer) => {
         const pid = this.peers.get(peer)
@@ -227,6 +232,11 @@ export class ClientSession<V extends AnyView = PlayerView, I extends AnyIntent =
   private changed = new Emitter<[]>()
   private snapshot: Snapshot<V> = { view: null, status: 'connecting', clockOffset: 0 }
   private host: string | null = null
+  /**
+   * The other guests, who say hello to everybody. Nobody is taken out when they vanish: often only this side
+   * noticed, and then they won't say hello again. Sending to somebody who is really gone does nothing.
+   */
+  private guests = new Map<string, PlayerId>()
   private leaving = false
   private name: string
   private epoch: string | null = null
@@ -238,6 +248,14 @@ export class ClientSession<V extends AnyView = PlayerView, I extends AnyIntent =
       if (this.host) this.t.sendFast(data, this.host)
     },
     onFast: (cb) => this.t.onFast((data, peer) => peer === this.host && cb(data, this.snapshot.view!.hostId)),
+    near: (data) => {
+      for (const peer of this.guests.keys()) if (peer !== this.host) this.t.sendFast(data, peer)
+    },
+    onNear: (cb) =>
+      this.t.onFast((data, peer) => {
+        const pid = this.guests.get(peer)
+        if (pid && peer !== this.host) cb(data, pid)
+      }),
     event: (e) => {
       if (this.host) this.t.send({ k: 'event', e }, this.host)
     },
@@ -297,7 +315,11 @@ export class ClientSession<V extends AnyView = PlayerView, I extends AnyIntent =
   }
 
   private onMessage(m: Wire, from: string) {
-    if (m.k === 'view') {
+    if (m.k === 'hello') {
+      if (m.pid === this.o.me) return
+      for (const [peer, pid] of this.guests) if (pid === m.pid) this.guests.delete(peer) // reloaded
+      this.guests.set(from, m.pid)
+    } else if (m.k === 'view') {
       if (m.view.me !== this.o.me) return
       const cur = this.snapshot.view
       const newer = m.epoch !== this.epoch || !cur || m.view.seq >= cur.seq

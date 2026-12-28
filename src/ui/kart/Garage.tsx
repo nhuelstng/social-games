@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { t } from '../../lang'
 import { DRIVERS, ITEMS, driver, VEHICLES, vehicle, type Stats } from '../../game/kart/catalog'
-import { LAPS, MAX_RACERS } from '../../game/kart/kart'
+import { FIELD, LAPS } from '../../game/kart/kart'
 import { type BotLevel, type KartIntent, type KartView, ownerOf, seatId } from '../../game/kart/types'
 import { Share } from '../Lobby'
 import { sound } from './audio'
@@ -41,7 +41,7 @@ export function Garage({ view, send, bindings, onBind }: { view: KartView; send:
   const online = view.players.filter((p) => p.connected).length
   if (!mine) return null
   const d = driver(mine.driver), v = vehicle(mine.vehicle)
-  const bots = view.settings.bots === 'off' ? 0 : MAX_RACERS - online
+  const bots = view.settings.bots === 'off' ? 0 : Math.max(0, FIELD - online)
   const alone = online < 2 && !bots
 
   return (

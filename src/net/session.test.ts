@@ -159,6 +159,20 @@ describe('sessions', () => {
     expect(host.room.players.find((p) => p.id === 'c0')!.connected).toBe(true)
   })
 
+  it('guests still hear each other directly after one of them briefly took the other for gone', () => {
+    const { hub, cs: [a, b] } = world(2)
+    const [, at, bt] = [...hub.peers.values()]
+    const heard: string[] = []
+    b.rt.onNear((_, from) => heard.push(from))
+    // Only a sees b vanish and return; b notices nothing and has no reason to say hello again.
+    at.left.emit(bt.id)
+    at.joined.emit(bt.id)
+    hub.flush()
+    a.rt.near(new Uint8Array([1]))
+    hub.flush()
+    expect(heard).toEqual(['c0'])
+  })
+
   it('runs timers on the host and pushes the phase change', () => {
     const { hub, host, cs, advance } = world(3)
     host.send({ type: 'start' })
