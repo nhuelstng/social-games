@@ -25,8 +25,8 @@ export function Show(s: RoundScreen) {
       </Card>
       {r.kind !== 'wasser' && r.kind !== 'regel' && (
         <div className={`hk-verdict ${mine ? 'mine' : ''}`} role="status">
-          <b>{t(mine ? (mine === 1 ? 'One sip for you' : 'Two sips for you') : drinkers.length ? 'Nothing for you' : 'Nobody drinks')}</b>
-          <span>{everybody ? t('Everybody drinks. Prost!') : mine ? (drinkers.length > 1 ? t('Together with {names}. Prost!', { names: list(drinkers.filter((id) => id !== view.me)) }) : t('All on your own. Prost!')) : drinkers.length ? t(drinkers.length > 1 ? '{names} drink.' : '{names} drinks.', { names: list(drinkers) }) : t('Clean Fuizl all round.')}</span>
+          <b>{t(mine ? (mine === 1 ? 'One stroke for you' : 'Two strokes for you') : drinkers.length ? 'Nothing for you' : 'No strokes')}</b>
+          <span>{everybody ? t('A stroke for everybody. Prost!') : mine ? (drinkers.length > 1 ? t('Together with {names}. Prost!', { names: list(drinkers.filter((id) => id !== view.me)) }) : t('All on your own. Prost!')) : drinkers.length ? t(drinkers.length > 1 ? '{names} get strokes.' : 'A stroke for {names}.', { names: list(drinkers) }) : t('Clean Fuizl all round.')}</span>
         </div>
       )}
       <button className="btn primary" disabled={now - r.since < LOOK_MS} onClick={() => send({ type: 'next', n: r.n, phase: 'show' })}>
@@ -79,7 +79,7 @@ function Result({ view, m, r }: RoundScreen) {
         <>
           <h2><small>{t('I have never')}</small>{text}</h2>
           <Sides parts={[[t('I have'), names(have), have.some((id) => r.sips[id])], [t('Never'), names(never), never.some((id) => r.sips[id])]]} />
-          {have.length === 1 && never.length > 0 && <Talk>{rich(have[0] === view.me ? '<b>Only you.</b> The others drink, and listen to the story.' : '<b>Only {name}.</b> The others drink, and listen to the story.', { name: nameOf(view, have[0]) })}</Talk>}
+          {have.length === 1 && never.length > 0 && <Talk>{rich(have[0] === view.me ? '<b>Only you.</b> The others get a stroke, and listen to the story.' : '<b>Only {name}.</b> The others get a stroke, and listen to the story.', { name: nameOf(view, have[0]) })}</Talk>}
           {have.length > 1 && <Talk>{t('Best story first.')}</Talk>}
           {quiet}
         </>
@@ -92,7 +92,7 @@ function Result({ view, m, r }: RoundScreen) {
         <>
           <h2>{text}</h2>
           <Sides parts={[[t(o[0]), names(a), a.some((id) => r.sips[id])], [t(o[1]), names(b), b.some((id) => r.sips[id])]]} />
-          {(a.length > 0 || b.length > 0) && <Talk>{t(mixed ? 'The smaller side may defend itself.' : a.length === b.length ? 'Exactly half and half, so everybody.' : 'All of one mind. Drink to that.')}</Talk>}
+          {(a.length > 0 || b.length > 0) && <Talk>{t(mixed ? 'The smaller side may defend itself.' : a.length === b.length ? 'Exactly half and half, so everybody.' : 'All of one mind. That’s a stroke for everybody.')}</Talk>}
           {quiet}
         </>
       )
@@ -102,7 +102,7 @@ function Result({ view, m, r }: RoundScreen) {
       return (
         <>
           <h2>{text}</h2>
-          {typeof truth !== 'number' ? <Talk>{t(mine ? 'You kept it to yourself. Nobody drinks.' : '{name} kept it to themselves. Nobody drinks.', about)}</Talk> : (
+          {typeof truth !== 'number' ? <Talk>{t(mine ? 'You kept it to yourself. No strokes.' : '{name} kept it to themselves. No strokes.', about)}</Talk> : (
             <ul className="hk-rows">
               {o.map((option, i) => (
                 <li key={option} className={i === truth ? 'true' : ''}>
@@ -162,12 +162,12 @@ function Result({ view, m, r }: RoundScreen) {
       return (
         <>
           <h2><small>{list(r.who, true)}</small>{text}</h2>
-          <Talk>{t(found ? 'They found something. If you didn’t hear it, ask. The others drink to it.' : 'Nothing in common? You do now: a sip together.')}</Talk>
+          <Talk>{t(found ? 'They found something. If you didn’t hear it, ask. The others get a stroke.' : 'Nothing in common? You do now: a stroke each.')}</Talk>
         </>
       )
     }
     case 'regel':
-      return <><h2><small>{t((m.rule?.by ?? one) === view.me ? 'From now on, says you' : 'From now on, says {name}', { name: nameOf(view, m.rule?.by ?? one) })}</small>{t(CARDS.regel[m.rule?.card ?? r.card][0])}</h2><Talk>{t('Whoever slips takes a sip. If you see it, tap “Caught!” below.')}</Talk></>
+      return <><h2><small>{t((m.rule?.by ?? one) === view.me ? 'From now on, says you' : 'From now on, says {name}', { name: nameOf(view, m.rule?.by ?? one) })}</small>{t(CARDS.regel[m.rule?.card ?? r.card][0])}</h2><Talk>{t('Whoever slips gets a stroke. If you see it, tap “Caught!” below.')}</Talk></>
     case 'wasser':
       return <div className="hk-water"><Glass kind="wasser" size={110} seat="water" /><h2>{t('Everybody, a glass of water.')}</h2><Talk>{t('Stretch your legs, open a window, swap seats if you like.')}</Talk></div>
   }

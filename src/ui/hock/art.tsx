@@ -7,22 +7,20 @@ export const PENCILS = ['#b3361f', '#1f5c94', '#3c7430', '#8a3c84', '#a8610c', '
 export const pencil = (seat: number) => PENCILS[seat % PENCILS.length]
 
 const MUG = 'M14 12H42L40 58Q28 62 16 58Z'
-const TULIP = 'M19 6Q15 24 21 42Q23 52 20 58Q28 61 36 58Q33 52 35 42Q41 24 37 6Z'
 const TUMBLER = 'M15 12H41L38 58Q28 61 18 58Z'
-const WINE = 'M16 8Q14 34 28 36Q42 34 40 8Z'
 /** Outline, drink and foam of each. */
 const SHAPE: Record<Kind, { body: string; drink: string; foam?: string; top: number; low: number; extra?: ReactNode }> = {
-  helles: { body: MUG, drink: '#eda51f', foam: '#fffaf0', top: 14, low: 60, extra: <path d="M41 21H48Q53 21 52.500 27L51 41Q50 47 44 47H40.500" fill="none" stroke="#dfeaec" strokeWidth="4" /> },
-  weissbier: { body: TULIP, drink: '#d98f2b', foam: '#fffaf0', top: 10, low: 60 },
-  radler: { body: MUG, drink: '#f6d355', foam: '#fffdf2', top: 14, low: 60, extra: <path d="M41 21H48Q53 21 52.500 27L51 41Q50 47 44 47H40.500" fill="none" stroke="#dfeaec" strokeWidth="4" /> },
-  wein: { body: WINE, drink: '#8d1f3f', top: 14, low: 36, extra: <path d="M28 36V56M18 58.500H38" fill="none" stroke="#dfeaec" strokeWidth="3.500" strokeLinecap="round" /> },
+  kakao: { body: MUG, drink: '#7d4a2a', foam: '#fff6ea', top: 14, low: 60, extra: <path d="M41 21H48Q53 21 52.500 27L51 41Q50 47 44 47H40.500" fill="none" stroke="#dfeaec" strokeWidth="4" /> },
+  schorle: { body: TUMBLER, drink: '#e6b53c', top: 15, low: 60 },
+  limo: { body: TUMBLER, drink: '#f7e27a', top: 15, low: 60, extra: <><path d="M33 14L38 0" stroke="#3c7430" strokeWidth="3" /><circle cx="42" cy="13" r="8" fill="#f9e04a" stroke="#d9b21c" strokeWidth="2" /></> },
+  eistee: { body: TUMBLER, drink: '#c46a24', top: 15, low: 60, extra: <path d="M22 14Q16 2 27 4Q30 9 25 14Z" fill="#5a9a3f" /> },
   spezi: { body: TUMBLER, drink: '#5a2c14', top: 15, low: 60, extra: <path d="M33 14L38 0" stroke="#d8452e" strokeWidth="3" /> },
   wasser: { body: TUMBLER, drink: '#9fd3e6', top: 15, low: 60 },
 }
 
-/** `level` 0…1: how much is left in it. */
+/** `level` 0…1: how much is left in it. Rooms from before the beer went may still name one. */
 export function Glass({ kind, level = 1, size = 40, seat = 0 }: { kind: Kind; level?: number; size?: number; seat?: number | string }) {
-  const g = SHAPE[kind], y = g.top + (g.low - g.top) * (1 - level) * 0.8, id = `hk-${kind}-${seat}`
+  const g = SHAPE[kind] ?? SHAPE.spezi, y = g.top + (g.low - g.top) * (1 - level) * 0.8, id = `hk-${kind}-${seat}`
   return (
     <svg className="hk-glass" viewBox="0 0 56 64" width={size * 0.875} height={size} aria-hidden>
       <clipPath id={id}><path d={g.body} /></clipPath>
@@ -85,16 +83,16 @@ export function Table() {
   return (
     <div className="hk-table" aria-hidden>
       <Brezn className="hk-t-brezn" />
-      <span className="hk-t-mat one"><Mat seat={0} strokes={7}><Glass kind="helles" level={0.7} size={74} seat="t1" /></Mat></span>
+      <span className="hk-t-mat one"><Mat seat={0} strokes={7}><Glass kind="schorle" level={0.7} size={74} seat="t1" /></Mat></span>
       <span className="hk-t-mat two"><Mat seat={1} strokes={4}><Glass kind="spezi" level={0.45} size={74} seat="t2" /></Mat></span>
-      <span className="hk-t-mat three"><Mat seat={2} strokes={12}><Glass kind="weissbier" level={0.85} size={74} seat="t3" /></Mat></span>
+      <span className="hk-t-mat three"><Mat seat={2} strokes={12}><Glass kind="limo" level={0.85} size={74} seat="t3" /></Mat></span>
       <svg className="hk-t-pencil" viewBox="0 0 160 14"><path d="M0 7L18 1H150Q158 1 158 7T150 13H18Z" fill="#2f6b46" /><path d="M0 7L18 1V13Z" fill="#e8c794" /><path d="M0 7L6 5V9Z" fill="#2a2420" /><path d="M18 5H150" stroke="#fff" opacity=".3" strokeWidth="2" /></svg>
     </div>
   )
 }
 
-/** Two glasses that meet. */
+/** Two glasses that meet: Spezi and lemonade. */
 export const CLINK = `<svg viewBox="0 0 64 64"><g stroke="#4a2710" stroke-width="2.500" stroke-linejoin="round" stroke-linecap="round">
-<g transform="rotate(14 18 40)"><path d="M12 27H5q-3 0-3 4v11q0 4 4 4h6" fill="none" stroke-width="3.500"/><path d="M11 23h18l-1 30H12z" fill="#eda51f"/><path d="M9 24q0-6 6-5q3-5 8-2q8-1 7 7z" fill="#fffdf4"/><path d="M17 31v15M23 31v15" stroke="#fff3cf"/></g>
-<g transform="rotate(-14 46 40)"><path d="M52 27h7q3 0 3 4v11q0 4-4 4h-6" fill="none" stroke-width="3.500"/><path d="M35 23h18l-1 30H36z" fill="#eda51f"/><path d="M34 24q-1-8 7-7q5-3 8 2q6-1 6 5z" fill="#fffdf4"/><path d="M41 31v15M47 31v15" stroke="#fff3cf"/></g>
-<path d="M32 3v8M22 6l3 6M42 6l-3 6" stroke="#b3361f" stroke-width="3"/></g></svg>`
+<g transform="rotate(14 18 40)"><path d="M21 24L16 9" stroke="#b3361f" stroke-width="3.500"/><path d="M8 21h22l-3 33H11z" fill="#fffaf0"/><path d="M9 28h20l-2.300 26H11.200z" fill="#6b3417"/><path d="M15 34l1 13" stroke="#e9c9a8"/></g>
+<g transform="rotate(-14 46 40)"><path d="M43 24L48 9" stroke="#3c7430" stroke-width="3.500"/><path d="M34 21h22l-3 33H37z" fill="#fffaf0"/><path d="M35 28h20l-2.300 26H37.200z" fill="#f2c230"/><path d="M41 34l1 13" stroke="#fff6cf"/></g>
+<path d="M32 3v8" stroke="#b3361f" stroke-width="3"/></g></svg>`

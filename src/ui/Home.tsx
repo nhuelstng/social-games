@@ -5,6 +5,7 @@ import { linkTo } from '../app/route'
 import { CODE_LENGTH, normalizeCode, savedName } from '../app/store'
 import { LanguagePick } from '../lang/Speaks'
 import { MAX_NAME } from '../game/imposter'
+import { AgeLink } from './Age'
 import { Scenery } from './art'
 import type { GameInfo } from './games'
 import { LegalLink } from './Legal'
@@ -82,6 +83,7 @@ export function Home({ invitedCode, game, onCreate, onJoin, onBack }: Props) {
               {t('How to play')}
             </button>
             {!invitedCode && <ShareGame game={game} />}
+            <AgeLink game={game} />
           </div>
         )}
 

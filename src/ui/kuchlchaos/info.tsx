@@ -8,6 +8,7 @@ export const info: PartyUi = {
   order: 13,
   kind: 'hands',
   players: [2, 8],
+  age: [6, 'time pressure and shouting.'],
   short: 'Shout before the Dackel eats the sausage',
   sign: '#2f7a6b',
   name: 'Kuchlchaos',

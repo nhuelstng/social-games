@@ -20,6 +20,7 @@ export const info: PartyUi = {
   order: 22,
   kind: 'hands',
   players: [1, 8],
+  age: 0,
   short: 'Slap your thighs in time',
   sign: '#9a4a1f',
   name: 'Plattln',

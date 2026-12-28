@@ -9,6 +9,7 @@ export const info: PartyUi = {
   order: 19,
   kind: 'build',
   players: [1, 4],
+  age: [12, 'battles and sieges.'],
   short: 'Wall yourself in, keep the beer flowing',
   sign: '#59616c',
   name: 'Bavaria Fortress',

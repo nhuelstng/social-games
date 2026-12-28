@@ -1,4 +1,4 @@
-"""Age of Bavaria: two villages and one of the computer's. Mara plays by touch: picks people,
+"""Kinireich: two villages and one of the computer's. Mara plays by touch: picks people,
 sends them to work, builds, raises a villager. Then a mayor plays for both, and both phones have
 to work out the same battle, also after a reload of either.
 
@@ -50,7 +50,7 @@ def same(a, b):
 # Drawing without a graphics card is slow, so the second phone doesn't.
 plain = party.QUERY + ("&" if party.QUERY else "?")
 party.QUERY = plain + "gfx=low"
-with Table("Age of Bavaria", ["Mara"]) as t:
+with Table("Kinireich", ["Mara"]) as t:
     party.QUERY = plain + "gfx=off"
     t.join("Jonas")
     a, b = t.phones

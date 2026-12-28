@@ -20,6 +20,7 @@ export const info: PartyUi = {
   order: 14,
   kind: 'cards',
   players: [1, 8],
+  age: [6, 'teasing, and jokes about beer.'],
   short: 'Card duels, two at a table',
   sign: '#7a2f3d',
   name: 'Gwand',

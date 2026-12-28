@@ -1,4 +1,4 @@
-// One device's end of a big real-time game (Age of Bavaria, Bavaria Fortress). Everybody runs the same simulation; the host collects the
+// One device's end of a big real-time game (Kinireich, Bavaria Fortress). Everybody runs the same simulation; the host collects the
 // commands, says at which tick they count, and says how far everybody may play. A guest who
 // missed something, came late or got a different result simply asks for the whole state.
 //

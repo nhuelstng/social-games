@@ -126,10 +126,10 @@ export const POP_MAX = 70
 // ---------- ages and upgrades ----------
 
 export const AGES = [
-  { name: 'Age of Farmers', short: 'I', cost: c(0), time: 0 },
-  { name: 'Age of Markets', short: 'II', cost: c(400), time: 26 },
-  { name: 'Age of Legends', short: 'III', cost: c(600, 0, 250), time: 34 },
-  { name: 'Age of Kings', short: 'IV', cost: c(900, 0, 600, 50), time: 42 },
+  { name: 'Time of Farmers', short: 'I', cost: c(0), time: 0 },
+  { name: 'Time of Markets', short: 'II', cost: c(400), time: 26 },
+  { name: 'Time of Legends', short: 'III', cost: c(600, 0, 250), time: 34 },
+  { name: 'Time of Kings', short: 'IV', cost: c(900, 0, 600, 50), time: 42 },
 ] as const
 
 export const TECHS = {

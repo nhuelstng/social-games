@@ -8,6 +8,7 @@ export const info: PartyUi = {
   order: 23,
   kind: 'build',
   players: [1, 6],
+  age: 0,
   short: 'Settle, haggle, mind the robber',
   sign: '#3b6a3a',
   name: 'Gmoa',

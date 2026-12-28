@@ -8,6 +8,7 @@ export const info: PartyUi = {
   order: 26,
   kind: 'hands',
   players: [1, 8],
+  age: [6, 'sneaking and chases in the dark, and beer as the prize.'],
   short: 'Steal the maypole, mind the geese',
   sign: '#443a78',
   name: 'Maibaumdiebe',

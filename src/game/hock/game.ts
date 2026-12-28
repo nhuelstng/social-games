@@ -1,20 +1,22 @@
 // Hock di her ("come and sit with us"): a round of cards for a table with something to
 // drink. Every card is for everybody at the same time: ask → show → ask → … → over.
 //
-//   wer        point at somebody; whoever gets most fingers drinks
-//   nia        who has done it drinks; if it was only one, they tell and the others drink
-//   oder       this or that; the smaller side drinks
-//   kennst     one answers about themselves, who guesses wrong drinks
-//   zahl       a secret yes or no and a guess how many said yes; the worst guess drinks
-//   schwindel  one tells a story, true or not; who falls for it drinks
-//   schnell    tap when it says Prost; the slowest and the hasty drink
+//   wer        point at somebody; whoever gets most fingers gets strokes
+//   nia        who has done it gets a stroke; if it was only one, they tell and the others get it
+//   oder       this or that; the smaller side gets it
+//   kennst     one answers about themselves, who guesses wrong gets it
+//   zahl       a secret yes or no and a guess how many said yes; the worst guess gets it
+//   schwindel  one tells a story, true or not; who falls for it gets it
+//   schnell    tap when it says Prost; the slowest and the hasty get it
 //   paar       two look for something only they have in common
 //   regel      one picks a house rule, which lasts until the next one
 //   wasser     everybody has a glass of water
 //
 // Decisions in one place:
-//  - A stroke on the Fuizl is one sip, of anything. At most two per card. There is no prize
-//    for many, nobody wins, and the last page is about people, not about drinking.
+//  - This is not a drinking game, and has to stay that way: it is open to everybody from 12.
+//    What counts is pencil strokes on the Fuizl (`sips` in the code, from when they were
+//    sips), at most two per card. No alcohol among the glasses or the questions.
+//  - There is no prize for many strokes, nobody wins, and the last page is about people.
 //  - Everybody may pass on every question, and it costs nothing. The host and whoever a
 //    card is about can swap it for another one.
 //  - What people say to `zahl` never leaves the host, not even at the end: only the count
@@ -26,7 +28,7 @@ import { defineParty, onlineIds, pick, shuffle, type Env, type PartyState, type 
 import { CARDS, type Deck, fitting, type Kind, type Taste } from './cards'
 
 export type { Kind }
-export const GLASSES = ['helles', 'weissbier', 'radler', 'wein', 'spezi', 'wasser'] as const
+export const GLASSES = ['spezi', 'schorle', 'limo', 'eistee', 'kakao', 'wasser'] as const
 export type Glass = (typeof GLASSES)[number]
 export const LENGTHS = [12, 20, 32] as const
 
@@ -243,50 +245,50 @@ function clean(r: Round, by: PlayerId, x: unknown): Answer | undefined {
   }
 }
 
-/** Who drinks how much. The heart of it, and pure: everything it needs is in the round. */
+/** Who gets how many strokes. The heart of it, and pure: everything it needs is in the round. */
 export function sipsFor(r: Round): Record<PlayerId, number> {
   const said = r.ids.flatMap((id) => (r.answers[id] !== undefined && r.answers[id] !== null ? [[id, r.answers[id]] as const] : []))
-  const drink = (ids: readonly PlayerId[], n = 1) => Object.fromEntries(ids.map((id) => [id, n]))
+  const give = (ids: readonly PlayerId[], n = 1) => Object.fromEntries(ids.map((id) => [id, n]))
   const [one] = r.who
   const others = r.ids.filter((id) => !r.who.includes(id))
   switch (r.kind) {
     case 'wer': {
       const n = tally(said.map(([, x]) => x as PlayerId)), most = Math.max(0, ...Object.values(n))
-      return drink(Object.keys(n).filter((id) => n[id] === most), 2)
+      return give(Object.keys(n).filter((id) => n[id] === most), 2)
     }
     case 'nia': {
       const have = said.flatMap(([id, x]) => (x === true ? [id] : []))
-      return have.length === 1 && said.length > 1 ? drink(said.flatMap(([id]) => (id === have[0] ? [] : [id]))) : drink(have)
+      return have.length === 1 && said.length > 1 ? give(said.flatMap(([id]) => (id === have[0] ? [] : [id]))) : give(have)
     }
     case 'oder': {
       const [a, b] = [0, 1].map((side) => said.flatMap(([id, x]) => (x === side ? [id] : [])))
       // All of one mind, or split down the middle: everybody.
-      return drink(!a.length || !b.length || a.length === b.length ? [...a, ...b] : a.length < b.length ? a : b)
+      return give(!a.length || !b.length || a.length === b.length ? [...a, ...b] : a.length < b.length ? a : b)
     }
     case 'kennst': {
       const truth = r.answers[one]
       if (typeof truth !== 'number') return {}
       const guesses = said.filter(([id]) => id !== one), wrong = guesses.flatMap(([id, x]) => (x === truth ? [] : [id]))
-      return guesses.length && !wrong.length ? drink([one], 2) : drink(wrong)
+      return guesses.length && !wrong.length ? give([one], 2) : give(wrong)
     }
     case 'schwindel': {
       const wrong = said.flatMap(([id, x]) => (x === !r.lie ? [] : [id]))
-      return said.length && !wrong.length ? drink([one], 2) : drink(wrong)
+      return said.length && !wrong.length ? give([one], 2) : give(wrong)
     }
     case 'zahl': {
       const count = countOf(r)
       if (count === null) return {}
       const off = said.map(([id, x]) => [id, Math.abs((x as [boolean, number])[1] - count)] as const), worst = Math.max(...off.map(([, d]) => d))
-      return worst ? drink(off.flatMap(([id, d]) => (d === worst ? [id] : []))) : {}
+      return worst ? give(off.flatMap(([id, d]) => (d === worst ? [id] : []))) : {}
     }
     case 'schnell': {
       const late = r.ids.filter((id) => r.answers[id] === undefined), early = said.flatMap(([id, x]) => (x === -1 ? [id] : []))
       const ok = said.filter(([, x]) => x !== -1), slowest = Math.max(...ok.map(([, x]) => x as number))
       const slow = ok.length > 1 && !late.length ? ok.flatMap(([id, x]) => (x === slowest ? [id] : [])) : []
-      return drink([...late, ...early, ...slow])
+      return give([...late, ...early, ...slow])
     }
     case 'paar':
-      return r.who.some((id) => r.answers[id] === true) ? drink(others) : drink(r.who)
+      return r.who.some((id) => r.answers[id] === true) ? give(others) : give(r.who)
     default:
       return {}
   }

@@ -44,6 +44,7 @@ export const info: PartyUi = {
   order: 15,
   kind: 'talk',
   players: [5, 10],
+  age: [12, 'lying, suspicion and voting people out.'],
   short: 'Secret roles on the village council',
   sign: '#3f5a3a',
   name: 'Geheimrat',

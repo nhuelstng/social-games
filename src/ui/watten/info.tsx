@@ -18,6 +18,7 @@ export const info: PartyUi = {
   order: 24,
   kind: 'cards',
   players: [1, 4],
+  age: 0,
   short: 'Bid big and wink at your partner',
   sign: '#5b3a73',
   name: 'Watten',

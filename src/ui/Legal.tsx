@@ -48,6 +48,10 @@ export function LegalSheet({ onClose }: { onClose: () => void }) {
       <div ref={sheet} tabIndex={-1} className="sheet pt-rules" role="dialog" aria-modal="true" aria-label={t(who ? 'Impressum & privacy' : 'Privacy')} onClick={(e) => e.stopPropagation()}>
         {who && <Who {...who} />}
         <Privacy who={who} />
+        <p>
+          {t('The page is built with free fonts and software by other people.')}{' '}
+          <a href={`${import.meta.env.BASE_URL}licenses.txt`} target="_blank" rel="noreferrer">{t('Licences of the fonts and software')}</a>
+        </p>
         <button className="btn primary" onClick={onClose}>{t('Close')}</button>
       </div>
     </div>,

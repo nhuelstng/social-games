@@ -1,4 +1,4 @@
-// Age of Bavaria: villages from Bavaria and Austria gather, build and fight over the land.
+// Kinireich: villages from Bavaria and Austria gather, build and fight over the land.
 // One to four people, the rest is played by the computer.
 //
 // The reducer only knows the room: settings, who leads which people, which battle is on and

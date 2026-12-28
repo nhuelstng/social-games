@@ -66,7 +66,7 @@ with Table("Hock di her", ["Niclas", "Mara", "Jonas", "Maximiliane", "Ben"]) as 
         return r["kind"]
 
     # --- the lobby
-    mara.get_by_role("radio", name="Weißbier").click()
+    mara.get_by_role("radio", name="Cocoa").click()
     jonas.get_by_role("radio", name="Spezi").click()
     t.phones[4].get_by_role("radio", name="Water").click()
     host.get_by_role("radio", name="12", exact=True).click()

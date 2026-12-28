@@ -23,6 +23,16 @@ describe('links', () => {
     expect(parseRoute('#/Kart')).toEqual({ code: null, game: 'kart' })
   })
 
+  it('of renamed games carry the new name, and the old ones still work', () => {
+    for (const [id, path] of [['tatort', 'mord'], ['bavaria', 'kinireich']] as const) {
+      expect(formatRoute({ code: null, game: id })).toBe(`#/${path}`)
+      expect(formatRoute({ code: 'ABCD', game: id })).toBe(`#/ABCD/${path}`)
+      for (const x of [id, path]) expect(parseRoute(`#/ABCD/${x}`)).toEqual({ code: 'ABCD', game: id })
+    }
+    expect(parseRoute('#/MORD')).toEqual({ code: 'MORD', game: null })
+    expect(parseRoute('#/MORD/mord')).toEqual({ code: 'MORD', game: 'tatort' })
+  })
+
   it('without a game still work, and nonsense leads to the menu', () => {
     expect(parseRoute('#/ABCD')).toEqual({ code: 'ABCD', game: null })
     expect(parseRoute('#/ABCD/halma')).toEqual({ code: 'ABCD', game: null })

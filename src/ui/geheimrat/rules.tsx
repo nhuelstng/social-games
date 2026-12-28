@@ -33,7 +33,10 @@ export const Rules = () => (
     </ul>
     <p>{t('Whoever is in Berlin says nothing more. Never show your phone, only talk about it.')}</p>
     <p className="gh-credit">
-      {t('After the rules of Secret Hitler by Max Temkin, Mike Boxleiter, Tommy Maranges and Mackenzie Schubert (Goat, Wolf & Cabbage), CC BY-NC-SA 4.0. Village, words and pictures are our own.')}
+      {rich('After the rules of <game>Secret Hitler</game> by Max Temkin, Mike Boxleiter, Tommy Maranges and Mackenzie Schubert (Goat, Wolf & Cabbage), licensed under <cc>CC BY-NC-SA 4.0</cc>. We changed it: village, words and pictures are our own. This version is under the same licence.', {
+        game: (x) => <a href="https://www.secrethitler.com" target="_blank" rel="noreferrer">{x}</a>,
+        cc: (x) => <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noreferrer">{x}</a>,
+      })}
     </p>
   </>
 )

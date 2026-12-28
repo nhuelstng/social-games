@@ -73,7 +73,7 @@ describe('the cards', () => {
   })
 })
 
-describe('who drinks', () => {
+describe('who gets strokes', () => {
   it('wer: whoever gets most fingers, all of them in a tie', () => {
     expect(sipsFor(round('wer', { a: 'b', b: 'b', c: 'a', d: null }))).toEqual({ b: 2 })
     expect(sipsFor(round('wer', { a: 'b', b: 'a' }))).toEqual({ a: 2, b: 2 })

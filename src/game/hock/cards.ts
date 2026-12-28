@@ -45,15 +45,15 @@ const wer: readonly Card[] = [
   ['would you want next to you in a really bad moment?', 'f'],
   ['flirts without noticing?', 's'],
   ['has the most embarrassing search history?', 's'],
-  ['would text an ex after the third beer?', 's'],
+  ['would text an ex at midnight?', 's'],
   ['would have the shortest celebrity marriage?', 's'],
   ['has gone to a party just because of one person?', 's'],
   ['was the biggest heartbreaker at school?', 's'],
-  ['would swim in a lake at midnight, with nothing on?', 's'],
-  ['pretends to be fine on a hangover, and fools nobody?', 'fs'],
+  ['would swim in a lake at midnight, in March?', 's'],
+  ['pretends to be wide awake after three hours of sleep, and fools nobody?', 'fs'],
 ]
 
-/** "I have never …": who has, drinks. Who is the only one, tells. */
+/** "I have never …": who has gets a stroke. Who is the only one, tells. */
 const nia: readonly Card[] = [
   ['fallen asleep on a train and woken up at the last stop.'],
   ['pretended to know a song at a concert.'],
@@ -61,7 +61,7 @@ const nia: readonly Card[] = [
   ['waved back at somebody who was waving at someone else.'],
   ['been to a wedding where I knew nobody.'],
   ['sent a message about somebody to that very person.'],
-  ['eaten the whole pretzel before the beer came.'],
+  ['eaten the whole pretzel before the food came.'],
   ['milked a cow.'],
   ['locked myself out of my own home.'],
   ['got on the wrong train, bus or plane.'],
@@ -91,19 +91,19 @@ const nia: readonly Card[] = [
   ['invented an excuse to skip an evening with you.', 'f'],
   ['borrowed something from one of you and still got it.', 'f'],
   ['known a secret about somebody here that they don’t know I know.', 'f'],
-  ['kissed somebody whose name I didn’t know.', 's'],
+  ['forgotten the name of somebody I had a crush on.', 's'],
   ['been on a date and left through another door.', 's'],
   ['looked up an ex this year.', 's'],
   ['had a crush on a friend’s brother or sister.', 's'],
-  ['stolen a beer mug.', 's'],
-  ['been thrown out of a bar, a club or a tent.', 's'],
+  ['taken a hotel towel home.', 's'],
+  ['been thrown out of a cinema, a library or a classroom.', 's'],
   ['gone home in clothes that weren’t mine.', 's'],
   ['read somebody’s messages over their shoulder and regretted it.', 's'],
   ['had a crush on somebody sitting here, even a tiny one.', 'fs'],
   ['kissed somebody at this table.', 'fs'],
 ]
 
-/** This or that: the smaller side drinks. */
+/** This or that: the smaller side gets a stroke. */
 const oder: readonly Card[] = [
   ['A year without cheese, or a year without music?', '', ['No cheese', 'No music']],
   ['Mountains or sea?', '', ['Mountains', 'Sea']],
@@ -150,7 +150,7 @@ const kennst: readonly Card[] = [
   ['How does {X} pack a suitcase?', '', ['A week before, with a list', 'The evening before', 'On the way out', 'Someone else does it']],
   ['What does {X} order at the Wirtshaus?', '', ['The roast', 'Käsespätzle', 'A salad, and other people’s chips', 'Whatever comes fastest']],
   ['What scares {X} most?', '', ['Heights', 'Spiders', 'Speeches', 'An empty fridge']],
-  ['{X} finds a hundred euros in the street. And then?', '', ['Hands it in', 'A round for everybody', 'Saves it', 'Spends it within the hour']],
+  ['{X} finds a hundred euros in the street. And then?', '', ['Hands it in', 'Ice cream for everybody', 'Saves it', 'Spends it within the hour']],
   ['What is {X} like as a patient?', '', ['Suffers in silence', 'Suffers out loud', 'Denies everything', 'Has already read what it is']],
   ['How does {X} argue?', '', ['Loud and short', 'Cold and long', 'With evidence', 'Not at all, then for a week']],
   ['What was {X} at school?', '', ['The good one', 'The funny one', 'The quiet one', 'Not there that day']],
@@ -201,9 +201,9 @@ const zahl: readonly Card[] = [
   ['is there something you have wanted to thank somebody here for?', 'f'],
   ['would you lend everybody at this table your car?', 'f'],
   ['are you a little in love at the moment?', 's'],
-  ['have you ever kissed two people in one evening?', 's'],
+  ['have you ever practised a kiss on your own hand?', 's'],
   ['would you go on a date with somebody sitting here?', 's'],
-  ['have you ever sent a photo you regretted?', 's'],
+  ['have you ever sent a message you regretted?', 's'],
   ['do you still think about an ex now and then?', 's'],
 ]
 
@@ -262,12 +262,12 @@ const regel: readonly Card[] = [
   ['No first names. Say “Spezl” or point.'],
   ['Whoever says “yes” is caught.'],
   ['Drink with your other hand only.'],
-  ['Before every sip, look somebody in the eye and say “Prost”.'],
+  ['Whoever gets a stroke bows to the table.'],
   ['Nobody may touch their own face.'],
-  ['No English word for beer. It is called “Gerstensaft” now.'],
+  ['Nobody says “phone”. It is called “Ratschkastl” now.'],
   ['Whoever asks a question gets a question back, not an answer.'],
   ['Elbows off the table.'],
-  ['Nobody says “drink”, “sip” or “glass”.'],
+  ['Nobody says “stroke”, “Fuizl” or “card”.'],
   ['Whoever stands up says where they are going, and why.'],
   ['When somebody laughs out loud, they pay a compliment.'],
   ['Whoever points at somebody with a finger is caught.'],

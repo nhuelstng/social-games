@@ -8,11 +8,12 @@ export const info: PartyUi = {
   order: 18,
   kind: 'build',
   players: [1, 4],
+  age: [12, 'battles, sieges and creatures.'],
   short: 'Raise a village, send the Wolpertinger',
   sign: '#4d6f2c',
-  name: 'Age of Bavaria',
+  name: 'Kinireich',
   desc: 'Build up a village, choose one of eight peoples from Bavaria and Austria, and send Landsknechte, Lipizzaners and a very angry Wolpertinger next door.',
-  lede: 'A strategy game in real time. Gather Brotzeit, wood and salt, spin yarns in the Wirtshaus, and move from the Age of Farmers to the Age of Kings. Eight peoples, each with their own fighters, creature and miracle.',
+  lede: 'A strategy game in real time. Gather Brotzeit, wood and salt, spin yarns in the Wirtshaus, and move from the Time of Farmers to the Time of Kings. Eight peoples, each with their own fighters, creature and miracle.',
   facts: '1 to 4 players, each on their own device. The computer plays the other villages.',
   icon: `<svg viewBox="0 0 64 64" aria-hidden="true">
     <path d="M10 60V26h8v6h6v-6h16v6h6v-6h8v34z" fill="#efe6d2" stroke="#222a38" stroke-width="4" stroke-linejoin="round"/>

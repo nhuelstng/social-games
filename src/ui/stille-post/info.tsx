@@ -8,6 +8,7 @@ export const info: PartyUi = {
   order: 11,
   kind: 'talk',
   players: [3, 10],
+  age: [6, 'the others can write or draw anything, and you see it.'],
   short: 'The telephone game, with drawings',
   sign: '#a26a0c',
   name: 'Stille Post',

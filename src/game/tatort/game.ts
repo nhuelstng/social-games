@@ -1,4 +1,4 @@
-// Tatort Stammtisch: something terrible has happened in the village, and everybody at
+// Mord am Stammtisch: something terrible has happened in the village, and everybody at
 // the table knows a different piece of it. Only by talking do they find out who did it,
 // where, with what and why.
 //
