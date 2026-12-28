@@ -8,6 +8,7 @@ import { Music } from '../music/Music'
 import { Connecting, Status } from '../Room'
 import { Sign, SIGN_ON_NIGHT } from './art'
 import { MiniSlate, Note, Slate } from './Panels'
+import { LegalLink } from '../Legal'
 import { Rules } from './rules'
 import { SkLobby } from './SkLobby'
 import { SkTable } from './SkTable'
@@ -78,6 +79,7 @@ export function SkRoom({ code, session, snap, onLeave }: Props) {
                 <button className="btn primary" onClick={() => setSheet(null)}>
                   {t('Back to the table')}
                 </button>
+                <LegalLink className="on-sheet" />
               </>
             ) : (
               <>

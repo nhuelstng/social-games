@@ -30,6 +30,12 @@ describe('links', () => {
     expect(formatRoute(MENU)).toBe('')
   })
 
+  it('lead to the Impressum, but a room can be called IMPR', () => {
+    expect(parseRoute('#/impressum')).toEqual({ ...MENU, legal: true })
+    expect(formatRoute(parseRoute('#/impressum'))).toBe('#/impressum')
+    expect(parseRoute('#/IMPR')).toEqual({ code: 'IMPR', game: null })
+  })
+
   it('keep the test mode', () => {
     expect(linkTo({ code: null, game: 'kart' })).toBe('https://x.test/social-games/?local#/kart')
   })

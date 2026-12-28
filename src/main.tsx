@@ -1,5 +1,6 @@
 import { createRoot } from 'react-dom/client'
 import { log, prepare, showIn } from './lang'
+import './ui/fonts.css'
 import './ui/styles.css'
 import { App } from './ui/App'
 

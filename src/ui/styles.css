@@ -837,6 +837,89 @@ button.slip:active:not(:disabled) {
   right: 12px;
 }
 
+/* ---------- Impressum and privacy ---------- */
+
+.legal-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--soft);
+  text-decoration: underline;
+  text-decoration-color: currentColor;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+.legal-link:focus-visible {
+  outline: 3px solid var(--ember);
+}
+.page-foot {
+  display: flex;
+  justify-content: center;
+  padding: 0 16px var(--safe-b);
+  font-size: 15px;
+}
+/* On a game's page: in the room that is left for the picture, whatever it shows. */
+.home > .page-foot {
+  position: absolute;
+  inset: auto 0 0;
+}
+.home > .page-foot .legal-link {
+  padding: 0 14px;
+  font-size: 13px;
+  color: #fff;
+  text-decoration: none;
+  /* readable on snow as well as at night, without a box */
+  text-shadow: 0 0 2px rgba(17, 22, 31, 0.9), 0 0 5px rgba(17, 22, 31, 0.75), 0 0 10px rgba(17, 22, 31, 0.5);
+}
+/* Bright down there: the other way round. */
+.home:is(.sp-home, .sm-home, .bv-home) > .page-foot .legal-link {
+  color: #222a38;
+  text-shadow: 0 0 2px #fff, 0 0 5px rgba(255, 255, 255, 0.9), 0 0 10px rgba(255, 255, 255, 0.7);
+}
+.home > .page-foot .legal-link:hover {
+  text-decoration: underline;
+}
+.legal-link.on-sheet {
+  align-self: center;
+  flex: none;
+  color: inherit;
+  font: 600 14px var(--sans);
+}
+.sheet-backdrop.legal {
+  z-index: 100;
+}
+.legal .sheet {
+  outline: none;
+  font-family: var(--sans);
+  text-align: left;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.legal .sheet a {
+  color: inherit;
+}
+.legal h4 {
+  margin-top: 12px;
+  font-size: 16px;
+}
+.legal address {
+  display: grid;
+  gap: 2px;
+  margin: 4px 0 18px;
+  font-size: 18px;
+  font-style: normal;
+}
+.legal summary {
+  min-height: 44px;
+  display: list-item;
+  align-content: center;
+  cursor: pointer;
+}
+.legal-relays {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
 /* ---------- rules ---------- */
 
 .pt-rules {

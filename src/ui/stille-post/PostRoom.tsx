@@ -12,27 +12,15 @@ import { Prizes, Reveal } from './Reveal'
 import { toTop } from './scroll'
 import { Work } from './Work'
 import { Rules } from './rules'
+import './fonts.css'
 import './home.css'
 import './post.css'
-
-/** Handwriting for the letters. Loaded like the other fonts: if it doesn't come, a system one does. */
-function useHandwriting() {
-  useEffect(() => {
-    if (document.getElementById('sp-font')) return
-    const link = document.createElement('link')
-    link.id = 'sp-font'
-    link.rel = 'stylesheet'
-    link.href = 'https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&display=swap'
-    document.head.append(link)
-  }, [])
-}
 
 const where = (r: RoundView) =>
   r.phase === 'work' ? t('stop {n} of {all}', { n: r.step + 1, all: r.stops }) : r.phase === 'reveal' ? t('letter {n} of {all}', { n: r.show!.chain + 1, all: r.seats.length }) : t('round {n}', { n: r.n })
 
 export default function PostRoom(props: GameRoomProps) {
   const bag = useBag(props.session)
-  useHandwriting()
   const v = props.snap.view as StilleView | null
   const r = v?.game === game.id ? v.round : null
   const screen = r ? `${r.n}${r.phase}${r.step}` : ''

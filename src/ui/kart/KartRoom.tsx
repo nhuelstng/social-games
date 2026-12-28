@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { t } from '../../lang'
 import { LanguagePick } from '../../lang/Speaks'
+import { LegalLink } from '../Legal'
 import { type KartIntent, type KartView, ownerOf, type Race } from '../../game/kart/types'
 import type { Session, Snapshot } from '../../net/session'
 import { useWakeLock } from '../hooks'
@@ -150,6 +151,7 @@ export default function KartRoom({ code, session, snap, onLeave }: Props) {
               {t(isHost ? 'Close the room' : 'Leave the room')}
             </button>
             <p>{t(isHost ? 'You are the host. If you close the room, the game ends for everyone.' : 'If you leave, a local takes over your kart. You can come back with the same code.')}</p>
+            <LegalLink className="on-sheet" />
           </div>
         </div>
       )}

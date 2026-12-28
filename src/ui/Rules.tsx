@@ -2,6 +2,7 @@
 import { type ComponentType, lazy, type ReactNode, Suspense, useEffect } from 'react'
 import { t } from '../lang'
 import { LanguagePick, Speaks } from '../lang/Speaks'
+import { LegalLink } from './Legal'
 import type { GameId } from '../game/registry'
 
 /** Every folder in here with a `rules.tsx` that exports `Rules`. Only loaded once somebody wants to read them. */
@@ -26,6 +27,7 @@ export function RulesSheet({ onClose, children }: { onClose: () => void; childre
         <button className="btn primary" onClick={onClose}>
           {t('Got it')}
         </button>
+        <LegalLink className="on-sheet" />
       </div>
     </div>
   )

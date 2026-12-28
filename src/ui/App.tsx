@@ -7,6 +7,7 @@ import type { GameId } from '../game/registry'
 import type { Session } from '../net/session'
 import { gameInfo } from './games'
 import { Home } from './Home'
+import { LegalSheet } from './Legal'
 import { Menu } from './Menu'
 import { useResume } from './hooks'
 import { Room } from './Room'
@@ -104,7 +105,13 @@ export function App() {
   }
 
   if (active) return <Room key={active.code} {...active} onLeave={leave} />
-  if (menu) return <Menu onPlay={(g) => go({ code: null, game: g.id }, 'pushState')} />
+  if (menu)
+    return (
+      <>
+        <Menu onPlay={(g) => go({ code: null, game: g.id }, 'pushState')} />
+        {route.legal && <LegalSheet onClose={() => go(MENU)} />}
+      </>
+    )
   // key: a new link while Home is open must reset the form to it
   return (
     <Home

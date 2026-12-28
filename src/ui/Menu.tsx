@@ -6,6 +6,7 @@ import { LanguagePick } from '../lang/Speaks'
 import { type Clockwork, mountClockwork, SLOTS } from './clockwork'
 import { Fuizl } from './Fuizl'
 import { GAMES, type GameInfo, KINDS, suits } from './games'
+import { LegalLink } from './Legal'
 import { Network } from './Network'
 import { Bunting, StubeTable } from './stube'
 
@@ -74,6 +75,9 @@ export function Menu({ onPlay }: { onPlay: (game: GameInfo) => void }) {
         {/* A new group, a new dial. */}
         <Oracle key={people ?? 0} games={fit} onPlay={onPlay} />
       </div>
+      <footer className="page-foot">
+        <LegalLink />
+      </footer>
       <StubeTable />
     </main>
   )

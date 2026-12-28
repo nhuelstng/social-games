@@ -7,6 +7,7 @@ import { LanguagePick } from '../lang/Speaks'
 import { MAX_NAME } from '../game/imposter'
 import { Scenery } from './art'
 import type { GameInfo } from './games'
+import { LegalLink } from './Legal'
 import { Alps } from './kart/art'
 import './kart/home.css'
 import { partyUi } from './party'
@@ -142,6 +143,9 @@ export function Home({ invitedCode, game, onCreate, onJoin, onBack }: Props) {
           </>
         )}
       </div>
+      <footer className="page-foot">
+        <LegalLink />
+      </footer>
       {rules && game && (
         <RulesSheet onClose={() => setRules(false)}>
           <GameRules game={game.id} />

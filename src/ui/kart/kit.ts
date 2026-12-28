@@ -2,6 +2,7 @@
 // primitives and then baked: everything plain-coloured ends up in one mesh with
 // vertex colours, so a whole kart costs a handful of draw calls.
 import * as THREE from 'three'
+import './fonts.css'
 
 export const TAU = Math.PI * 2
 export type V = [number, number, number]
@@ -288,17 +289,7 @@ export function scatter(parent: THREE.Object3D, model: THREE.Object3D, spots: Sp
 
 /** Canvas textures need the web font before they are drawn; after 2.5 s the fallback has to do. */
 export const loadFont = () => {
-  const id = 'kart-fonts'
-  const css = new Promise<void>((done) => {
-    if (document.getElementById(id)) return done()
-    const l = document.createElement('link')
-    l.id = id
-    l.rel = 'stylesheet'
-    l.href = 'https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@600;800&family=Grenze:wght@500;700&display=swap'
-    l.onload = l.onerror = () => done()
-    document.head.append(l)
-  })
-  const face = css.then(() => document.fonts.load('800 74px "Grenze Gotisch"', 'Aä1'))
+  const face = document.fonts.load('800 74px "Grenze Gotisch"', 'Aä1')
   return Promise.race([face, new Promise((r) => setTimeout(r, 2500))]).then(() => {}, () => {})
 }
 export const DISPLAY = '"Grenze Gotisch", Georgia, serif'
