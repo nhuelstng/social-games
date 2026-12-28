@@ -1,40 +1,83 @@
 // The land: hexagons, their corners (where farms stand) and edges (where roads run).
-// The shape is fixed per size and computed once; only what lies on it is dealt anew.
 // Coordinates are whole numbers: a hexagon at (x, y) has corners at (x, y±2), (x±1, y±1).
+//
+// A valley is a drawing, one letter per hexagon: `o` land, `~` lake. Its id is all a
+// device needs to work out the shape, also for the wild ones, which grow from a number.
 export const GOODS = ['wood', 'barley', 'hops', 'cheese', 'salt'] as const
 export type Good = (typeof GOODS)[number]
 export type Goods = Record<Good, number>
-export type Terrain = Good | 'moor'
-export type Size = 'small' | 'big'
+export type Terrain = Good | 'moor' | 'lake'
+/** The weather a field waits for. */
+export const SIGNS = ['sun', 'rain', 'wind', 'fog', 'storm', 'frost'] as const
+export type Sign = (typeof SIGNS)[number]
+export const VALLEYS = ['tal', 'see', 'hang', 'wild'] as const
+export type Valley = (typeof VALLEYS)[number]
 
 export interface Hex {
   terrain: Terrain
-  /** Dice sum that makes it yield, 0 for the moor. */
-  n: number
+  /** null on the moor and on the lake: nothing grows there. */
+  sign: Sign | null
 }
+/** A pass, where traders come through: two of `good` for one of anything. */
 export interface Gate {
   edge: number
-  /** What the traders there take at two for one. null: anything, three for one. */
-  good: Good | null
+  good: Good
 }
 export interface Land {
-  size: Size
+  shape: string
   hexes: Hex[]
   gates: Gate[]
 }
 
 export interface Shape {
-  hexes: { x: number; y: number; corners: number[] }[]
+  hexes: { x: number; y: number; corners: number[]; lake: boolean; near: number[] }[]
   corners: { x: number; y: number; hexes: number[]; edges: number[]; next: number[] }[]
   edges: { a: number; b: number; hexes: number[] }[]
   /** Edges around the outside, in order. */
   coast: number[]
 }
 
-const ROWS: Record<Size, number[]> = { small: [3, 4, 5, 4, 3], big: [3, 4, 5, 6, 5, 4, 3] }
+type Drawn = Exclude<Valley, 'wild'>
+const DRAWN: Record<Drawn, Record<'s' | 'b', string[]>> = {
+  tal: {
+    s: ['  o o o', ' o o o o', '  o o o', ' o o o o', '  o o o', '   o o'],
+    b: [' o o o o', 'o o o o o', ' o o o o', 'o o o o o', ' o o o o', '  o o o', ' o o o o'],
+  },
+  see: {
+    s: [' o o o o', 'o o o o o', ' o ~ ~ o', 'o o o o o', ' o o o o'],
+    b: [' o o o o', 'o o o o o', ' o ~ ~ o', 'o o ~ o o', ' o o o o', 'o o o o o', ' o o o o'],
+  },
+  hang: {
+    s: ['o o o o', ' o o o o', '  o o o o', '   o o o o', '    o o o o'],
+    b: ['o o o o', ' o o o o', '  o o o o', '   o o o o', '  o o o o', ' o o o o', 'o o o o'],
+  },
+}
+const WILD = { s: 19, b: 29 }
 
-function build(size: Size): Shape {
-  const rows = ROWS[size], hexes: Shape['hexes'] = [], corners: Shape['corners'] = [], edges: Shape['edges'] = []
+const STEPS = [[2, 0], [-2, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]]
+/** Grows a valley out of a number: field by field, rather in nooks than on headlands. */
+function grow(n: number, seed: number): string[] {
+  const rng = () => ((seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff) >>> 8) / 0x800000
+  const at = new Map([['0 0', [0, 0]]])
+  while (at.size < n) {
+    const edge = new Map<string, { p: number[]; near: number }>()
+    for (const [x, y] of at.values())
+      for (const [dx, dy] of STEPS) {
+        const p = [x + dx, y + dy], k = p.join(' ')
+        // As wide and high as fits on a phone.
+        if (!at.has(k) && Math.abs(p[0]) <= (n > 20 ? 5 : 4) && Math.abs(p[1]) <= 3) edge.set(k, { p, near: (edge.get(k)?.near ?? 0) + 1 })
+      }
+    const all = [...edge].flatMap(([k, { p, near }]) => Array<[string, number[]]>([0, 1, 4, 5, 9, 9, 9][near]).fill([k, p]))
+    const [k, p] = all[Math.floor(rng() * all.length)]
+    at.set(k, p)
+  }
+  const cells = [...at.values()], left = Math.min(...cells.map((c) => c[0])), ys = cells.map((c) => c[1])
+  return Array.from({ length: Math.max(...ys) - Math.min(...ys) + 1 }, (_, r) =>
+    Array.from({ length: 12 }, (_, i) => (at.has(`${i + left} ${r + Math.min(...ys)}`) ? 'o' : ' ')).join(''))
+}
+
+function build(rows: string[]): Shape {
+  const hexes: Shape['hexes'] = [], corners: Shape['corners'] = [], edges: Shape['edges'] = []
   const at = new Map<string, number>()
   const corner = (x: number, y: number) => {
     const k = `${x} ${y}`
@@ -44,16 +87,18 @@ function build(size: Size): Shape {
     }
     return at.get(k)!
   }
-  rows.forEach((n, r) => {
-    for (let i = 0; i < n; i++) {
-      const x = 2 * i - n + 1, y = 3 * (r - (rows.length - 1) / 2)
-      const c = [[0, -2], [1, -1], [1, 1], [0, 2], [-1, 1], [-1, -1]].map(([dx, dy]) => corner(x + dx, y + dy))
-      const h = hexes.push({ x, y, corners: c }) - 1
-      c.forEach((v, k) => {
+  const xs = rows.flatMap((row) => [...row].flatMap((c, i) => (c === ' ' ? [] : [i]))), mid = Math.round((Math.min(...xs) + Math.max(...xs)) / 2)
+  rows.forEach((row, r) =>
+    [...row].forEach((c, i) => {
+      if (c === ' ') return
+      const x = i - mid, y = 3 * (r - Math.floor(rows.length / 2))
+      const ring = [[0, -2], [1, -1], [1, 1], [0, 2], [-1, 1], [-1, -1]].map(([dx, dy]) => corner(x + dx, y + dy))
+      const h = hexes.push({ x, y, corners: ring, lake: c === '~', near: [] }) - 1
+      ring.forEach((v, k) => {
         corners[v].hexes.push(h)
-        const w = c[(k + 1) % 6]
-        let e = edges.findIndex((e) => (e.a === v && e.b === w) || (e.a === w && e.b === v))
-        if (e < 0) {
+        const w = ring[(k + 1) % 6]
+        let e = corners[v].edges.find((e) => edges[e].a === w || edges[e].b === w)
+        if (e === undefined) {
           e = edges.push({ a: v, b: w, hexes: [] }) - 1
           corners[v].edges.push(e)
           corners[w].edges.push(e)
@@ -62,30 +107,40 @@ function build(size: Size): Shape {
         }
         edges[e].hexes.push(h)
       })
+    }),
+  )
+  for (const e of edges) if (e.hexes.length === 2) hexes[e.hexes[0]].near.push(e.hexes[1]), hexes[e.hexes[1]].near.push(e.hexes[0])
+  // Walk around: at every corner of the rim exactly two edges belong to it.
+  const rim = new Set(edges.flatMap((e, i) => (e.hexes.length === 1 ? [i] : [])))
+  let coast: number[] = []
+  while (rim.size) {
+    const loop: number[] = []
+    let e: number | undefined = [...rim][0], c = edges[e].a
+    while (e !== undefined) {
+      rim.delete(e)
+      loop.push(e)
+      c = edges[e].a === c ? edges[e].b : edges[e].a
+      e = corners[c].edges.find((x) => rim.has(x))
     }
-  })
-  const outer = edges.map((_, i) => i).filter((i) => edges[i].hexes.length === 1)
-  const angle = (i: number) => Math.atan2(corners[edges[i].a].y + corners[edges[i].b].y, corners[edges[i].a].x + corners[edges[i].b].x)
-  return { hexes, corners, edges, coast: outer.sort((a, b) => angle(a) - angle(b)) }
+    // The shorter ones are holes.
+    if (loop.length > coast.length) coast = loop
+  }
+  return { hexes, corners, edges, coast }
 }
-const shapes: Record<Size, Shape> = { small: build('small'), big: build('big') }
-export const shape = (size: Size) => shapes[size]
 
-const fill = <T,>(o: [T, number][]) => o.flatMap(([t, n]) => Array<T>(n).fill(t))
-const TERRAIN: Record<Size, [Terrain, number][]> = {
-  small: [['wood', 4], ['barley', 4], ['cheese', 4], ['hops', 3], ['salt', 3], ['moor', 1]],
-  big: [['wood', 6], ['barley', 6], ['cheese', 6], ['hops', 5], ['salt', 5], ['moor', 2]],
+const shapes = new Map<string, Shape>()
+/** `tal-s`, `see-b`, … or `wild-s-4711`. */
+export function shape(id: string): Shape {
+  const old = shapes.get(id)
+  if (old) return old
+  const [v, size, seed] = id.split('-') as [Valley, 's' | 'b', string?]
+  const s = build(v === 'wild' ? grow(WILD[size], Number(seed)) : DRAWN[v][size])
+  if (shapes.size > 40) shapes.clear()
+  shapes.set(id, s)
+  return s
 }
-const NUMBERS: Record<Size, number[]> = {
-  small: [2, 3, 3, 4, 4, 5, 5, 6, 6, 8, 8, 9, 9, 10, 10, 11, 11, 12],
-  big: [2, 2, 12, 12, ...[3, 4, 5, 6, 8, 9, 10, 11].flatMap((n) => [n, n, n])],
-}
-const GATES: Record<Size, number> = { small: 9, big: 11 }
 
-/** How many of the 36 throws make this number. */
-export const chance = (n: number) => (n ? 6 - Math.abs(7 - n) : 0)
-
-function mixed<T>(l: readonly T[], rng: () => number): T[] {
+export function mixed<T>(l: readonly T[], rng: () => number): T[] {
   const a = [...l]
   for (let i = a.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1))
@@ -94,25 +149,42 @@ function mixed<T>(l: readonly T[], rng: () => number): T[] {
   return a
 }
 
-export function deal(size: Size, rng: () => number): Land {
-  const s = shape(size)
-  const terrain = mixed(fill(TERRAIN[size]), rng)
-  const near = s.hexes.map((h) => new Set(h.corners.flatMap((c) => s.corners[c].hexes)))
-  // The best numbers never lie side by side: they get their places first.
-  const land = terrain.map((_, i) => i).filter((i) => terrain[i] !== 'moor')
-  const strong = NUMBERS[size].filter((n) => chance(n) === 5)
-  let places: number[] = []
-  for (let i = 0; i < 200 && places.length < strong.length; i++) {
-    places = []
-    for (const h of mixed(land, rng)) if (places.length < strong.length && !places.some((p) => near[p].has(h))) places.push(h)
+/** Every weather for as many fields as any other, and never the same twice side by side. */
+function weather(s: Shape, fields: number[], rng: () => number): Map<number, Sign> {
+  let best = new Map<number, Sign>(), worst = Infinity
+  for (let i = 0; i < 60 && worst; i++) {
+    const left = Object.fromEntries(mixed(SIGNS, rng).map((k, i) => [k, Math.floor(fields.length / 6) + (i < fields.length % 6 ? 1 : 0)])) as Record<Sign, number>
+    const got = new Map<number, Sign>()
+    let clashes = 0
+    const open = new Set(fields)
+    while (open.size) {
+      // The field with fewest choices first.
+      const can = (h: number) => SIGNS.filter((k) => left[k] && !s.hexes[h].near.some((n) => got.get(n) === k))
+      const h = mixed([...open], rng).sort((a, b) => can(a).length - can(b).length)[0]
+      const free = can(h), from = free.length ? free : SIGNS.filter((k) => left[k])
+      if (!free.length) clashes++
+      const k = mixed(from, rng).sort((a, b) => left[b] - left[a])[0]
+      got.set(h, k)
+      left[k]--
+      open.delete(h)
+    }
+    if (clashes < worst) (worst = clashes), (best = got)
   }
-  const top = mixed(strong, rng), others = mixed(NUMBERS[size].filter((n) => chance(n) !== 5), rng)
-  const hexes = terrain.map((t, i) => ({ terrain: t, n: t === 'moor' ? 0 : places.includes(i) ? top.pop()! : (others.pop() ?? top.pop()!) }))
-  const kinds = mixed<Good | null>([...GOODS, ...Array(GATES[size] - 5).fill(null)], rng)
+  return best
+}
+
+export function deal(valley: Valley, big: boolean, rng: () => number): Land {
+  const id = `${valley}-${big ? 'b' : 's'}${valley === 'wild' ? `-${1 + Math.floor(rng() * 1e6)}` : ''}`, s = shape(id)
+  const dry = s.hexes.flatMap((h, i) => (h.lake ? [] : [i])), moors = big ? 2 : 1
+  const goods = Array.from({ length: Math.ceil((dry.length - moors) / 5) }, () => mixed(GOODS, rng)).flat().slice(0, dry.length - moors)
+  const lie = mixed<Terrain>([...goods, ...Array<Terrain>(moors).fill('moor')], rng)
+  const terrain = new Map(dry.map((h, i) => [h, lie[i]]))
+  const signs = weather(s, dry.filter((h) => terrain.get(h) !== 'moor'), rng)
+  const kinds = [...mixed(GOODS, rng), ...(big ? mixed(GOODS, rng).slice(0, 2) : [])]
   const from = Math.floor(rng() * s.coast.length)
   return {
-    size,
-    hexes,
+    shape: id,
+    hexes: s.hexes.map((_, i) => ({ terrain: terrain.get(i) ?? 'lake', sign: signs.get(i) ?? null })),
     gates: kinds.map((good, i) => ({ good, edge: s.coast[(from + Math.floor((i * s.coast.length) / kinds.length)) % s.coast.length] })),
   }
 }

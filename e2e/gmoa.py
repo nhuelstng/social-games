@@ -1,13 +1,16 @@
-"""Gmoa through the UI: settling, rolling, offers in both directions, the market,
-building, a reload in the middle, a late guest, Kneißl, and the end. Turns that show nothing
+"""Gmoa through the UI: settling, tearing off pages, offers in both directions,
+building, a reload in the middle, a late guest, Kneißl, winter and the council, and the end. Turns that show nothing
 new are played by the game's own computer player, imported from the dev server, so
-SG_BASE has to be one. PART=game or cards runs only one half. For the other knobs (SHOTS, WEBRTC, W, H) see party.py.
+SG_BASE has to be one. PART=game or village runs only one half; VALLEY="Around the lake" picks the map of the second. For the other knobs (SHOTS, WEBRTC, W, H) see party.py.
 """
 import os
 
 from party import Table, expect
 
 PART = os.environ.get("PART")
+VALLEY = os.environ.get("VALLEY", "Around the lake")
+HOUSES = {"stadl": "Barn", "wirt": "Tavern", "kapelle": "Chapel"}
+FAVOURS = {"kneissl": "A word with Kneißl", "help": "Many hands", "frog": "The weather frog", "trader": "The horse trader", "kirta": "Kirta", "path": "The shortcut"}
 GOODS = ["wood", "barley", "hops", "cheese", "salt"]
 # One move for this page by the computer player, straight away.
 MOVE = """async () => {
@@ -47,12 +50,12 @@ def game():
 
         t.shot(host, "02-lobby", full=True)
         host.get_by_role("radio", name="1", exact=True).click()
-        host.get_by_role("radio", name="7, short").click()
+        host.get_by_role("radio", name="9, short").click()
         host.get_by_role("button", name="Settle the land").click()
         for pg in t.phones:
             t.until(pg, "v.table")
 
-        # everybody settles by thumb: on the corner with most dots
+        # everybody settles by thumb: anywhere
         while (v := tb(host))["stage"]["k"] == "setup":
             pg = turn_of(v)
             if not pg:
@@ -83,19 +86,13 @@ def game():
                     pg.evaluate(HURRY)
                 t.until(host, "v.table.stage.k === 'over'", timeout=90_000)
                 break
-            if k == "drop":
+            if k in ("spoil", "council"):
                 pg = next((p for p in t.phones if tb(p)["me"] in v["waiting"]), None)
-                if pg and "drop" not in seen:
-                    seen.add("drop")
-                    once(pg, "30-drop")
-                    need = next(l["n"] for l in tb(pg)["stage"]["left"] if l["seat"] == tb(pg)["me"])
-                    for g in GOODS:
-                        while need and (b := pg.get_by_role("button", name=f"Give up: more {g}")).is_enabled():
-                            b.click()
-                            need -= 1
-                    pg.get_by_role("button", name="Take it, then").click()
-                    pg.wait_for_timeout(200)
-                    continue
+                if pg:
+                    winter(t, pg, once, seen)
+                else:
+                    host.wait_for_timeout(120)
+                continue
             pg = turn_of(v)
             if not pg:
                 # the neighbour's turn: answer if asked, make an offer once
@@ -119,20 +116,23 @@ def game():
                 host.wait_for_timeout(120)
                 continue
             other = mara if pg is host else host
-            if k == "roll" and len([s for s in seen if s.startswith("roll")]) < 3:
-                seen.add(f"roll{v['n']}")
+            if k == "page" and len([s for s in seen if s.startswith("page")]) < 3:
+                seen.add(f"page{v['n']}")
                 news = last(pg)
-                once(pg, "13-roll")
-                pg.get_by_role("button", name="Roll the dice").click()
+                expect(pg.locator(".gm-pages button")).to_have_count(min(2, v["left"]))
+                once(pg, "13-pages")
+                pg.locator(".gm-pages button").first.click()
+                once(pg, "13-pages-chosen")
+                pg.get_by_role("button", name="Tear it off").click()
                 changed(pg, news)
-                once(pg, "14-rolled")
+                once(pg, "14-torn")
                 continue
-            if k == "robber" and "robber" not in seen:
-                seen.add("robber")
-                once(pg, "31-robber")
-                pg.locator(".gm-spot").nth(4).locator("circle").click()
+            if k == "kneissl" and "kneissl" not in seen:
+                seen.add("kneissl")
+                pg.locator(".gm-spot").first.locator("circle").click()
+                once(pg, "31-kneissl")
                 pg.get_by_role("button", name="Off you go").click()
-                t.until(pg, "v.table.stage.k !== 'robber'")
+                t.until(pg, "v.table.stage.k !== 'kneissl'")
                 continue
             if k == "main":
                 mine, theirs = tb(pg)["hand"], tb(other)["hand"]
@@ -156,7 +156,7 @@ def game():
                     assert tb(other)["hand"][b] == theirs[b] - 1
                     reloaded = True
                     continue
-                for what in ("Farm", "Market", "Road"):
+                for what in ("Farm", "Road"):
                     b = pg.get_by_role("button", name=what, exact=True)
                     if what in seen or "can" not in (b.get_attribute("class") or ""):
                         continue
@@ -170,10 +170,10 @@ def game():
                     pg.get_by_role("button", name="Build it here").click()
                     changed(pg, news)
                     break
-                if tb(pg)["cards"] and "cards" not in seen:
-                    seen.add("cards")
-                    pg.get_by_role("button", name="Cards (").click()
-                    once(pg, "24-cards")
+                if "sheet" not in seen:
+                    seen.add("sheet")
+                    pg.get_by_role("button", name="Honours and law").click()
+                    once(pg, "24-honours")
                     pg.get_by_role("button", name="Close").click()
                 if v["n"] >= 7:
                     once(pg, "16-middle")
@@ -192,75 +192,106 @@ def game():
         t.until(late, "v.table.me !== null && v.table.stage.k === 'setup' && v.table.seats.length === 4")
 
 
-def cards():
+def winter(t, pg, once, seen):
+    """The barn is too full, or the council meets."""
+    v = t.view(pg)["table"]
+    if v["stage"]["k"] == "spoil":
+        need = next(l["n"] for l in v["stage"]["left"] if l["seat"] == v["me"])
+        expect(pg.get_by_role("button", name=f"{need} more")).to_be_disabled()
+        once(pg, "40-spoil")
+        for g in GOODS:
+            while need and (b := pg.get_by_role("button", name=f"Give up: more {g}")).is_enabled():
+                b.click()
+                need -= 1
+        pg.get_by_role("button", name="Away with it").click()
+        t.until(pg, "v.table.stage.k !== 'spoil' || !v.table.waiting.includes(v.table.me)")
+        seen.add("spoil")
+        return
+    year, snacks = v["years"], v["seats"][v["me"]]["snacks"]
+    pg.get_by_role("radio").first.click()
+    if snacks:
+        pg.get_by_role("button", name="One Brotzeit more").click()
+    once(pg, "41-council")
+    pg.get_by_role("button", name="Raise your hand").click()
+    t.until(pg, f"v.table.years !== {year} || v.table.stage.k !== 'council' || !v.table.waiting.includes(v.table.me)")
+    if t.view(pg)["table"]["stage"]["k"] == "council":
+        assert t.view(pg)["table"]["stage"]["votes"][v["me"]]["law"] == 0
+        once(pg, "42-voted")
+    seen.add("council")
+
+
+def village():
     """The computer plays both seats until the host can do the thing we want to see."""
     with Table("Gmoa", ["Niclas", "Mara"]) as t:
         host, mara = t.phones
         host.get_by_role("radio", name="none").click()
-        host.get_by_role("radio", name="12, long").click()
+        host.get_by_role("radio", name="15, long").click()
+        host.get_by_role("radio", name=VALLEY).click()
         host.get_by_role("button", name="Settle the land").click()
         t.until(mara, "v.table")
-        ready = """const v = window.__sg.snapshot().view, t = v.table, mine = t.turn === t.me && t.stage.k === 'main'
-          const card = t.turn === t.me && ['main', 'roll'].includes(t.stage.k) && !t.played && t.cards.find((c) => c.turn < t.n && c.kind !== 'chapel' && !window.__had.includes(c.kind))
-          const market = mine && t.hand.barley >= 2 && t.hand.salt >= 3 && Object.values(t.farms).some((f) => f.seat === t.me && !f.market) && !window.__had.includes('market')
-          const drop = t.stage.k === 'drop' && t.waiting.includes(t.me) && !window.__had.includes('drop')
-          window.__hold = t.stage.k === 'over' ? 'over' : drop ? 'drop' : market ? 'market' : card ? card.kind : null"""
+        ready = """const v = window.__sg.snapshot().view, t = v.table, mine = t.turn === t.me && t.stage.k === 'main', has = (g) => Object.entries(g).every(([k, n]) => t.hand[k] >= n)
+          const card = mine && !t.played && t.favours.find((c) => c.turn < t.n && !['collect'].includes(c.kind) && !window.__had.includes(c.kind))
+          const grows = mine && Object.values(t.farms).some((f) => f.seat === t.me && !f.house)
+          const house = grows && [['wirt', { barley: 2, hops: 3, wood: 2 }], ['stadl', { wood: 2, barley: 2, salt: 2 }], ['kapelle', { salt: 3, hops: 2, cheese: 2 }]].find(([k, g]) => has(g) && !window.__had.includes(k))
+          const winter = ['spoil', 'council'].includes(t.stage.k) && t.waiting.includes(t.me) && !window.__had.includes(t.stage.k)
+          window.__hold = t.stage.k === 'over' ? 'over' : winter ? t.stage.k : house ? house[0] : card ? card.kind : null"""
         for pg in t.phones:
             only = ready if pg is host else "window.__hold = null"
-            pg.evaluate(f"window.__had = []; window.__hold = null; setInterval(() => {{ if (window.__hold) return; {only}; if (!window.__hold) ({MOVE})() }}, 70)")
-        done = []
-        while len(done) < 4:
+            pg.evaluate(f"window.__had = []; window.__hold = null; setInterval(async () => {{ if (window.__hold || window.__busy) return; {only}; if (window.__hold) return; window.__busy = true; await ({MOVE})(); window.__busy = false }}, 70)")
+        done, shots = [], set()
+
+        def once(pg, name):
+            if name not in shots:
+                shots.add(name)
+                pg.wait_for_timeout(400)
+                t.shot(pg, name)
+
+        while len(done) < 7 or not {"spoil", "council"} <= set(done):
             host.wait_for_function("window.__hold", timeout=60_000)
             what = host.evaluate("window.__hold")
             if what == "over":
+                once(host, "65-over")
                 host.evaluate("window.__sg.send({ type: 'start' })")
                 t.until(host, "v.table.stage.k === 'setup'")
                 host.evaluate("window.__hold = null")
                 continue
-            seq = t.view(host)["seq"]
-            tb = t.view(host)["table"]
+            seq, tb = t.view(host)["seq"], t.view(host)["table"]
             print(what, "in turn", tb["n"])
-            if what == "drop":
-                need = next(l["n"] for l in tb["stage"]["left"] if l["seat"] == tb["me"])
-                host.wait_for_timeout(400)
-                t.shot(host, "61-drop")
-                for g in GOODS:
-                    while need and (b := host.get_by_role("button", name=f"Give up: more {g}")).is_enabled():
-                        b.click()
-                        need -= 1
-                host.get_by_role("button", name="Take it, then").click()
-            elif what == "market":
-                host.get_by_role("button", name="Market", exact=True).click()
-                t.shot(host, "62-market")
+            if what in ("spoil", "council"):
+                winter(t, host, once, set())
+            elif what in HOUSES:
+                host.get_by_role("button", name="House", exact=True).click()
+                once(host, "62-houses")
+                host.locator(".gm-cards li", has_text=HOUSES[what]).first.get_by_role("button", name="Choose a farm").click()
                 host.locator(".gm-spot").first.locator("circle").click()
+                once(host, f"62-{what}")
                 host.get_by_role("button", name="Build it here").click()
-                t.until(host, "Object.values(v.table.farms).some((f) => f.seat === v.table.me && f.market)")
+                t.until(host, f"Object.values(v.table.farms).some((f) => f.seat === v.table.me && f.house === '{what}')")
             else:
-                name = {"lads": "The lads", "hands": "Everybody lends a hand", "harvest": "Good harvest", "tithe": "Tithe"}[what]
-                host.get_by_role("button", name="Cards (").click()
-                card = host.locator(".gm-cards li", has_text=name).first
-                card.get_by_role("button", name="Play").click()
-                if what in ("harvest", "tithe"):
-                    t.shot(host, f"63-{what}")
-                    for _ in range(2 if what == "harvest" else 1):
-                        card.get_by_role("button", name="Take salt").click()
-                    t.until(host, "v.table.played")
-                elif what == "hands":
-                    t.until(host, "v.table.stage.k === 'free'")
-                    t.shot(host, "63-hands")
-                else:
-                    t.until(host, "v.table.stage.k === 'robber'")
-                    host.locator(".gm-spot").nth(2).locator("circle").click()
-                    t.shot(host, "63-lads")
-                    host.get_by_role("button", name="Off you go").click()
-                    t.until(host, "v.table.stage.k !== 'robber'")
+                host.get_by_role("button", name="Favours (").click()
+                once(host, "63-favours")
+                card = host.locator(".gm-cards li", has_text=FAVOURS[what]).first
+                use = card.get_by_role("button", name="Call it in")
+                if not use.count():  # of no use right now
+                    host.get_by_role("button", name="Close").click()
+                    host.evaluate(f"window.__had.push('{what}'); window.__hold = null")
+                    continue
+                use.click()
+                if what == "frog":
+                    once(host, "63-frog")
+                    card.locator(".gm-pickgood:enabled").first.click()
+                elif what in ("path", "kneissl"):
+                    host.locator(".gm-spot").first.locator("circle").click()
+                    once(host, f"63-{what}")
+                    host.get_by_role("button", name="Build it here" if what == "path" else "Off you go").click()
+                t.until(host, "v.table.played && v.table.stage.k === 'main'")
+                once(host, f"64-{what}")
             t.until(host, f"v.seq > {seq}")
             done.append(what)
             host.evaluate(f"window.__had.push('{what}'); window.__hold = null")
-        assert len(done) >= 3, done
 
 
-if PART != "cards":
+if PART != "village":
     game()
 if PART != "game":
-    cards()
+    village()

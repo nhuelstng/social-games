@@ -171,9 +171,6 @@
  "Slap your thighs in time": "Klatsch im Takt auf die Schenkel",
  "A Schuhplattler for 1 to 8. Slap thighs, shoes and hands in time with the band, make up a figure, and watch the others fail at it.": "Ein Schuhplattler für 1 bis 8. Klatsch im Takt auf Schenkel, Schuhe und Hände, denk dir eine Figur aus und schau zu, wie die anderen daran scheitern.",
  "The band plays, and you slap: thighs, shoes, hands, always in time. Three times in a song one of you makes up a figure on the spot, and everybody else has to copy it.": "Die Kapelle spielt, und du klatschst: Schenkel, Schuhe, Hände, immer im Takt. Dreimal pro Lied denkt sich jemand aus dem Stegreif eine Figur aus, und alle anderen müssen sie nachmachen.",
- "Settle, haggle, mind the robber": "Siedeln, handeln, Räuber fürchten",
- "A board game for 1 to 6: farms, roads and market towns, a lot of haggling over hops and salt, and the robber Kneißl.": "Ein Brettspiel für 1 bis 6: Höfe, Straßen und Märkte, viel Gefeilsche um Hopfen und Salz und der Räuber Kneißl.",
- "You have two small farms, and big plans. Harvest wood, barley, hops, cheese and salt, haggle with your neighbours for what you lack, and build. The first with ten points runs the village, and the robber Kneißl is always at somebody’s door.": "Du hast zwei kleine Höfe und große Pläne. Ernte Holz, Gerste, Hopfen, Käse und Salz, feilsche mit den Nachbarn um das, was dir fehlt, und bau. Wer zuerst zehn Punkte hat, hat im Dorf das Sagen, und der Räuber Kneißl steht immer bei irgendwem vor der Tür.",
  "Bid big and wink at your partner": "Biet hoch und zwinker deinem Partner",
  "The quick Bavarian card game for two pairs. Five cards each, three tricks win. Bid with nothing in your hand, and tell your partner with a wink. Just don’t get caught.": "Das schnelle bayerische Kartenspiel für zwei Paare. Fünf Karten für alle, drei Stiche gewinnen. Biet mit nichts auf der Hand und sag es deinem Partner mit einem Zwinkern. Lass dich nur nicht erwischen.",
  "Five cards each, three tricks win. You may bid higher at any moment, whatever you hold. And you may wink at your partner, as long as the other two don’t see it.": "Fünf Karten für alle, drei Stiche gewinnen. Du darfst jederzeit höher bieten, egal, was du auf der Hand hast. Und du darfst deinem Partner zuzwinkern, solange die anderen zwei es nicht sehen.",
@@ -263,5 +260,8 @@
  "The page is built with free fonts and software by other people.": "Die Seite nutzt freie Schriften und Programme von anderen.",
  "Age rating": "Altersempfehlung",
  "Age rating: {from}+": "Altersempfehlung: {from}+",
- "Age rating: all": "Altersempfehlung: alle"
+ "Age rating: all": "Altersempfehlung: alle",
+ "Farms, weather and village politics": "Höfe, Wetter und Dorfpolitik",
+ "A board game for 1 to 6: tear off a calendar page, harvest, haggle over hops and salt, and vote on a new law every winter. And mind the robber Kneißl.": "Ein Brettspiel für 1 bis 6: Kalenderblatt abreißen, ernten, um Hopfen und Salz feilschen und jeden Winter über ein neues Gesetz abstimmen. Und Vorsicht vor dem Räuber Kneißl.",
+ "A village through the years. The calendar decides which fields bear, and you decide which page comes off. Build farms, barns, taverns and chapels, haggle with the neighbours, and talk the council into the right law each winter. No two villages are the same.": "Ein Dorf im Lauf der Jahre. Der Kalender bestimmt, welche Felder etwas abwerfen, und du bestimmst, welches Blatt drankommt. Bau Höfe, Stadel, Wirtshäuser und Kapellen, feilsch mit den Nachbarn und bring den Gemeinderat jeden Winter zum richtigen Gesetz. Kein Dorf ist wie das andere."
 }

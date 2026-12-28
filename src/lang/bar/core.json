@@ -171,9 +171,6 @@
  "Slap your thighs in time": "Hau da im Takt auf d’Haxn",
  "A Schuhplattler for 1 to 8. Slap thighs, shoes and hands in time with the band, make up a figure, and watch the others fail at it.": "A Schuahplattla fia 1 bis 8. Hau im Takt auf Schenkl, Schuah und Händ, denk da a Figur aus und schaug zua, wia’s de andern zbreselt.",
  "The band plays, and you slap: thighs, shoes, hands, always in time. Three times in a song one of you makes up a figure on the spot, and everybody else has to copy it.": "D’Musi spuit, und du plattlst: Schenkl, Schuah, Händ, oiwei im Takt. Dreimoi im Liad denkt se oana auf da Stell a Figur aus, und olle andern miaßn’s nochmacha.",
- "Settle, haggle, mind the robber": "Siedln, handln, Raiba firchtn",
- "A board game for 1 to 6: farms, roads and market towns, a lot of haggling over hops and salt, and the robber Kneißl.": "A Brettlspui fia 1 bis 6: Höf, Straßn und Märkt, a Haufa Gfeilsch um Hopfa und Soiz, und da Raiba Kneißl.",
- "You have two small farms, and big plans. Harvest wood, barley, hops, cheese and salt, haggle with your neighbours for what you lack, and build. The first with ten points runs the village, and the robber Kneißl is always at somebody’s door.": "Du host zwoa kloane Höf und große Plän. Hoi Hoiz, Gerschtn, Hopfa, Kaas und Soiz, feilsch mit de Nachbarn um des, wos da fehlt, und bau. Wer zerscht zehn Punkt hod, schafft im Dorf o, und da Raiba Kneißl steht oiwei bei wem vor da Dia.",
  "Bid big and wink at your partner": "Sog o und zwinker deim Spezl",
  "The quick Bavarian card game for two pairs. Five cards each, three tricks win. Bid with nothing in your hand, and tell your partner with a wink. Just don’t get caught.": "As gschwinde boarische Kartnspui fia zwoa Paarl. Fünf Kartn fia jedn, drei Stich gwinga. Biat mit nix auf da Hand und zwinker’s deim Spezl zua. Lass di bloß ned dawischn.",
  "Five cards each, three tricks win. You may bid higher at any moment, whatever you hold. And you may wink at your partner, as long as the other two don’t see it.": "Fünf Kartn fia jedn, drei Stich gwinga. Du deafst oiwei hecha biatn, wurscht wos auf da Hand host. Und du deafst deim Spezl zuazwinkern, solang’s de andern zwoa ned spannan.",
@@ -263,5 +260,8 @@
  "The page is built with free fonts and software by other people.": "Die Seite nutzt freie Schriften und Programme von anderen.",
  "Age rating": "Ab wia vui Johr",
  "Age rating: {from}+": "Ab {from} Johr",
- "Age rating: all": "Fia jeds Oida"
+ "Age rating: all": "Fia jeds Oida",
+ "Farms, weather and village politics": "Höf, Weda und Dorfpolitik",
+ "A board game for 1 to 6: tear off a calendar page, harvest, haggle over hops and salt, and vote on a new law every winter. And mind the robber Kneißl.": "A Brettspui fia 1 bis 6: Kalendablattl oreißn, arntn, um Hopfa und Soiz feischn und an jedn Winta üba a neis Gsetz ostimma. Und aufpassn vorm Raiba Kneißl.",
+ "A village through the years. The calendar decides which fields bear, and you decide which page comes off. Build farms, barns, taverns and chapels, haggle with the neighbours, and talk the council into the right law each winter. No two villages are the same.": "A Dorf durch d’Jahr. Da Kalenda sogt, wos fia Felda trong, und du sogst, wos fia a Blattl drokimmt. Bau Höf, Stadl, Wirtsheisa und Kapelln, feisch mit de Nachbarn und bring an Gmoarat an jedn Winta zum richtign Gsetz. Koa Dorf is wia des andere."
 }

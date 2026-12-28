@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { PartyIntent } from '../party/party'
-import { add, chance, deal, GOODS, type Goods, none, shape, total } from './board'
+import { add, deal, GOODS, type Goods, none, shape, SIGNS, total, VALLEYS } from './board'
 import { idea } from './bot'
 import { game as room, type GmState, peek } from './game'
-import { built, COST, create, type Game, HAND_LIMIT, type Move, play, points, rate, roadLength, roadSpots, SNACKS, waitingFor } from './rules'
+import { HONOUR_KINDS, HONOURS, type Law, LAWS, MONTHS, type Page, year } from './laws'
+import { built, COST, create, type Game, harvest, type House, HOUSES, kneisslSpots, merit, type Move, play, points, poorest, price, rate, roadLength, roadSpots, room as barn, SNACKS, waitingFor } from './rules'
 
 vi.setConfig({ testTimeout: 60_000 })
 
@@ -15,13 +16,13 @@ const seeded = (seed: number) => () => {
 }
 const goods = (g: Partial<Goods>): Goods => ({ ...none(), ...g })
 /** One step by the computer, whoever has to do something. */
-function step(g: Game, rng: () => number, asked: { n: number }): Game {
+function step(g: Game, rng: () => number, asked: { n: number }, taste?: (seat: number) => House | undefined): Game {
   for (const i of [...g.seats.keys()].filter((i) => i !== g.turn).concat(g.turn)) {
-    const m = idea(peek(g, i), rng, asked.n === g.n)
+    const m = idea({ ...peek(g, i), taste: taste?.(i) }, rng, asked.n === g.n)
     if (!m) continue
     if (m.type === 'offer') asked.n = g.n
     const next = play(g, i, m, rng)
-    expect(next, `${JSON.stringify(m)} in ${JSON.stringify(g.stage)} should be allowed`).not.toBe(g)
+    if (next === g) throw new Error(`${JSON.stringify(m)} in ${JSON.stringify(g.stage)} should be allowed`)
     return next
   }
   throw new Error(`nobody moves in ${JSON.stringify(g.stage)}`)
@@ -29,98 +30,193 @@ function step(g: Game, rng: () => number, asked: { n: number }): Game {
 /** A game after the setup, with the turn at seat 0. */
 function settled(seats = 3, seed = 4) {
   const rng = seeded(seed)
-  let g = create(seats, seats > 4 ? 'big' : 'small', 10, rng)
+  let g = create(seats, 'tal', 12, rng)
   while (g.stage.k === 'setup') g = step(g, rng, { n: -1 })
   return { g, rng }
 }
 const give = (g: Game, i: number, d: Partial<Goods>): Game => ({ ...g, seats: g.seats.map((s, k) => (k === i ? { ...s, hand: goods(d) } : s)) })
 const main = (g: Game): Game => ({ ...g, stage: { k: 'main' } })
+const farmsOf = (g: Game, i: number) => Object.keys(g.farms).map(Number).filter((c) => g.farms[c].seat === i)
+const page = (p: Partial<Page>): Page => ({ sign: 'sun', extra: null, say: 0, ...p })
+/** Seat 0 has one farm at a field with weather, and nobody else is near. */
+function alone(house: House | null = null) {
+  const { g, rng } = settled(), s = shape(g.land.shape)
+  const at = farmsOf(g, 0).find((c) => s.corners[c].hexes.some((h) => g.land.hexes[h].sign))!, hex = s.corners[at].hexes.find((h) => g.land.hexes[h].sign)!
+  const { sign, terrain } = g.land.hexes[hex]
+  return { g: { ...give(g, 0, {}), farms: { [at]: { seat: 0, house } }, robber: -1 } as Game, rng, at, hex, sign: sign!, good: terrain as 'wood' }
+}
 
 describe('the land', () => {
-  it('has the right number of places', () => {
-    expect([shape('small').hexes.length, shape('small').corners.length, shape('small').edges.length, shape('small').coast.length]).toEqual([19, 54, 72, 30])
-    expect([shape('big').hexes.length, shape('big').corners.length]).toEqual([30, 80])
-  })
-  it.each(['small', 'big'] as const)('is dealt fairly (%s)', (size) => {
-    for (let seed = 0; seed < 30; seed++) {
-      const l = deal(size, seeded(seed)), s = shape(size)
+  it.each(VALLEYS.flatMap((v) => [[v, false], [v, true]] as const))('%s is dealt fairly (big: %s)', (valley, big) => {
+    for (let seed = 0; seed < 25; seed++) {
+      const l = deal(valley, big, seeded(seed)), s = shape(l.shape), fields = l.hexes.filter((h) => h.sign)
+      expect(fields.length).toBeGreaterThanOrEqual(big ? 24 : 17)
       l.hexes.forEach((h, i) => {
-        expect(h.n === 0).toBe(h.terrain === 'moor')
-        if (chance(h.n) === 5) for (const c of s.hexes[i].corners) for (const o of s.corners[c].hexes) if (o !== i) expect(chance(l.hexes[o].n)).toBeLessThan(5)
+        expect(h.sign === null).toBe(h.terrain === 'moor' || h.terrain === 'lake')
+        for (const n of s.hexes[i].near) if (h.sign) expect(l.hexes[n].sign, `${l.shape}: neighbours with the same weather`).not.toBe(h.sign)
       })
-      // No two gates share a corner.
+      const often = SIGNS.map((k) => fields.filter((f) => f.sign === k).length)
+      expect(Math.max(...often) - Math.min(...often)).toBeLessThanOrEqual(1)
+      for (const g of GOODS) expect(fields.filter((f) => f.terrain === g).length).toBeGreaterThanOrEqual(big ? 4 : 3)
+      // The rim is one walk around, and no two passes share a corner.
+      l.gates.forEach((x) => expect(s.edges[x.edge].hexes).toHaveLength(1))
       const ends = l.gates.flatMap((g) => [s.edges[g.edge].a, s.edges[g.edge].b])
       expect(new Set(ends).size).toBe(ends.length)
-      for (const g of GOODS) expect(l.gates.filter((x) => x.good === g)).toHaveLength(1)
+      s.coast.forEach((e, i) => {
+        const a = s.edges[e], b = s.edges[s.coast[(i + 1) % s.coast.length]]
+        expect([b.a, b.b].some((c) => c === a.a || c === a.b)).toBe(true)
+      })
     }
+  })
+  it('wild valleys differ, and every device works out the same one', () => {
+    const a = deal('wild', false, seeded(1)).shape, b = deal('wild', false, seeded(2)).shape
+    expect(shape(a).corners).not.toEqual(shape(b).corners)
+    expect(shape(a).hexes).toHaveLength(19)
+  })
+  it('a year has every weather twice', () => {
+    const y = year(seeded(3))
+    expect(y).toHaveLength(MONTHS)
+    for (const k of SIGNS) expect(y.filter((p) => p.sign === k)).toHaveLength(2)
+    expect(y.filter((p) => p.extra === 'kneissl')).toHaveLength(3)
   })
 })
 
 describe('the rules', () => {
-  it('start with two farms and two roads each, last one first in the second round', () => {
+  it('start with two farms, two roads and something in the barn', () => {
     const { g } = settled(4)
     for (let i = 0; i < 4; i++) {
-      expect(built(g, i)).toEqual({ farm: 2, market: 0, road: 2 })
-      expect(total(g.seats[i].hand)).toBeGreaterThan(0)
+      expect(built(g, i)).toMatchObject({ farm: 2, stadl: 0, road: 2 })
+      expect(total(g.seats[i].hand)).toBeGreaterThan(1)
     }
-    expect(g).toMatchObject({ turn: 0, n: 1, stage: { k: 'roll' } })
-    for (const c of Object.keys(g.farms).map(Number)) for (const n of shape('small').corners[c].next) expect(g.farms[n]).toBeUndefined()
+    expect(g).toMatchObject({ turn: 0, n: 1, stage: { k: 'page' } })
+    expect(g.open).toHaveLength(2)
+    expect(new Set(g.honours.map((h) => h.kind)).size).toBe(3)
+    for (const c of Object.keys(g.farms).map(Number)) for (const n of shape(g.land.shape).corners[c].next) expect(g.farms[n]).toBeUndefined()
   })
   it('cost what they say, and keep others out of your turn', () => {
     let { g, rng } = settled()
     const at = roadSpots(g, 0)[0]
-    expect(play(main(give(g, 0, {})), 0, { type: 'road', at }, rng)).toEqual(main(give(g, 0, {})))
-    g = main(give(g, 0, { wood: 3, cheese: 2 }))
+    g = main(give(g, 0, {}))
+    expect(play(g, 0, { type: 'road', at }, rng)).toBe(g)
+    g = main(give(g, 0, { wood: 3, salt: 2 }))
     expect(play(g, 1, { type: 'road', at }, rng)).toBe(g)
     const next = play(g, 0, { type: 'road', at }, rng)
-    expect(next.seats[0].hand).toEqual(goods({ wood: 2, cheese: 1 }))
+    expect(next.seats[0].hand).toEqual(goods({ wood: 2, salt: 1 }))
     expect(next.roads[at]).toBe(0)
-    const c = Number(Object.keys(g.farms).find((c) => g.farms[Number(c)].seat === 0))
-    const m = play(main(give(g, 0, COST.market)), 0, { type: 'market', at: c }, rng)
-    expect(points(m, 0)).toBe(3)
-    expect(total(m.seats[0].hand)).toBe(0)
   })
-  it('a throw pays farms once and markets twice, and a Brotzeit to whoever gets nothing', () => {
-    const { g } = settled()
-    const c = Number(Object.keys(g.farms).find((c) => g.farms[Number(c)].seat === 0 && shape('small').corners[Number(c)].hexes.some((h) => g.land.hexes[h].n)))
-    const h = shape('small').corners[c].hexes.find((h) => g.land.hexes[h].n)!, { n, terrain } = g.land.hexes[h]
-    // Two dice that make n.
-    const a = Math.max(1, n - 6), dice = [a, n - a]
-    let k = 0
-    const next = play({ ...give(g, 0, {}), farms: { [c]: { seat: 0, market: true } } }, 0, { type: 'roll' }, () => (dice[k++] - 0.5) / 6)
-    expect(next.dice).toEqual(dice)
-    expect(next.seats[0].hand[terrain as 'wood']).toBeGreaterThanOrEqual(2)
-    expect(next.seats[1].snacks).toBe(1)
-    expect(next.seats[0].snacks).toBe(0)
-    const s = main({ ...give(g, 0, {}), seats: g.seats.map((s) => ({ ...s, hand: none(), snacks: SNACKS })) })
-    expect(play(s, 0, { type: 'snack', want: 'salt' }, () => 0).seats[0]).toMatchObject({ snacks: 0, hand: goods({ salt: 1 }) })
+  it.each([['stadl', 2], ['wirt', 2], ['kapelle', 3]] as const)('a farm grows into one house only (%s)', (house, worth) => {
+    const { g, rng } = settled(), at = farmsOf(g, 0)[0], bare = { ...main(give(g, 0, COST[house])), honours: [] }
+    const next = play(bare, 0, { type: 'house', at, house }, rng)
+    expect(points(next, 0)).toBe(1 + worth)
+    expect(total(next.seats[0].hand)).toBe(0)
+    const again = give(next, 0, { wood: 9, barley: 9, hops: 9, cheese: 9, salt: 9 })
+    for (const h of HOUSES) expect(play(again, 0, { type: 'house', at, house: h }, rng)).toBe(again)
   })
-  it('on a seven the rich give up half, then Kneißl moves and steals', () => {
+  it('the page decides who harvests; barns double it, and empty hands get a Brotzeit', () => {
+    for (const [house, n] of [[null, 1], ['stadl', 2]] as const) {
+      const { g, rng, sign, good } = alone(house)
+      const other = SIGNS.find((k) => k !== sign)!
+      const next = play({ ...g, open: [page({ sign: other }), page({ sign })] }, 0, { type: 'page', i: 1 }, rng)
+      expect(next.seats[0].hand[good]).toBeGreaterThanOrEqual(n)
+      expect(next.seats[1].snacks).toBe(g.seats[1].snacks + 1)
+      expect(next.seats[0].snacks).toBe(g.seats[0].snacks)
+      // The other page stays, a new one comes next to it.
+      expect(next.open).toEqual([page({ sign: other }), g.pages[0]])
+      expect(next.stage).toEqual({ k: 'main' })
+    }
+    const s = main({ ...settled().g })
+    const full = { ...s, seats: s.seats.map((x) => ({ ...x, hand: none(), snacks: SNACKS })) }
+    expect(play(full, 0, { type: 'snack', want: 'salt' }, () => 0).seats[0]).toMatchObject({ snacks: 0, hand: goods({ salt: 1 }) })
+  })
+  it('a tavern has Brotzeiten on every page', () => {
+    const { g, rng, sign } = alone('wirt')
+    expect(play({ ...g, open: [page({ sign })] }, 0, { type: 'page', i: 0 }, rng).seats[0].snacks).toBe(g.seats[0].snacks + 1)
+    expect(play({ ...g, law: 'taverns', open: [page({ sign })] }, 0, { type: 'page', i: 0 }, rng).seats[0].snacks).toBe(g.seats[0].snacks + 2)
+  })
+  it('Kneißl blocks a field, except for chapels', () => {
+    const a = alone(), b = alone('kapelle')
+    expect(total(harvest({ ...a.g, robber: a.hex }, a.sign)[0])).toBe(total(harvest(a.g, a.sign)[0]) - 1)
+    expect(harvest({ ...b.g, robber: b.hex }, b.sign)).toEqual(harvest(b.g, b.sign))
+    expect(harvest({ ...a.g, robber: a.hex, law: 'america' }, a.sign)).toEqual(harvest(a.g, a.sign))
+  })
+  it('Kneißl walks two fields, takes from the richest there and gives to the poorest', () => {
+    const { g, rng } = settled(), s = shape(g.land.shape)
+    const c = farmsOf(g, 1)[0], hex = s.corners[c].hexes.find((h) => g.land.hexes[h].terrain !== 'lake')!, from = s.hexes[hex].near[0]
+    const farms = { [c]: { seat: 1, house: null }, [farmsOf(g, 1)[1]]: { seat: 1, house: null }, [farmsOf(g, 0)[0]]: { seat: 0, house: null }, [farmsOf(g, 0)[1]]: { seat: 0, house: null }, [farmsOf(g, 2)[0]]: { seat: 2, house: null } } as Game['farms']
+    const start: Game = { ...give(give(give(g, 0, {}), 1, { salt: 3 }), 2, {}), honours: [], farms, robber: from, open: [page({ extra: 'kneissl', sign: 'sun' })] }
+    let next = play(start, 0, { type: 'page', i: 0 }, rng)
+    expect(next.stage).toEqual({ k: 'kneissl', far: false })
+    for (const h of kneisslSpots(next)) expect(h === from || s.hexes[from].near.includes(h) || s.hexes[from].near.some((n) => s.hexes[n].near.includes(h))).toBe(true)
+    next = { ...next, seats: next.seats.map((x, i) => ({ ...x, hand: i === 1 ? goods({ salt: 3 }) : none() })) }
+    expect(poorest(next, () => 0)).toBe(2)
+    const there = [...new Set(s.hexes[hex].corners.flatMap((k) => farms[k]?.seat ?? []))]
+    expect(there).toContain(1)
+    next = play(next, 0, { type: 'kneissl', at: hex }, rng)
+    expect(next.seats.map((x) => x.hand.salt)).toEqual([0, 2, 1])
+    expect(next.tally[1].robbed).toBe(1)
+    expect(next.stage).toEqual({ k: 'main' })
+  })
+  it('after the last page the barns are too small, and the council makes a law', () => {
     let { g, rng } = settled()
-    g = give(give(g, 0, { wood: 2 }), 1, { wood: 5, salt: HAND_LIMIT - 4 })
-    let k = 0
-    g = play(g, 0, { type: 'roll' }, () => [0.5, 0.4][k++])
-    expect(g.stage).toEqual({ k: 'drop', left: [{ seat: 1, n: 4 }] })
+    g = main({ ...give(give(g, 0, { wood: 2 }), 1, { salt: 9 }), open: [], pages: [], seats: give(give(give(g, 0, { wood: 2 }), 1, { salt: 9 }), 2, {}).seats.map((s) => ({ ...s, snacks: 2 })) })
+    g = play(g, 0, { type: 'end' }, rng)
+    expect(g.stage).toEqual({ k: 'spoil', left: [{ seat: 1, n: 9 - barn(g, 1) }] })
     expect(waitingFor(g)).toEqual([1])
-    expect(play(g, 1, { type: 'drop', goods: goods({ wood: 3 }) }, rng)).toBe(g)
-    expect(play(g, 1, { type: 'drop', goods: goods({ hops: 4 }) }, rng)).toBe(g)
-    g = play(g, 1, { type: 'drop', goods: goods({ wood: 4 }) }, rng)
-    expect(g.stage).toEqual({ k: 'robber', back: 'main' })
-    expect(play(g, 0, { type: 'robber', at: g.robber }, rng)).toBe(g)
-    const s = shape('small')
-    const at = s.hexes.findIndex((h, i) => i !== g.robber && h.corners.some((c) => g.farms[c]?.seat === 1) && h.corners.every((c) => !g.farms[c] || g.farms[c].seat === 1))
-    g = play(g, 0, { type: 'robber', at }, rng)
-    expect(g.stage).toEqual({ k: 'main' })
-    expect(total(g.seats[0].hand)).toBe(3)
-    expect(total(g.seats[1].hand)).toBe(3)
+    expect(play(g, 1, { type: 'spoil', goods: goods({ salt: 1 }) }, rng)).toBe(g)
+    g = play(g, 1, { type: 'spoil', goods: goods({ salt: 3 }) }, rng)
+    if (g.stage.k !== 'council') throw new Error('no council')
+    const [a, b] = g.stage.laws
+    expect(waitingFor(g)).toEqual([0, 1, 2])
+    g = play(g, 0, { type: 'vote', law: 0, treats: 0 }, rng)
+    expect(play(g, 0, { type: 'vote', law: 1, treats: 0 }, rng)).toBe(g)
+    expect(play(g, 1, { type: 'vote', law: 1, treats: 3 }, rng)).toBe(g)
+    g = play(g, 1, { type: 'vote', law: 1, treats: 2 }, rng)
+    g = play(g, 2, { type: 'vote', law: 0, treats: 0 }, rng)
+    expect([a, b][1]).toBe(g.law)
+    expect(g).toMatchObject({ stage: { k: 'page' }, turn: 1, years: 1 })
+    expect(g.seats.map((s) => s.snacks)).toEqual([2, 0, 2])
+    expect(g.tally[1].treats).toBe(2)
+    expect(g.open.length + g.pages.length).toBe(MONTHS)
+  })
+  it('every law does something', () => {
+    const { g } = settled()
+    const works: Record<Law, (law: Law) => boolean> = {
+      alm: (law) => SIGNS.some((k) => JSON.stringify(harvest({ ...g, law }, k)) !== JSON.stringify(harvest(g, k))),
+      brew: (law) => SIGNS.some((k) => JSON.stringify(harvest({ ...g, law }, k)) !== JSON.stringify(harvest(g, k))),
+      forest: (law) => SIGNS.some((k) => JSON.stringify(harvest({ ...g, law }, k)) !== JSON.stringify(harvest(g, k))),
+      roads: (law) => total(goods(price({ law }, 'road'))) === 1,
+      farms: (law) => total(goods(price({ law }, 'farm'))) === 4,
+      favours: (law) => total(goods(price({ law }, 'favour'))) === 2,
+      chapels: (law) => total(goods(price({ law }, 'kapelle'))) === 6,
+      market: (law) => rate({ ...g, law, land: { ...g.land, gates: [] } }, 0, 'wood') === 2,
+      sunday: (law) => rate({ ...g, law, land: { ...g.land, gates: [] } }, 0, 'wood') === 0,
+      america: (law) => { const x = alone(); return harvest({ ...x.g, robber: x.hex, law }, x.sign)[0][x.good] > 0 },
+      snacks: (law) => play(main({ ...g, law, seats: g.seats.map((s) => ({ ...s, snacks: 2 })) }), 0, { type: 'snack', want: 'salt' }, () => 0).seats[0].snacks === 0,
+      barns: (law) => barn({ ...g, law }, 0) > barn(g, 0),
+      poor: (law) => { const x = { ...g, open: [page({})] }, sum = (y: Game) => play(y, 0, { type: 'page', i: 0 }, () => 0).seats.reduce((n, s) => n + s.snacks, 0); return sum({ ...x, law }) === sum(x) + 1 },
+      taverns: (law) => { const x = alone('wirt'), of = (y: Game) => play({ ...y, open: [page({})] }, 0, { type: 'page', i: 0 }, () => 0).seats[0].snacks; return of({ ...x.g, law }) === of(x.g) + 1 },
+    }
+    for (const law of LAWS) expect(works[law](law), law).toBe(true)
+  })
+  it('honours go to whoever has most, and stay in a tie', () => {
+    const { g, rng } = settled()
+    let x: Game = main({ ...g, honours: [{ kind: 'maibaum', seat: null }], tally: g.tally.map((t, i) => ({ ...t, favours: i ? 2 : HONOURS.maibaum - 1 })), seats: g.seats.map((s) => ({ ...s, favours: [{ kind: 'kirta', turn: 0 }, { kind: 'kirta', turn: 0 }] })) })
+    x = play(x, 0, { type: 'favour', favour: 'kirta' }, rng)
+    expect(x.honours[0].seat).toBe(0)
+    expect(points(x, 0)).toBe(4)
+    x = play({ ...x, turn: 1, played: false }, 1, { type: 'favour', favour: 'kirta' }, rng)
+    expect(x.honours[0].seat).toBe(0)
+    x = play({ ...x, n: x.n + 1, played: false }, 1, { type: 'favour', favour: 'kirta' }, rng)
+    expect(x.honours[0].seat).toBe(1)
+    for (const h of HONOUR_KINDS) expect(merit(g, 0, h), h).toBeGreaterThanOrEqual(0)
   })
   it('measures roads without counting a piece twice or walking through strangers', () => {
-    const { g } = settled(), s = shape('small')
+    const { g } = settled(), s = shape(g.land.shape)
     const ring = s.hexes[9].corners.map((c, i, l) => s.corners[c].edges.find((e) => [s.edges[e].a, s.edges[e].b].includes(l[(i + 1) % 6]))!)
     const around = { ...g, farms: {}, roads: Object.fromEntries(ring.map((e) => [e, 0])) }
     expect(roadLength(around, 0)).toBe(6)
-    expect(roadLength({ ...around, farms: { [s.hexes[9].corners[0]]: { seat: 1, market: false } } }, 0)).toBe(6)
-    const cut = { ...around, farms: { [s.hexes[9].corners[0]]: { seat: 1, market: false }, [s.hexes[9].corners[3]]: { seat: 1, market: false } } }
+    expect(roadLength({ ...around, farms: { [s.hexes[9].corners[0]]: { seat: 1, house: null } } }, 0)).toBe(6)
+    const cut = { ...around, farms: { [s.hexes[9].corners[0]]: { seat: 1, house: null }, [s.hexes[9].corners[3]]: { seat: 1, house: null } } }
     expect(roadLength(cut, 0)).toBe(3)
   })
   it('trades only with whoever has the turn, and only what is there', () => {
@@ -144,53 +240,98 @@ describe('the rules', () => {
     expect(play(g, 1, { type: 'offer', give: goods({ salt: 1 }), want: none() }, rng)).toBe(g)
     expect(play(g, 1, { type: 'offer', give: goods({ salt: 1 }), want: goods({ salt: 1 }) }, rng)).toBe(g)
   })
-  it('plays a card a turn, and never the one just bought', () => {
+  it('one favour a turn, and never the one just called in', () => {
     let { g, rng } = settled()
-    g = main({ ...give(g, 0, { ...COST.card }), deck: ['harvest', 'tithe'] })
+    g = main({ ...give(g, 0, { ...COST.favour }), deck: ['trader', 'frog'] })
     g = play(g, 0, { type: 'buy' }, rng)
-    const harvest: Move = { type: 'play', card: 'harvest', a: 'salt', b: 'salt' }
-    expect(play(g, 0, harvest, rng)).toBe(g)
-    g = { ...g, n: g.n + 3, seats: g.seats.map((s, i) => (i ? { ...s, hand: goods({ hops: 2 }) } : { ...s, cards: [...s.cards, { kind: 'tithe', turn: 0 }] })) }
-    const after = play(g, 0, harvest, rng)
-    expect(after.seats[0].hand.salt).toBe(2)
-    expect(play(after, 0, { type: 'play', card: 'tithe', a: 'hops' }, rng)).toBe(after)
-    expect(play(g, 0, { type: 'play', card: 'tithe', a: 'hops' }, rng).seats.map((s) => s.hand.hops)).toEqual([4, 0, 0])
+    const trader: Move = { type: 'favour', favour: 'trader' }
+    expect(play(g, 0, trader, rng)).toBe(g)
+    g = { ...give(g, 0, { wood: 5 }), n: g.n + 3, seats: give(g, 0, { wood: 5 }).seats.map((s, i) => (i ? s : { ...s, favours: [...s.favours, { kind: 'kirta', turn: 0 }] })) }
+    let after = play(g, 0, trader, rng)
+    expect(play(after, 0, { type: 'favour', favour: 'kirta' }, rng)).toBe(after)
+    for (let i = 0; i < 3; i++) after = play(after, 0, { type: 'bank', give: 'wood', want: 'salt' }, rng)
+    expect(after.seats[0].hand).toEqual(goods({ wood: 2, salt: 3 }))
+    expect(play(after, 0, { type: 'bank', give: 'wood', want: 'salt' }, rng)).toBe(after)
   })
-  it('gives better rates at the gates', () => {
-    const { g } = settled(), s = shape('small'), gate = g.land.gates.find((x) => x.good === 'hops')!
-    const at = { ...g, farms: { [s.edges[gate.edge].a]: { seat: 0, market: false } } }
-    expect([rate(at, 0, 'hops'), rate(at, 0, 'wood'), rate({ ...g, farms: {} }, 0, 'hops')]).toEqual([2, 4, 4])
+  it('favours do what they say', () => {
+    const { g, rng } = settled(), at = roadSpots(g, 0)[0]
+    const holding = (favour: Extract<Move, { type: 'favour' }>['favour'], hand: Partial<Goods> = {}) => {
+      const x = main({ ...give(g, 0, hand), honours: [] })
+      return { ...x, seats: x.seats.map((s, i) => (i ? s : { ...s, favours: [{ kind: favour, turn: 0 }] })) }
+    }
+    const helped = play(holding('help'), 0, { type: 'favour', favour: 'help' }, rng), road = play(helped, 0, { type: 'road', at }, rng)
+    expect(road.roads[at]).toBe(0)
+    expect(road.help).toBe(0)
+    expect(play(road, 0, { type: 'road', at: roadSpots(road, 0)[0] }, rng)).toBe(road)
+    const path = play(holding('path'), 0, { type: 'favour', favour: 'path' }, rng)
+    expect(play(path, 0, { type: 'road', at }, rng)).toMatchObject({ stage: { k: 'main' }, roads: { [at]: 0 } })
+    const sign = SIGNS.find((k) => total(harvest(g, k)[0]))!, frog = play(holding('frog'), 0, { type: 'favour', favour: 'frog', sign }, rng)
+    expect(frog.seats[0].hand).toEqual(harvest(g, sign)[0])
+    expect(frog.seats[1]).toEqual(g.seats[1])
+    const far = play(holding('kneissl'), 0, { type: 'favour', favour: 'kneissl' }, rng)
+    expect(far.stage).toEqual({ k: 'kneissl', far: true })
+    const all = play(holding('collect'), 0, { type: 'favour', favour: 'collect' }, rng)
+    expect(total(all.seats[0].hand)).toBe(2)
+  })
+  it('gives better rates at the passes', () => {
+    const { g } = settled(), s = shape(g.land.shape), gate = g.land.gates.find((x) => x.good === 'hops')!
+    const at = { ...g, farms: { [s.edges[gate.edge].a]: { seat: 0, house: null } } }
+    expect([rate(at, 0, 'hops'), rate({ ...g, farms: {} }, 0, 'hops')]).toEqual([2, 3])
   })
 })
 
 describe('the neighbours', () => {
-  it.each([[2, 'small'], [3, 'small'], [4, 'small'], [6, 'big']] as const)('finish games for %i, and every good counts', (seats, size) => {
-    const turns: number[] = [], seen = { cards: 0, maibaum: 0, longest: 0 }, wins = Array(seats).fill(0)
-    for (let seed = 1; seed <= 30; seed++) {
+  const GAMES = Number(process.env.GAMES ?? 32), TARGET = Number(process.env.TARGET ?? 15)
+  it.each([2, 3, 4, 6])('finish games for %i, and there is more than one way to win', (seats) => {
+    const turns: number[] = [], wins = Array(seats).fill(0), houses = { stadl: 0, wirt: 0, kapelle: 0 }, won = { stadl: 0, wirt: 0, kapelle: 0 }, years: number[] = []
+    const seen = { honours: 0, deals: 0, spoil: 0, favours: 0 }, laws = new Set<Law>(), gap: number[] = []
+    for (let seed = 1; seed <= GAMES; seed++) {
       const rng = seeded(seed * 77 + seats), asked = { n: -1 }
-      let g = create(seats, size, 10, rng)
+      let g = create(seats, VALLEYS[seed % 4], TARGET, rng)
       for (let i = 0; g.stage.k !== 'over'; i++) {
-        expect(i, 'a game must end').toBeLessThan(6000)
+        if (i > 6000) throw new Error('a game must end')
         const before = g
         g = step(g, rng, asked)
-        for (const s of g.seats) for (const k of GOODS) expect(s.hand[k]).toBeGreaterThanOrEqual(0)
-        if (g.stage.k === 'main' && before.stage.k === 'main' && g.news.at(-1)?.k === 'deal' && g.news.at(-1) !== before.news.at(-1))
+        const last = g.news.at(-1)
+        if (last !== before.news.at(-1) && last?.k === 'spoil') seen.spoil++
+        if (last !== before.news.at(-1) && last?.k === 'deal') {
+          seen.deals++
           expect(g.seats.reduce((n, s) => add(n, s.hand), none())).toEqual(before.seats.reduce((n, s) => add(n, s.hand), none()))
+        }
+        for (const s of g.seats) if (GOODS.some((k) => s.hand[k] < 0) || s.snacks < 0) throw new Error('less than nothing')
+        if (g.law) laws.add(g.law)
       }
-      turns.push(g.n)
-      seen.cards += (size === 'big' ? 34 : 25) - g.deck.length
-      if (g.maibaum !== null) seen.maibaum++
-      if (g.longest !== null) seen.longest++
-      wins[g.stage.winner]++
-      expect(points(g, g.stage.winner)).toBeGreaterThanOrEqual(10)
+      const w = g.stage.winner
+      turns.push(g.n / seats)
+      years.push(g.years)
+      wins[w]++
+      seen.honours += g.honours.filter((h) => h.seat !== null).length
+      seen.favours += g.tally.reduce((n, t) => n + t.favours, 0)
+      for (const h of HOUSES) for (let i = 0; i < seats; i++) (houses[h] += built(g, i)[h]), i === w && (won[h] += built(g, i)[h])
+      const p = g.seats.map((_, i) => points(g, i)).sort((a, b) => b - a)
+      gap.push(p[0] - p[1])
+      expect(p[0]).toBeGreaterThanOrEqual(TARGET)
     }
-    turns.sort((a, b) => a - b)
-    const typical = turns[15] / seats
-    if (process.env.SHOW) console.log(seats, 'rounds', typical, 'longest', turns[29] / seats, 'wins', wins, 'in 30 games', seen)
-    // Every way to points gets used.
-    expect(Math.min(seen.cards / 30, seen.maibaum, seen.longest)).toBeGreaterThan(2)
-    expect(typical).toBeGreaterThan(8)
-    expect(typical).toBeLessThan(35)
+    const mid = (l: number[]) => [...l].sort((a, b) => a - b)[l.length >> 1]
+    if (process.env.SHOW) console.log(`${seats} seats: rounds ${mid(turns).toFixed(1)} (max ${Math.max(...turns).toFixed(0)}), years ${mid(years)}, wins ${wins}, houses`, houses, 'of winners', won, 'per game', Object.fromEntries(Object.entries(seen).map(([k, n]) => [k, +(n / GAMES).toFixed(1)])), `laws ${laws.size}/${LAWS.length}, ahead by ${mid(gap)}`)
+    // Every house gets built, every winter matters, and nobody waits all evening.
+    for (const h of HOUSES) expect(houses[h] / GAMES, h).toBeGreaterThan(0.6)
+    expect(seen.honours / GAMES).toBeGreaterThan(1)
+    expect(mid(years)).toBeGreaterThanOrEqual(2)
+    expect(laws.size).toBeGreaterThan(8)
+    expect(mid(turns)).toBeGreaterThan(seats > 4 ? 5 : 8)
+    expect(mid(turns)).toBeLessThan(22)
+  })
+  it('no house is the only right one', () => {
+    const n = Number(process.env.GAMES ?? 90), wins = { stadl: 0, wirt: 0, kapelle: 0 }
+    for (let seed = 1; seed <= n; seed++) {
+      const rng = seeded(seed * 991), asked = { n: -1 }, taste = (i: number) => HOUSES[(i + seed) % 3]
+      let g = create(3, VALLEYS[seed % 4], 12, rng)
+      while (g.stage.k !== 'over') g = step(g, rng, asked, taste)
+      wins[taste(g.stage.winner)]++
+    }
+    if (process.env.SHOW) console.log('fond of', wins, 'in', n)
+    for (const h of HOUSES) expect(wins[h] / n, h).toBeGreaterThan(0.2)
   })
 })
 
@@ -207,20 +348,26 @@ describe('the table', () => {
   it('shows nobody the hands and cards of the others', () => {
     let s = start(2, { bots: 0 })
     const r = s.round!, i = r.chairs.findIndex((c) => c.id === 'p1')
-    s = { ...s, round: { ...r, game: { ...r.game, news: [{ id: 1, k: 'steal', seat: i, to: 1 - i, good: 'salt' }], seats: r.game.seats.map((x, k) => (k === i ? { ...x, hand: goods({ salt: 3 }), cards: [{ kind: 'chapel', turn: 0 }] } : x)) } } }
+    s = { ...s, round: { ...r, game: { ...r.game, laws: ['poor'], stage: { k: 'council', laws: ['alm', 'brew'], votes: [i ? null : { law: 1, treats: 2 }, i ? { law: 1, treats: 2 } : null] }, seats: r.game.seats.map((x, k) => (k === i ? { ...x, hand: goods({ salt: 3 }), favours: [{ kind: 'collect', turn: 0 }] } : x)) } } }
     s = act(s, 'zz', { type: 'join', name: 'Late' })
     const mine = room.viewFor(s, 'p1').table!, theirs = room.viewFor(s, 'p0').table!, late = room.viewFor(s, 'zz').table!
     expect(mine.hand!.salt).toBe(3)
-    expect(mine.mine).toBe(1)
-    expect(theirs.seats[i]).toMatchObject({ size: 3, cards: 1, points: 0 })
-    expect(JSON.stringify(theirs)).not.toContain('chapel')
+    expect(mine.stage).toMatchObject({ votes: expect.arrayContaining([{ law: 1, treats: 2 }]) })
+    expect(theirs.seats[i]).toMatchObject({ size: 3, favours: 1, points: 0 })
+    for (const t of [theirs, late]) {
+      expect(t.stage).toMatchObject({ votes: expect.arrayContaining([{ law: 0, treats: 0 }, null]) })
+      expect(JSON.stringify(t)).not.toContain('collect')
+      expect(t).not.toHaveProperty('pages')
+      expect(t).not.toHaveProperty('laws')
+    }
     expect(late.hand).toBeNull()
-    expect(late.news[0]).not.toHaveProperty('good')
     expect(JSON.stringify(late)).not.toContain('"seats":[{"hand"')
   })
   it('alone there is company, and six get the big land', () => {
     expect(start(1, { bots: 0 }).round!.chairs).toHaveLength(2)
-    expect(start(6, { bots: 3 }).round!).toMatchObject({ game: { land: { size: 'big' } }, chairs: { length: 6 } })
+    expect(start(6, { bots: 3 }).round!).toMatchObject({ chairs: { length: 6 } })
+    expect(start(6).round!.game.land.shape).toContain('-b')
+    expect(start(2, { valley: 'see', bots: 1 }).round!.game.land.shape).toBe('see-s')
   })
   it('waits for people, but not for those who left, are skipped or run out of time', () => {
     const until = (s: GmState, from: number, to: number) => {
