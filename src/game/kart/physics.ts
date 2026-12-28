@@ -89,7 +89,7 @@ export const wrapA = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x))
 
 export function gridKart(track: Track, slot: number): Kart {
-  const s = track.len - 5 - slot * 4.2, lat = slot % 2 ? 3 : -3, p = track.spotAt(s, lat)
+  const s = track.len - 5 - slot * 3.6, lat = slot % 2 ? 3 : -3, p = track.spotAt(s, lat)
   return { x: p.x, y: p.y, z: p.z, vy: 0, dir: Math.atan2(p.tx, p.tz), slip: 0, v: 0, kx: 0, kz: 0, drift: 0, charge: 0, boost: 0, power: 1.3, spin: 0, star: 0, air: false, trick: false, steer: 0, sunk: 0, safe: 0, s, lat, lap: 0 }
 }
 

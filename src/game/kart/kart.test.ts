@@ -8,6 +8,7 @@ import { COUNTDOWN_MS, createKartRoom, reduce, STRAGGLER_MS } from './kart'
 import { DT, gridKart as gridOn, type Input, type Kart, type Road, spinOut, step as stepOn, TIERS, wrapA } from './physics'
 import { RaceRuntime } from './race'
 import { HostRace, PUDDLE, type RaceEvent, toNet } from './sim'
+import { drive, LINES } from './badnet'
 import { humanLap } from './human'
 import { MAPS, trackOf } from './maps'
 import { HALF, Track } from './track'
@@ -19,6 +20,7 @@ const spotAt = T.spotAt.bind(T), wrapS = T.wrapS.bind(T), progress = T.progress.
 const gridKart = (slot: number) => gridOn(T, slot)
 const step = (k: Kart, i: Input, r: Omit<Road, 'track'>, dt?: number) => stepOn(k, i, { track: T, ...r }, dt)
 
+const GO: Input = { steer: 0, drift: false, gas: true, brake: false }
 const env = { now: 1000, rng: () => 0.42 }
 const act = (s: KartState, by: string, intent: KartIntent, now = 1000) => reduce(s, { type: 'intent', by, intent }, { ...env, now })
 const room = (n = 1) => {
@@ -164,8 +166,8 @@ describe('packets', () => {
     // On the hook, with every tier of bells.
     for (const hung of [true, false]) for (const tier of [0, 1, 2, 3]) expect(decodeKart(encodeKart(7, 5, { ...k, hung, tier }, T.len), 7, T.len)).toMatchObject({ hung, tier })
   })
-  it('round-trips a full snapshot in under a kilobyte and rejects junk', () => {
-    const h = new HostRace(T, Array.from({ length: 8 }, (_, i) => ({ id: `bot:${i}`, name: 'x', bot: true, driver: DRIVERS[i].id, vehicle: VEHICLES[i].id })), 'wild', 9, () => {})
+  it('round-trips a full snapshot of twelve in under a kilobyte and rejects junk', () => {
+    const h = new HostRace(T, Array.from({ length: 12 }, (_, i) => ({ id: `bot:${i}`, name: 'x', bot: true, driver: DRIVERS[i].id, vehicle: VEHICLES[i].id })), 'wild', 9, () => {})
     for (let n = 0; n < 60 * 30; n++) h.step((n * 1000) / 60, {})
     h.slots[2].guard = 9
     const s = h.snapshot()
@@ -174,6 +176,7 @@ describe('packets', () => {
     const d = decodeSnapshot(b, 1, T.len) as Snapshot
     expect(d.slots.map((x) => [x.item, x.uses, x.flowers, x.rolling, x.hostDriven, x.guard])).toEqual(s.slots.map((x) => [x.item, x.uses, x.flowers, x.rolling, x.hostDriven, x.guard]))
     expect(d.shots.map((x) => [x.id, x.type])).toEqual(s.shots.map((x) => [x.id, x.type]))
+    expect(d.news.map((x) => ({ ...x, t0: 0 }))).toEqual(s.news.map((x) => expect.objectContaining({ ...x, t0: 0 })))
     expect(d.boxes).toEqual(s.boxes)
     expect(d.flowers).toEqual(s.flowers)
     expect(decodeSnapshot(b.slice(0, 40), 1, T.len)).toBeNull()
@@ -188,7 +191,7 @@ describe('items', () => {
     const put = (i: number, s: number, lat = 0, v = 0) => {
       const p = spotAt(s, lat)
       Object.assign(h.slots[i].kart, { x: p.x, y: p.y, z: p.z, dir: Math.atan2(p.tx, p.tz), s: wrapS(s), lat, lap: 1, v })
-      h.slots[i].heard = 1e12
+      Object.assign(h.slots[i], { heard: 1e12, net: toNet(h.slots[i].kart, h.ms < 0 ? 1000 : h.ms, h.slots[i].epoch) })
     }
     const give = (i: number, id: string) => Object.assign(h.slots[i], { item: ITEMS.findIndex((x) => x.id === id), uses: 1 })
     const go = (secs: number, from = 1000) => {
@@ -298,7 +301,7 @@ describe('items', () => {
     h.use(0, false)
     expect(h.snapshot().slots[0].guard).toBe(true)
     expect(h.hit(0, 'wurst', 1)).toBe(false)
-    expect(events.at(-1)).toEqual({ t: 'guard', r: 0, by: 1 })
+    expect(events.at(-1)).toMatchObject({ t: 'guard', r: 0, by: 1 })
     expect(h.snapshot().slots[0].guard).toBe(false)
     go(3, 1050)
     expect(h.hit(0, 'wurst', 1)).toBe(true)
@@ -327,7 +330,7 @@ describe('items', () => {
     h.slots[0].hostDriven = h.slots[1].hostDriven = true
     give(0, 'hakl')
     h.use(0, false)
-    expect(events.at(-1)).toEqual({ t: 'pull', r: 1, by: 0 })
+    expect(events.at(-1)).toMatchObject({ t: 'pull', r: 1, by: 0 })
     expect(h.slots[1].kart.v).toBe(12)
     expect(h.slots[0].kart.boost).toBeGreaterThan(1.5)
     // Nobody within reach: only a small push.
@@ -336,7 +339,7 @@ describe('items', () => {
     Object.assign(h.slots[0].kart, { boost: 0 })
     give(0, 'hakl')
     h.use(0, false)
-    expect(events.at(-1)).toEqual({ t: 'pull', r: -1, by: 0 })
+    expect(events.at(-1)).toMatchObject({ t: 'pull', r: -1, by: 0 })
     expect(h.slots[0].kart.boost).toBeLessThan(1)
   })
   it('the Goaßl takes the item of the next one ahead, and stays with you if nobody has one', () => {
@@ -349,7 +352,7 @@ describe('items', () => {
     give(1, 'wurst')
     give(2, 'filzl')
     h.use(0, false)
-    expect(events.at(-1)).toEqual({ t: 'snatch', r: 1, by: 0, item: 'wurst' })
+    expect(events.at(-1)).toMatchObject({ t: 'snatch', r: 1, by: 0, item: 'wurst' })
     expect(h.slots.map((q) => ITEMS[q.item]?.id)).toEqual(['wurst', undefined, 'filzl'])
   })
   it('costs two flowers to go over the edge, once', () => {
@@ -378,9 +381,9 @@ describe('items', () => {
 
 describe('room', () => {
   it('gives everyone a different driver and refuses a taken one', () => {
-    let s = room(8)
-    expect(new Set(Object.values(s.picks).map((p) => p.driver)).size).toBe(8)
-    expect(act(s, 'c9', { type: 'join', name: 'Nine' })).toBe(s)
+    let s = room(12)
+    expect(new Set(Object.values(s.picks).map((p) => p.driver)).size).toBe(12)
+    expect(act(s, 'c12', { type: 'join', name: 'Nine' })).toBe(s)
     const taken = s.picks.c1.driver
     expect(act(s, 'c2', { type: 'pick', pick: { driver: taken } })).toBe(s)
     s = act(s, 'c2', { type: 'pick', pick: { vehicle: 'bulldog' } })
@@ -395,6 +398,9 @@ describe('room', () => {
     const alone = act(act(room(3), 'h', { type: 'settings', settings: { bots: 'off' } }), 'h', { type: 'start' })
     expect(alone.race!.racers).toHaveLength(3)
     expect(act(room(3), 'c1', { type: 'start' }).race).toBeNull()
+    const full = act(room(12), 'h', { type: 'start' }).race!.racers
+    expect(full).toHaveLength(12)
+    expect(full.some((r) => r.bot)).toBe(false)
   })
   it('ranks by time, then by distance, and scores players', () => {
     let s = act(act(room(3), 'h', { type: 'settings', settings: { bots: 'off' } }), 'h', { type: 'start' })
@@ -407,7 +413,7 @@ describe('room', () => {
     expect(act(s, 'c2', { type: 'end', order: [], wreaths: [] })).toBe(s)
     s = act(s, 'h', { type: 'end', order: [idx('c2'), idx('h'), idx('c1')], wreaths: [idx('c1'), idx('c2')] })
     expect(s.race!.results!.map((r) => s.race!.racers[r.racer].id)).toEqual(['c1', 'c2', 'h'])
-    expect(s.scores).toEqual({ c1: 11, c2: 8, h: 6 }) // the wreath only counts at the finish
+    expect(s.scores).toEqual({ c1: 16, c2: 12, h: 10 }) // the wreath only counts at the finish
   })
   it('turns leavers into bots and lets latecomers take one over', () => {
     let s = act(room(2), 'h', { type: 'start' })
@@ -438,7 +444,7 @@ describe('several players on one device', () => {
     expect(act(s, 'c1', { type: 'finish', racer: idx('h#2'), ms: 100_000 })).toBe(s) // not on their device
     s = act(s, 'c1', { type: 'finish', racer: idx('c1#1'), ms: 100_000 })
     s = act(s, 'h', { type: 'end', order: [], wreaths: [] })
-    expect(s.scores['c1#1']).toBe(10)
+    expect(s.scores['c1#1']).toBe(15)
   })
   it('lets everyone rename themselves, also in the middle of a race', () => {
     let s = act(room(3), 'c1', { type: 'rename', name: '  Vroni ' })
@@ -465,7 +471,7 @@ describe('several players on one device', () => {
     expect(act({ ...home, ready: undefined }, 'c1', { type: 'ready', on: true }).ready).toEqual(['c1'])
   })
   it('caps seats per device and in the room, and nobody walks in with a seat id', () => {
-    const s = room(8)
+    const s = room(12)
     expect(act(s, 'c1', { type: 'seat', n: 1, name: 'X' })).toBe(s)
     const t = pair()
     for (const n of [0, 4, 1.5, -1]) expect(act(t, 'h', { type: 'seat', n, name: 'X' })).toBe(t)
@@ -670,4 +676,60 @@ describe('whole races over the network', () => {
     for (let n = 0; n < 60 && !saved().race!.results; n++) go(1)
     expect(saved().race!.results).toHaveLength(8)
   }, 30_000)
+})
+
+describe('on a bad line', () => {
+  it.each(Object.entries(LINES))('%s: nobody skips, nobody is yanked about, and hits arrive in time', (_, line) => {
+    const r = drive(5, line)
+    expect(r.skips).toBeLessThan(4)
+    expect(r.yanks).toBe(0)
+    expect(r.off[0]).toBeLessThan(0.9)
+    expect(r.off[1]).toBeLessThan(3)
+    expect(r.hits[1]).toBeLessThan(400)
+  }, 30_000)
+  it('twelve race on phones, for no more than the host’s line can carry', () => {
+    const r = drive(11, LINES.mobile, 100, 1)
+    expect(r.finished).toBe(12)
+    expect(r.skips).toBeLessThan(4)
+    expect(r.yanks).toBe(0)
+    expect(r.up[0]).toBeLessThan(120)
+    expect(r.up[1]).toBeLessThan(6)
+  }, 60_000)
+  it('a player whose line was down keeps what they drove; one whose phone slept gets what the host drove for them', () => {
+    for (const asleep of [false, true]) {
+      let cut = false
+      const hub = new MemoryHub(), w = { now: 1_000_000 }
+      const host = new HostSession<KartState, KartView, KartIntent>(hub.join(), { me: 'h', state: createKartRoom('ABCD', 'h', 'H'), epoch: '1', now: () => w.now, rng: () => 0.37, tickMs: 0 })
+      const c = new ClientSession<KartView, KartIntent>(hub.join(), { me: 'c1', name: 'C', helloMs: 0, now: () => w.now })
+      hub.flush()
+      host.send({ type: 'start' })
+      hub.flush()
+      hub.line = () => ({ ms: 0, jitter: 0, loss: 0, cut })
+      const [h, g] = [host, c].map((s, i) => new RaceRuntime(s.getSnapshot().view!.race!, { rt: s.rt, isHost: s.isHost, me: i ? 'c1' : 'h', level: 'normal', send: () => {}, now: () => w.now, rng: () => 0.4 }))
+      h.autopilot = g.autopilot = true
+      const go = (secs: number, both = true) => {
+        for (let n = 0; n < secs * 60; n++) (w.now += 1000 / 60), (hub.now = w.now), h.update(1 / 60, GO), both && g.update(1 / 60, GO), hub.flush()
+      }
+      go(16)
+      cut = true
+      go(5, !asleep)
+      expect(h.host!.slots[g.mine].hostDriven).toBe(true)
+      cut = false
+      const mine = progress(g.kart!), theirs = progress(h.host!.slots[g.mine].kart)
+      go(0.1)
+      expect(Math.abs(progress(g.kart!) - (asleep ? theirs : mine))).toBeLessThan(6)
+      go(1)
+      expect(h.host!.slots[g.mine].hostDriven).toBe(false)
+      expect(Math.abs(progress(h.shown[g.mine]) - progress(g.kart!))).toBeLessThan(6)
+    }
+  })
+  it('a tap on the item button counts once, by whichever way it comes', () => {
+    const h = new HostRace(T, [{ id: 'p', name: 'x', bot: false, driver: DRIVERS[0].id, vehicle: 'tub' }], 'normal', 3, () => {})
+    h.slots[0].item = ITEMS.findIndex((x) => x.id === 'filzl')
+    h.slots[0].uses = 3
+    h.tap(0, 5) // the first report only says how many there have been
+    expect(h.slots[0].uses).toBe(3)
+    for (const n of [6, 6, 5, 7 | 128, 7 | 128]) h.tap(0, n)
+    expect(h.slots[0].uses).toBe(1)
+  })
 })

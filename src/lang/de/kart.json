@@ -88,7 +88,7 @@
  "Mute": "Ton ausschalten",
  "Map of the course": "Karte der Strecke",
  "This browser can’t draw 3D graphics (WebGL). Try another one, or switch on hardware acceleration.": "Dieser Browser kann keine 3D-Grafik (WebGL). Nimm einen anderen oder schalte die Hardwarebeschleunigung ein.",
- "No signal from {name}. The race goes on as soon as they’re back.": "Kein Signal von {name}. Das Rennen geht weiter, sobald die Verbindung wieder da ist.",
+ "No signal from {name}. Drive on, your race still counts.": "Kein Signal von {name}. Fahr weiter, dein Rennen zählt trotzdem.",
  "Standings": "Zwischenstand",
  "Place {n}": "Platz {n}",
  "Lap {n}/{all}": "Runde {n}/{all}",

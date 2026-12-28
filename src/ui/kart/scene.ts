@@ -341,8 +341,10 @@ export class RaceScene {
       this.sun.target.position.set(s.x, s.y, s.z)
       // Whoever sits right in front of the lens would hide the road.
       const detailed = (this.eyes.length > 1 ? 24 : 32) ** 2
+      // In a crowd only the nearest ones are drawn in full, fewer of them when the device is struggling.
+      const crowd = this.karts.map((k) => e.cam.position.distanceToSquared(k.root.position)).sort((a, b) => a - b)[(this.eyes.length > 1 ? 4 : 7) - this.adapt.level] ?? Infinity
       this.karts.forEach((k, i) => {
-        const d = e.cam.position.distanceToSquared(k.root.position), near = d < detailed
+        const d = e.cam.position.distanceToSquared(k.root.position), near = i === e.target || (d < detailed && d < crowd)
         k.root.visible = i === e.target || d > 14
         for (const p of k.parts) p.visible = near
         k.far.shadowOnly(near)

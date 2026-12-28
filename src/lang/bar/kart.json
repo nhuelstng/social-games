@@ -88,7 +88,7 @@
  "Mute": "Ton ausschoitn",
  "Map of the course": "Kartn vo da Streckn",
  "This browser can’t draw 3D graphics (WebGL). Try another one, or switch on hardware acceleration.": "Der Browser ko koa 3D-Grafik (WebGL). Nimm an andern oda schoit d’Hardwarebeschleunigung ei.",
- "No signal from {name}. The race goes on as soon as they’re back.": "Vo {name} kimmt nix mehr. As Renna geht weida, sobald d’Verbindung wieda do is.",
+ "No signal from {name}. Drive on, your race still counts.": "Vo {name} kimmt nix mehr. Fahr weida, dei Renna zählt trotzdem.",
  "Standings": "Wia’s steht",
  "Place {n}": "Platz {n}",
  "Lap {n}/{all}": "Rundn {n}/{all}",

@@ -35,6 +35,8 @@ function net(fast = true) {
       fast: (b) => others().forEach((o) => deliver(o, 'fast', b, me)),
       onEvent: (f) => (mine.event.add(f as Ear), () => mine.event.delete(f as Ear)),
       onFast: (f) => (mine.fast.add(f as Ear), () => mine.fast.delete(f as Ear)),
+      near: () => {},
+      onNear: () => () => {},
     } as Realtime
   }
   const all: BattleRuntime[] = []

@@ -3,7 +3,8 @@
 // kart and report where it is; `receive` takes those reports.
 import { newMind, pace, think, type Mind } from './bot'
 import { drawItem, ITEMS, itemIndex, usesOf, vehicle, type ItemId } from './catalog'
-import { MAX_SHOTS, type KartNet, type SlotNet, type Snapshot } from './codec'
+import { type KartNet, MAX_NEWS, MAX_SHOTS, type News, type SlotNet, type Snapshot } from './codec'
+import { guess } from './guess'
 import { boost, bump, DT, gridKart, KART_R, type Kart, MAX_FLOWERS, spinOut, step, tierOf, wrapA } from './physics'
 import { HALF, type Track } from './track'
 import type { BotLevel, Racer } from './types'
@@ -19,7 +20,7 @@ export type RaceEvent =
   /** `by` whipped the item out of the hands of `r`, or found nobody with one (-1). */
   | { t: 'snatch'; r: number; by: number; item: ItemId }
 /** Client → host. */
-export type RaceRequest = { t: 'use'; n: number; r: number; back: boolean }
+export type RaceRequest = { t: 'use'; n: number; r: number; back: boolean; tap: number }
 
 /** Wire numbers of things on the road. Append only. */
 export const SHOT_TYPES = ['knoedel', 'wurst', 'brezn', 'schmalz', 'blasmusi', 'flower', 'filzl', 'hendl', 'senf'] as const
@@ -71,6 +72,12 @@ interface Slot {
   mind: Mind
   sampleT: number
   net: KartNet | null
+  /** How fast they were turning between their last two reports. */
+  turn: number
+  /** Nothing heard for a moment: a bot holds the wheel until they are heard again. */
+  covered: boolean
+  /** Last tap on the item button that was dealt with, -1 before the first report. */
+  tapped: number
 }
 
 /** How far Fingerhakln reaches, metres. */
@@ -82,9 +89,16 @@ export function held(k: Kart) {
   k.boost = 0
 }
 
+/** After this silence somebody else steers, so that nobody sees them drive into the fields. They get the
+ * wheel back with the next thing we hear. */
+const COVER_MS = 350
+/** After this silence the kart is the host's until its player picks it up again; see `epoch`. */
 const TAKEOVER_MS = 2500
+/** How long news is repeated. */
+const NEWS_MS = 1200
 const ROLL_S = 1.5
-const BOX_BACK_S = 5
+/** Soon enough for the last of twelve to find some, too. */
+const BOX_BACK_S = 3.5
 const FLOWER_BACK_S = 9
 
 export function toNet(k: Kart, t: number, epoch: number): KartNet {
@@ -110,7 +124,7 @@ export class HostRace {
     public racers: Racer[],
     private level: BotLevel,
     seed: number,
-    private emit: (e: RaceEvent) => void,
+    private emit: (e: News) => void,
     saved?: Snapshot | null,
   ) {
     this.boxOut = track.boxes.map(() => 0)
@@ -136,8 +150,21 @@ export class HostRace {
         mind: newMind(this.rnd),
         sampleT: 0,
         net: null,
+        turn: 0,
+        covered: false,
+        tapped: -1,
       }
     })
+    // Anywhere, so that a host who reloads doesn't use the numbers of a moment ago again.
+    this.newsId = (seed * 31 + Math.max(0, Math.round((saved?.t ?? 0) / 7))) & 0xffff
+  }
+
+  private news: News[] = []
+  private newsId: number
+  private tell(e: RaceEvent) {
+    const x = { ...e, id: (this.newsId = (this.newsId + 1) & 0xffff), t0: this.ms }
+    this.news.push(x)
+    this.emit(x)
   }
 
   /** Someone joined into a bot's seat, or left theirs. */
@@ -153,20 +180,37 @@ export class HostRace {
     q.hostDriven = true
     q.epoch = (q.epoch + 1) & 255
     q.net = null
+    q.covered = false
     // A phone that fell asleep in mid-spin shouldn't leave its kart stuck.
     q.kart = { ...q.kart, sunk: 0, spin: 0, drift: 0, charge: 0 }
   }
 
-  receive(i: number, n: KartNet) {
+  receive(i: number, n: KartNet, tap?: number) {
     const q = this.slots[i]
     if (!q || this.racers[i].bot || n.epoch !== q.epoch || (q.net && n.t <= q.net.t)) return
-    q.hostDriven = false
+    const dt = q.net && !q.covered ? (n.t - q.net.t) / 1000 : 0
+    q.turn = dt > 0.01 && dt < 0.5 ? wrapA(n.dir - q.net!.dir) / dt : 0
+    q.hostDriven = q.covered = false
     q.heard = this.ms
     q.net = n
     q.sampleT = n.t
     this.sink(q, n.hung)
-    Object.assign(q.kart, { x: n.x, y: n.y, z: n.z, dir: n.dir, slip: n.slip, v: n.v, steer: n.steer, drift: n.drift, lap: n.lap, s: n.s, air: n.air, spin: n.spinning ? 0.2 : 0, boost: n.boosting ? 0.1 : 0 })
-    q.kart.lat = this.track.locate(n.x, n.z, n.s).lat
+    Object.assign(q.kart, { y: n.y, slip: n.slip, v: n.v, steer: n.steer, drift: n.drift, lap: n.lap, s: n.s, air: n.air, spin: n.spinning ? 0.2 : 0, boost: n.boosting ? 0.1 : 0 })
+    this.place(q)
+    if (tap !== undefined) this.tap(i, tap)
+  }
+  /** Their report is a little old by the time it gets here: put them where they are now. */
+  private place(q: Slot) {
+    const k = q.kart, at = guess(this.track, q.net!, q.turn, (this.ms - q.net!.t) / 1000)
+    k.lap = q.net!.lap + (at.s < q.net!.s - this.track.len / 2 ? 1 : 0)
+    Object.assign(k, at)
+  }
+  /** The item button was pressed for the `n`th time. Told twice, by two ways; the first one counts. */
+  tap(i: number, n: number, back = (n & 128) > 0) {
+    const q = this.slots[i], more = ((n & 127) - (q.tapped & 127)) & 127
+    if (q.tapped >= 0 && more > 100) return // an old one, overtaken on the way
+    if (q.tapped >= 0 && more > 0) this.use(i, back)
+    q.tapped = n & 127
   }
 
   /** Whoever goes over the edge loses two flowers. */
@@ -200,7 +244,12 @@ export class HostRace {
         q.uses = usesOf(ITEMS[q.item].id)
         q.mind.useAt = ms + 900 + this.rnd() * 5000
       }
-      if (q.hostDriven) {
+      if (!q.hostDriven && !q.covered && q.net && ms > 0 && ms - q.heard > COVER_MS) q.covered = true
+      if (q.covered && !q.hostDriven) {
+        k.star = q.star
+        step(k, think(this.track, k, q.mind, ms, 'easy', this.rnd, [...cows, ...mess]), { track: this.track, stats: vehicle(this.racers[i].vehicle).stats, ms, flowers: q.flowers })
+        q.sampleT = ms
+      } else if (q.hostDriven) {
         if (ms < 0) return
         k.star = q.star
         const bot = this.racers[i].bot
@@ -215,13 +264,7 @@ export class HostRace {
         if (k.safe <= 0 && cows.some((c) => this.track.near(k, c, 1.9)) && this.hit(i, 'cow', -1)) k.v *= 0.3
         if (q.item >= 0 && ms > q.mind.useAt && finished[i] === undefined) this.botUse(i, place[i])
       } else {
-        // Between reports, assume they keep going.
-        k.x += Math.sin(k.dir) * k.v * DT
-        k.z += Math.cos(k.dir) * k.v * DT
-        const at = this.track.locate(k.x, k.z, k.s)
-        if (at.s < k.s - this.track.len / 2) k.lap++
-        k.s = at.s
-        k.lat = at.lat
+        if (q.net && ms > 0) this.place(q)
       }
       this.collect(i)
     })
@@ -254,7 +297,7 @@ export class HostRace {
     if (q.guard > 0) {
       q.guard = 0
       q.safe = this.ms + 900
-      this.emit({ t: 'guard', r: i, by })
+      this.tell({ t: 'guard', r: i, by })
       return false
     }
     q.safe = this.ms + 2600
@@ -262,7 +305,7 @@ export class HostRace {
     q.flowers -= lost
     for (let n = 0; n < lost; n++) this.spawn('flower', i, q.kart.s - 3 - n * 2.5, q.kart.lat + (this.rnd() - 0.5) * 7, { life: 14 })
     if (q.hostDriven) spinOut(q.kart)
-    this.emit({ t: 'hit', r: i, kind, by })
+    this.tell({ t: 'hit', r: i, kind, by })
     return true
   }
 
@@ -305,7 +348,7 @@ export class HostRace {
     const id = ITEMS[q.item].id, k = q.kart
     if (id === 'goassl') return this.snatch(i)
     if (--q.uses <= 0) q.item = -1
-    this.emit({ t: 'use', r: i, item: id })
+    this.tell({ t: 'use', r: i, item: id })
     const face = back ? k.dir + Math.PI : k.dir
     const order = this.order()
     switch (id) {
@@ -368,17 +411,17 @@ export class HostRace {
     const { kart: k } = this.slots[i], gap = (j: number) => this.track.gapS(k.s, this.slots[j].kart.s)
     let r = order.slice(0, order.indexOf(i)).reverse().find((j) => gap(j) > 0 && gap(j) < HAKL && this.slots[j].kart.sunk <= 0 && this.slots[j].star <= 0) ?? -1
     const o = this.slots[r]
-    if (o?.guard > 0) (o.guard = 0), this.emit({ t: 'guard', r, by: i }), (r = -1)
+    if (o?.guard > 0) (o.guard = 0), this.tell({ t: 'guard', r, by: i }), (r = -1)
     if (this.slots[i].hostDriven) pulled(k, r >= 0)
     if (r >= 0 && o.hostDriven) held(o.kart)
-    this.emit({ t: 'pull', r, by: i })
+    this.tell({ t: 'pull', r, by: i })
   }
 
   /** The whip looks ahead first, then behind. */
   private snatch(i: number) {
     const q = this.slots[i], order = this.order(), me = order.indexOf(i)
     const r = [...order.slice(0, me).reverse(), ...order.slice(me + 1)].find((j) => this.slots[j].item >= 0 && ITEMS[this.slots[j].item].id !== 'goassl') ?? -1
-    this.emit({ t: 'snatch', r, by: i, item: r < 0 ? 'goassl' : ITEMS[this.slots[r].item].id })
+    this.tell({ t: 'snatch', r, by: i, item: r < 0 ? 'goassl' : ITEMS[this.slots[r].item].id })
     if (r < 0) return
     const o = this.slots[r]
     Object.assign(q, { item: o.item, uses: o.uses, caught: o.caught })
@@ -478,7 +521,7 @@ export class HostRace {
       flowers: this.flowerOut.map((t) => t > 0),
       slots: this.slots.map((q): SlotNet => ({
         // Pass a player's own report on untouched: it carries the time it was true.
-        ...(q.net && !q.hostDriven ? q.net : toNet(q.kart, this.ms, q.epoch)),
+        ...(q.net && !q.hostDriven && !q.covered ? q.net : toNet(q.kart, this.ms, q.epoch)),
         epoch: q.epoch,
         item: q.item,
         uses: q.uses,
@@ -488,7 +531,10 @@ export class HostRace {
         foam: q.foam,
         star: q.star,
         guard: q.guard > 0,
+        guessed: q.covered,
+        tapped: Math.max(0, q.tapped),
       })),
+      news: (this.news = this.news.filter((e) => this.ms - e.t0 < NEWS_MS).slice(-MAX_NEWS)),
       shots: this.shots.map((h) => ({ id: h.id, type: SHOT_TYPES.indexOf(h.type), x: h.x, y: h.y, z: h.z, yaw: h.type === 'knoedel' || h.type === 'filzl' ? Math.atan2(h.vx, h.vz) : wrapA(Math.atan2(this.track.spotAt(h.s).tx, this.track.spotAt(h.s).tz)) })),
     }
   }

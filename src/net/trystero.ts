@@ -68,7 +68,7 @@ export function trysteroTransport(code: string): Transport {
     sendFast(data, to) {
       for (const [peer, ch] of lanes) {
         // Skip a peer whose queue is backing up: newer data is on its way anyway.
-        if ((to && peer !== to) || ch.readyState !== 'open' || ch.bufferedAmount > 4096) continue
+        if ((to && peer !== to) || ch.readyState !== 'open' || ch.bufferedAmount > 2000) continue
         ch.send(data as Uint8Array<ArrayBuffer>)
       }
     },

@@ -120,13 +120,16 @@ export function RaceView({ session, view, race, bindings, onMenu }: { session: S
 
     function run() {
       const race = raceRef.current
+      // Every view the host sends sets the session's clock anew, a little off each time. In a race the
+      // clock must not jump; the runtime keeps it right from here on.
+      const { clockOffset } = session.getSnapshot()
       const rt = new RaceRuntime(race, {
         rt: session.rt,
         isHost: session.isHost,
         me: view.me,
         level: view.settings.bots,
         send: (i: KartIntent) => session.send(i),
-        now: () => Date.now() + session.getSnapshot().clockOffset,
+        now: () => Date.now() + clockOffset,
         load: () => {
           try {
             const raw = store.getItem(saveKey(view.code))
@@ -559,14 +562,14 @@ export function RaceView({ session, view, race, bindings, onMenu }: { session: S
       )}
       {!ready && <p className="kt-loading">{t('Bringing out the cows…')}</p>}
       {broken && <p className="kt-loading">{t('This browser can’t draw 3D graphics (WebGL). Try another one, or switch on hardware acceleration.')}</p>}
-      {lead.lost && !over && <div className="kt-note">{t('No signal from {name}. The race goes on as soon as they’re back.', { name: host })}</div>}
+      {lead.lost && !over && <div className="kt-note">{t('No signal from {name}. Drive on, your race still counts.', { name: host })}</div>}
     </div>
   )
 }
 
 function Standings({ race, order, me }: { race: Race; order: number[]; me: string }) {
   return (
-    <ol className="kt-order" aria-label={t('Standings')}>
+    <ol className={`kt-order ${order.length > 8 ? 'many' : ''}`} aria-label={t('Standings')}>
       {order.map((i) => (
         <li key={i} className={ownerOf(race.racers[i]?.id ?? '') === me ? 'me' : ''}>
           {race.racers[i] && <Pic of={`face:${race.racers[i].driver}`} />}
