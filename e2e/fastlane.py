@@ -12,7 +12,7 @@ JOIN = """async (code) => {
 }"""
 with sync_playwright() as p:
     b = p.chromium.launch(args=["--disable-features=WebRtcHideLocalIpsWithMdns"])
-    pages = [b.new_context().new_page() for _ in range(2)]
+    pages = [b.new_context(bypass_csp=True).new_page() for _ in range(2)]
     code = "Z" + str(int(time.time()))[-6:]
     for pg in pages:
         pg.goto(BASE); pg.evaluate(JOIN, code)

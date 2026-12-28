@@ -13,9 +13,23 @@ import type { Env } from '../game/imposter'
 import { type AnyIntent, type AnyState, type AnyView, reduceAny, viewAny } from '../game/registry'
 import type { Intent, PlayerId, PlayerView, RoomState } from '../game/types'
 import { Emitter } from './emitter'
-import type { Transport, Unsub, Wire } from './transport'
+import type { Denial, Transport, Unsub, Wire } from './transport'
 
-export type Status = 'connecting' | 'connected' | 'reconnecting' | 'full' | 'closed'
+export type Status = 'connecting' | 'connected' | 'reconnecting' | 'closed' | Denial
+/** There is nothing to wait for any more. */
+export const isOut = (s: string) => s === 'closed' || isDenial(s)
+const isDenial = (s: unknown): s is Denial => s === 'full' || s === 'locked' || s === 'removed'
+
+/** Who may come in. Only the host has one. */
+export interface Door {
+  /** Nobody new. Whoever has a seat can still come back to it. */
+  locked: boolean
+  /** Removed by the host while they were here; they stay out until the host lets them back in. */
+  removed: PlayerId[]
+}
+/** More messages at once, or per second, than any game sends. */
+const BURST = 300
+const PER_SECOND = 120
 
 export interface Snapshot<V extends AnyView = AnyView> {
   view: V | null
@@ -24,6 +38,8 @@ export interface Snapshot<V extends AnyView = AnyView> {
   clockOffset: number
   /** The host is only reachable over the detour (see detour.ts): fine for turns, useless for races. */
   detour?: boolean
+  /** Host only. */
+  door?: Door
 }
 
 export interface Session<V extends AnyView = AnyView, I extends AnyIntent = AnyIntent> {
@@ -36,6 +52,8 @@ export interface Session<V extends AnyView = AnyView, I extends AnyIntent = AnyI
   leave(): void
   /** Drop the connection only (e.g. before reconnecting). Keeps the seat. */
   disconnect(): void
+  /** Host only. */
+  setDoor?(door: Partial<Door>): void
 }
 
 /**
@@ -60,7 +78,8 @@ export interface HostOptions<S extends AnyState> {
   epoch: string
   now?: () => number
   rng?: () => number
-  save?: (state: S, epoch: string) => void
+  door?: Door
+  save?: (state: S, epoch: string, door: Door) => void
   /** Interval for timer checks; 0 disables (tests call tick()). */
   tickMs?: number
 }
@@ -79,6 +98,8 @@ export class HostSession<S extends AnyState = RoomState, V extends AnyView = Pla
   private unsubs: Unsub[] = []
   private timer: ReturnType<typeof setInterval> | undefined
   private events = new Emitter<[unknown, PlayerId]>()
+  private door: Door
+  private budget = new Map<string, { left: number; at: number }>()
   readonly rt: Realtime = {
     fast: (data, skip) => {
       for (const [peer, pid] of this.peers) if (!skip?.(pid)) this.t.sendFast(data, peer)
@@ -101,6 +122,7 @@ export class HostSession<S extends AnyState = RoomState, V extends AnyView = Pla
     private o: HostOptions<S>,
   ) {
     this.state = o.state
+    this.door = o.door ?? { locked: false, removed: [] }
     this.snapshot = this.makeSnapshot()
     this.unsubs.push(
       t.onMessage((m, from) => this.onMessage(m, from)),
@@ -130,7 +152,27 @@ export class HostSession<S extends AnyState = RoomState, V extends AnyView = Pla
   }
 
   send(intent: I) {
+    const target = intent.type === 'kick' ? (intent as { target?: PlayerId }).target : undefined
+    const here = this.state.players.some((p) => p.id === target && p.connected)
     this.dispatch({ type: 'intent', by: this.o.me, intent })
+    // Whoever was cleared away while offline may well come back. Whoever was here was meant to go.
+    if (target && here && !target.includes('#') && !this.state.players.some((p) => p.id === target)) this.removed(target)
+  }
+
+  setDoor(door: Partial<Door>) {
+    this.door = { ...this.door, ...door }
+    this.o.save?.(this.state, this.o.epoch, this.door)
+    this.snapshot = this.makeSnapshot()
+    this.changed.emit()
+  }
+
+  private removed(id: PlayerId) {
+    for (const [peer, pid] of this.peers) {
+      if (pid !== id) continue
+      this.peers.delete(peer)
+      this.t.send({ k: 'deny', reason: 'removed' }, peer)
+    }
+    this.setDoor({ removed: [...this.door.removed, id].slice(-100) })
   }
 
   tick() {
@@ -155,8 +197,9 @@ export class HostSession<S extends AnyState = RoomState, V extends AnyView = Pla
   private dispatch(a: Parameters<typeof reduceAny>[1]) {
     const next = reduceAny(this.state, a, this.env()) as S
     if (next === this.state) return
+    viewAny(next, this.o.me) // a state that can't be shown is none: throws before anything is kept
     this.state = next
-    this.o.save?.(next, this.o.epoch)
+    this.o.save?.(next, this.o.epoch, this.door)
     this.publish()
   }
 
@@ -174,15 +217,36 @@ export class HostSession<S extends AnyState = RoomState, V extends AnyView = Pla
   }
 
   private makeSnapshot(): Snapshot<V> {
-    return { view: viewAny(this.state, this.o.me) as V, status: 'connected', clockOffset: 0 }
+    return { view: viewAny(this.state, this.o.me) as V, status: 'connected', clockOffset: 0, door: this.door }
+  }
+
+  /** Guests may send anything. If the reducer trips over it, the room stays as it was. */
+  private fromGuest(by: PlayerId, intent: AnyIntent) {
+    try {
+      this.dispatch({ type: 'intent', by, intent })
+    } catch (e) {
+      console.warn('ignored a message', e)
+    }
+  }
+
+  private tooMuch(from: string): boolean {
+    const now = performance.now(), b = this.budget.get(from) ?? { left: BURST, at: now }
+    b.left = Math.min(BURST, b.left + ((now - b.at) / 1000) * PER_SECOND) - 1
+    b.at = now
+    this.budget.set(from, b)
+    return b.left < 0
   }
 
   private onMessage(m: Wire, from: string) {
+    if (!m || typeof m !== 'object' || this.tooMuch(from)) return
     if (m.k === 'hello') {
       if (m.pid === this.o.me) return // someone else claiming to be the host
-      if (m.pid.includes('#')) return // extra seats of a device (split screen), not devices themselves
+      // No extra seats of a device (split screen, "id#1"), only devices themselves.
+      if (typeof m.pid !== 'string' || !/^[a-zA-Z0-9-]{1,64}$/.test(m.pid)) return
+      const reason: Denial | null = this.door.removed.includes(m.pid) ? 'removed' : this.door.locked && !this.state.players.some((p) => p.id === m.pid) ? 'locked' : null
+      if (reason) return this.t.send({ k: 'deny', reason }, from)
       this.peers.set(from, m.pid)
-      this.dispatch({ type: 'intent', by: m.pid, intent: { type: 'join', name: m.name } })
+      this.fromGuest(m.pid, { type: 'join', name: m.name })
       if (!this.state.players.some((p) => p.id === m.pid)) {
         this.peers.delete(from)
         this.t.send({ k: 'deny', reason: 'full' }, from)
@@ -193,14 +257,15 @@ export class HostSession<S extends AnyState = RoomState, V extends AnyView = Pla
       this.early.delete(from)
       early?.forEach((x) => this.onMessage(x, from))
     } else if ((m.k === 'intent' || m.k === 'event') && !this.peers.has(from)) {
-      if (m.k === 'intent' && m.intent.type === 'leave') return
+      if (m.k === 'intent' && m.intent?.type === 'leave') return
+      if (this.early.size > 40 && !this.early.has(from)) return
       const early = this.early.get(from) ?? []
       if (!early.length) this.t.send({ k: 'who' }, from)
       if (early.length < 20) this.early.set(from, [...early, m])
     } else if (m.k === 'intent') {
       const pid = this.peers.get(from)
-      if (!pid || m.intent.type === 'join') return
-      this.dispatch({ type: 'intent', by: pid, intent: m.intent })
+      if (!pid || !m.intent || m.intent.type === 'join') return
+      this.fromGuest(pid, m.intent)
       if (m.intent.type === 'leave') this.peers.delete(from)
     } else if (m.k === 'event') {
       const pid = this.peers.get(from)
@@ -210,6 +275,7 @@ export class HostSession<S extends AnyState = RoomState, V extends AnyView = Pla
 
   private onPeerLeave(peer: string) {
     this.early.delete(peer)
+    this.budget.delete(peer)
     const pid = this.peers.get(peer)
     if (!pid) return
     this.peers.delete(peer)
@@ -271,7 +337,7 @@ export class ClientSession<V extends AnyView = PlayerView, I extends AnyIntent =
       t.onMessage((m, from) => this.onMessage(m, from)),
       t.onPeerJoin((peer) => this.hello(peer)),
       t.onPeerLeave((peer) => {
-        if (peer !== this.host || this.snapshot.status === 'closed') return
+        if (peer !== this.host || isOut(this.snapshot.status)) return
         this.host = null
         this.set({ status: 'reconnecting' })
       }),
@@ -330,7 +396,7 @@ export class ClientSession<V extends AnyView = PlayerView, I extends AnyIntent =
     } else if (m.k === 'who') {
       if (!this.host || from === this.host) this.hello(from)
     } else if (m.k === 'deny') {
-      this.set({ status: 'full' })
+      this.set({ status: isDenial(m.reason) ? m.reason : 'full' })
     } else if (m.k === 'event' && from === this.host) {
       this.events.emit(m.e, this.snapshot.view!.hostId)
     } else if (m.k === 'closed' && from === this.host) {

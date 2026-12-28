@@ -65,7 +65,7 @@ def room(pg, game):
 
 with sync_playwright() as p:
     browser = p.chromium.launch(args=GL)
-    ctx = browser.new_context(viewport=SIZE, has_touch=True, device_scale_factor=2)
+    ctx = browser.new_context(bypass_csp=True, viewport=SIZE, has_touch=True, device_scale_factor=2)
     ctx.add_init_script(f"({EAR})()")
     pg = ctx.new_page()
     pg.on("pageerror", lambda e: errors.append(str(e)))

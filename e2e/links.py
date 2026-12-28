@@ -19,7 +19,7 @@ with sync_playwright() as p:
     browser = p.chromium.launch()
 
     def phone(w=390, h=780):
-        ctx = browser.new_context(viewport={"width": w, "height": h}, permissions=["clipboard-read", "clipboard-write"])
+        ctx = browser.new_context(bypass_csp=True, viewport={"width": w, "height": h}, permissions=["clipboard-read", "clipboard-write"])
         ctx.add_init_script("delete Navigator.prototype.share")  # copy instead of opening the system's sheet
         pg = ctx.new_page()
         pg.on("pageerror", lambda e: errors.append(str(e)))

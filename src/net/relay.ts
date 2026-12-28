@@ -8,7 +8,7 @@
 import { schnorr } from '@noble/secp256k1'
 import { Emitter } from './emitter'
 import { reportDetour } from './report'
-import type { Transport, Wire } from './transport'
+import { MOST_FROM_GUEST, type Transport, type Wire } from './transport'
 
 /** A place where everybody in the room can post and read short texts. */
 export interface Board {
@@ -32,6 +32,10 @@ const TIMEOUT_MS = 50_000
 const VIEW_MS = 300
 const GAP_MS = 2000
 const CHUNK = 24_000
+/** Nobody honest needs more of these. Whoever found the room could otherwise fill up the host's memory. */
+const MOST_PEERS = 40
+const MOST_EARLY = 200
+const MOST_TEXT = CHUNK + 2000
 
 const enc = new TextEncoder()
 const hex = (b: Uint8Array) => Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('')
@@ -69,7 +73,7 @@ export function nostrBoard(code: string, urls = DETOUR_RELAYS): Board {
     ws.onmessage = (m) => {
       try {
         const [type, , event] = JSON.parse(m.data as string)
-        if (type !== 'EVENT' || event.pubkey === pubkey || seen.has(event.id)) return
+        if (type !== 'EVENT' || typeof event.content !== 'string' || event.content.length > MOST_TEXT || event.pubkey === pubkey || seen.has(event.id)) return
         seen.add(event.id)
         if (seen.size > 2000) seen.delete(seen.values().next().value!)
         texts.emit(event.content)
@@ -111,6 +115,8 @@ type Letter = { m: Wire } | { c: 'beat' | 'bye' }
 
 interface Peer {
   key: CryptoKey
+  /** Their public key, as they sent it. */
+  theirs: string
   heard: number
   sent: number
   /** Letters go out one after the other, so they are numbered in the order they were written. */
@@ -137,6 +143,8 @@ export function relayTransport(board: Board, host: boolean): Transport {
 
   const pair = crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, false, ['deriveKey']) as Promise<CryptoKeyPair>
   const pub = pair.then(async (p) => toB64(new Uint8Array(await crypto.subtle.exportKey('raw', p.publicKey))))
+  let mine = ''
+  void pub.then((k) => (mine = k))
   const post = (f: Frame) => board.post(JSON.stringify(f))
   const hi = async (to?: string) => {
     const key = await pub
@@ -203,11 +211,12 @@ export function relayTransport(board: Board, host: boolean): Transport {
         if (f.host === host) return
         reportDetour.answer()
         if (!peers.has(f.from)) {
+          if (typeof f.from !== 'string' || f.from.length > 40 || typeof f.key !== 'string' || f.key.length > 200 || peers.size >= MOST_PEERS) return
           const theirs = await crypto.subtle.importKey('raw', fromB64(f.key), { name: 'ECDH', namedCurve: 'P-256' }, false, [])
           const key = await crypto.subtle.deriveKey({ name: 'ECDH', public: theirs }, (await pair).privateKey, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt'])
           if (closed) return
           if (!peers.has(f.from)) {
-            peers.set(f.from, { key, heard: Date.now(), sent: 0, out: Promise.resolve(), next: 0, early: new Map(), parts: new Map() })
+            peers.set(f.from, { key, theirs: f.key, heard: Date.now(), sent: 0, out: Promise.resolve(), next: 0, early: new Map(), parts: new Map() })
             if (!f.to) await hi(f.from)
             joined.emit(f.from)
             const held = stash.get(f.from) ?? []
@@ -224,7 +233,8 @@ export function relayTransport(board: Board, host: boolean): Transport {
           if (held.length < 40 && (held.length || stash.size < 10)) stash.set(f.from, [...held, text])
           return
         }
-        if (f.n < p.next || f.of > 200) return
+        if (![f.n, f.i, f.of].every(Number.isInteger) || f.n < p.next || f.n > p.next + MOST_EARLY || f.of < 1 || f.of > (host ? MOST_FROM_GUEST / CHUNK + 60 : 400) || f.i < 0 || f.i >= f.of) return
+        if (typeof f.d !== 'string' || f.d.length > CHUNK || (!p.parts.has(f.n) && p.parts.size >= MOST_EARLY)) return
         const parts = p.parts.get(f.n) ?? []
         p.parts.set(f.n, parts)
         parts[f.i] = f.d
@@ -276,6 +286,11 @@ export function relayTransport(board: Board, host: boolean): Transport {
     onFast: () => () => {},
     onPeerJoin: (cb) => joined.on(cb),
     onPeerLeave: (cb) => left.on(cb),
+    line(id) {
+      const p = peers.get(id)
+      if (!p || !mine) throw new Error('no line')
+      return [mine, p.theirs].sort().join('|')
+    },
     leave() {
       if (closed) return
       const last = [...peers].map(([id, p]) => (write(id, { c: 'bye' }), p.out))

@@ -22,7 +22,7 @@ errors = []
 
 
 def check(browser, name, verdict, party, live, script=None, relays=True, online=True):
-    ctx = browser.new_context(viewport=SIZE)
+    ctx = browser.new_context(bypass_csp=True, viewport=SIZE)
     pg = ctx.new_page()
     pg.on("pageerror", lambda e: errors.append(str(e)))
     sockets = []

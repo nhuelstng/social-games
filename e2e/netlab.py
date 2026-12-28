@@ -136,9 +136,9 @@ def player(name, browser, sockdir):
             for f in ("cert9.db", "key4.db"):
                 if os.path.exists(f"{store}/{f}"):
                     shutil.copy(f"{store}/{f}", profile)
-            pg = p.firefox.launch_persistent_context(profile, proxy=proxy).new_page()
+            pg = p.firefox.launch_persistent_context(profile, proxy=proxy, bypass_csp=True).new_page()
         else:
-            pg = getattr(p, browser).launch(proxy=proxy).new_page()
+            pg = getattr(p, browser).launch(proxy=proxy).new_page(bypass_csp=True)
         errors = []
         pg.on("pageerror", lambda e: errors.append(str(e)[:200]))
         # No clipboard in here, so the page shows the details instead.

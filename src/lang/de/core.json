@@ -233,7 +233,6 @@
  "The devices of the others in the room. To connect directly, they learn each other’s IP address. The others also see the name you enter and what you do in the game.": "Den Geräten der anderen im Raum. Für die direkte Verbindung erfahren sie gegenseitig ihre IP-Adressen. Die anderen sehen außerdem den Namen, den du eingibst, und was du im Spiel machst.",
  "All relay servers": "Alle Relay-Server",
  "What stays on your device": "Was auf deinem Gerät bleibt",
- "Your browser remembers your name, a random player number, your language, your settings and notes for the games, and the state of rooms you opened. It stays there until you delete the data of this website in your browser.": "Dein Browser merkt sich deinen Namen, eine zufällige Spielernummer, deine Sprache, deine Einstellungen und Notizen zu den Spielen und den Stand der Räume, die du geöffnet hast. Das bleibt dort, bis du die Daten dieser Website im Browser löschst.",
  "Legal basis": "Rechtsgrundlage",
  "Art. 6 (1) (f) GDPR: without these connections, neither the page nor the games would work. The same goes for what is stored on your device (§ 25 (2) TDDDG). GitHub, Google and Cloudflare are US companies certified under the EU-U.S. Data Privacy Framework.": "Art. 6 Abs. 1 lit. f DSGVO: Ohne diese Verbindungen würden weder die Seite noch die Spiele funktionieren. Dasselbe gilt für das, was auf deinem Gerät gespeichert wird (§ 25 Abs. 2 TDDDG). GitHub, Google und Cloudflare sind US-Unternehmen, die nach dem EU-U.S. Data Privacy Framework zertifiziert sind.",
  "Your rights": "Deine Rechte",
@@ -263,5 +262,15 @@
  "Age rating: all": "Altersempfehlung: alle",
  "Farms, weather and village politics": "Höfe, Wetter und Dorfpolitik",
  "A board game for 1 to 6: tear off a calendar page, harvest, haggle over hops and salt, and vote on a new law every winter. And mind the robber Kneißl.": "Ein Brettspiel für 1 bis 6: Kalenderblatt abreißen, ernten, um Hopfen und Salz feilschen und jeden Winter über ein neues Gesetz abstimmen. Und Vorsicht vor dem Räuber Kneißl.",
- "A village through the years. The calendar decides which fields bear, and you decide which page comes off. Build farms, barns, taverns and chapels, haggle with the neighbours, and talk the council into the right law each winter. No two villages are the same.": "Ein Dorf im Lauf der Jahre. Der Kalender bestimmt, welche Felder etwas abwerfen, und du bestimmst, welches Blatt drankommt. Bau Höfe, Stadel, Wirtshäuser und Kapellen, feilsch mit den Nachbarn und bring den Gemeinderat jeden Winter zum richtigen Gesetz. Kein Dorf ist wie das andere."
+ "A village through the years. The calendar decides which fields bear, and you decide which page comes off. Build farms, barns, taverns and chapels, haggle with the neighbours, and talk the council into the right law each winter. No two villages are the same.": "Ein Dorf im Lauf der Jahre. Der Kalender bestimmt, welche Felder etwas abwerfen, und du bestimmst, welches Blatt drankommt. Bau Höfe, Stadel, Wirtshäuser und Kapellen, feilsch mit den Nachbarn und bring den Gemeinderat jeden Winter zum richtigen Gesetz. Kein Dorf ist wie das andere.",
+ "Your browser remembers your name, a random key for each room, your language, your settings and notes for the games, and the state of rooms you opened. It stays there until you delete the data of this website in your browser.": "Dein Browser merkt sich deinen Namen, für jeden Raum einen zufälligen Schlüssel, deine Sprache, deine Einstellungen und Notizen zu den Spielen und den Stand der Räume, die du geöffnet hast. Das bleibt dort, bis du die Daten dieser Website im Browser löschst.",
+ "Room locked": "Raum gesperrt",
+ "This room is locked": "Dieser Raum ist gesperrt",
+ "The host of room {code} isn’t letting anybody new in. Ask them to unlock it, then try again.": "In Raum {code} kommt gerade niemand Neues hinein. Bitte den Host, aufzusperren, und versuch es dann noch einmal.",
+ "Removed": "Entfernt",
+ "You’re out of this room": "Du bist nicht mehr in diesem Raum",
+ "The host of room {code} removed you. Only they can let you back in.": "Der Host von Raum {code} hat dich entfernt. Nur von dort kann man dich wieder hereinlassen.",
+ "Lock the room for new people": "Raum für Neue sperren",
+ "Locked. Let new people in again": "Gesperrt. Wieder für Neue öffnen",
+ "Let removed people back in": "Entfernte wieder hereinlassen"
 }

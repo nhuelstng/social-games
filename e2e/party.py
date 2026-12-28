@@ -85,7 +85,7 @@ class Table:
         return pg
 
     def _context(self):
-        return self.browser.new_context(viewport=SIZE, device_scale_factor=2, has_touch=True, is_mobile=SIZE["width"] < 700)
+        return self.browser.new_context(bypass_csp=True, viewport=SIZE, device_scale_factor=2, has_touch=True, is_mobile=SIZE["width"] < 700)
 
     def _phone(self, who: str):
         pg = (self.shared or self._context()).new_page()

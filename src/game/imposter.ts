@@ -35,8 +35,10 @@ export function createRoom(code: string, hostId: PlayerId, hostName: string): Ro
   }
 }
 
-export function cleanName(name: string): string {
-  return name.replace(/\s+/g, ' ').trim().slice(0, MAX_NAME) || 'Player'
+/** Names come over the wire: anything may be in there. Invisible characters could make one look like another. */
+export function cleanName(name: unknown): string {
+  if (typeof name !== 'string') return 'Player'
+  return name.slice(0, 500).replace(/\s+/g, ' ').replace(/[\u0000-\u001f\u007f-\u009f\u200b\u200e\u200f\u202a-\u202e\u2060-\u206f\ufeff]/g, '').trim().slice(0, MAX_NAME) || 'Player'
 }
 
 /** Returns the same object when nothing changed, otherwise a new state with seq + 1. */
@@ -95,6 +97,8 @@ function applyIntent(s: RoomState, by: PlayerId, i: Intent, env: Env): RoomState
       return vote(s, by, i.target, env)
     case 'guess':
       return guess(s, by, i.word, env)
+    default:
+      return s // whatever else a guest may send
   }
 }
 

@@ -20,7 +20,7 @@ with sync_playwright() as p:
     errors = []
 
     def phone(lang="en"):
-        pg = browser.new_context(viewport={"width": 390, "height": 780}, locale=lang).new_page()
+        pg = browser.new_context(bypass_csp=True, viewport={"width": 390, "height": 780}, locale=lang).new_page()
         pg.on("pageerror", lambda e: errors.append(str(e)))
         return pg
 

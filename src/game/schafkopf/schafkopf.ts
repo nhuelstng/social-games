@@ -182,6 +182,8 @@ function applyIntent(s: SkState, by: PlayerId, i: SkIntent, env: Env): SkState {
       return h && canRe(s, h, by) ? withHand(s, { ...h, re: by }) : s
     case 'autoplay':
       return isHost && h ? autoplay(s, h, i.target, env) : s
+    default:
+      return s // whatever else a guest may send
   }
 }
 
@@ -315,8 +317,11 @@ export function bidOptions(s: SkState, h: Hand, by: PlayerId): Contract[] {
 
 function bid(s: SkState, h: Hand, by: PlayerId, b: Bid, env?: Env): SkState {
   if (bidTurn(h) !== by) return s
-  if ('contract' in b && !bidOptions(s, h, by).some((c) => sameContract(c, b.contract))) return s
-  const next: Hand = { ...h, bids: { ...h.bids, [by]: 'contract' in b ? { contract: { ...b.contract } } : { pass: true } } }
+  if (!b || typeof b !== 'object') return s
+  // Our own words for it, not the guest's: there might be anything else in there.
+  const contract = 'contract' in b && b.contract ? bidOptions(s, h, by).find((c) => sameContract(c, b.contract)) : null
+  if (!contract && 'contract' in b) return s
+  const next: Hand = { ...h, bids: { ...h.bids, [by]: contract ? { contract } : { pass: true } } }
   return bidTurn(next) ? withHand(s, next) : endBidding(s, next, env)
 }
 

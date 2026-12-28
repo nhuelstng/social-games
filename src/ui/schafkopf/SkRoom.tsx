@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { SkIntent, SkView } from '../../game/schafkopf/types'
 import { t } from '../../lang'
 import { LanguagePick } from '../../lang/Speaks'
-import type { Session, Snapshot } from '../../net/session'
+import { isOut, type Session, type Snapshot } from '../../net/session'
 import { useWakeLock } from '../hooks'
 import { Music } from '../music/Music'
 import { Connecting, Status } from '../Room'
@@ -29,7 +29,7 @@ export function SkRoom({ code, session, snap, onLeave }: Props) {
   useWakeLock(true)
   const send = (i: SkIntent) => session.send(i)
   const hand = view?.hand ?? null
-  const ready = view && status !== 'closed' && status !== 'full'
+  const ready = view && !isOut(status)
 
   return (
     <main className={`sk-screen ${hand ? `sk-phase-${hand.phase}` : 'sk-phase-lobby'}`}>

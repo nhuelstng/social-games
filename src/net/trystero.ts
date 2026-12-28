@@ -5,7 +5,7 @@
 import { defaultRelayUrls, getRelaySockets, joinRoom } from 'trystero'
 import { Emitter } from './emitter'
 import { WatchedPeerConnection } from './report'
-import type { Transport, Wire } from './transport'
+import { MOST_FROM_GUEST, MOST_FROM_HOST, type Transport, type Wire } from './transport'
 import { turnConfig } from './turn'
 
 const APP_ID = 'nhuelstng-social-games-v1'
@@ -17,13 +17,23 @@ export const SIGNAL_RELAYS = defaultRelayUrls.filter((u) => !DEAD_RELAYS.include
 /** Data channel id for the fast lane; far away from the ids browsers hand out themselves. */
 const FAST_LANE_ID = 77
 
+/** Game packets are around 1 kB. */
+const MOST_FAST = 8000
+
 /** How many of the signaling relays are connected. */
 export function signaling(): { open: number; all: number } {
   const all = Object.values(getRelaySockets())
   return { open: all.filter((ws) => ws.readyState === WebSocket.OPEN).length, all: all.length }
 }
 
-export function trysteroTransport(code: string): Transport {
+/** The certificates of both ends, from the handshake. Whoever sits in between has others. */
+export function fingerprints(a = '', b = ''): string {
+  const of = (sdp: string) => [...new Set([...sdp.matchAll(/^a=fingerprint:(\S+ \S+)/gm)].map((m) => m[1].toLowerCase()))].sort().join(',')
+  const both = [of(a), of(b)]
+  return both.every(Boolean) ? both.sort().join('|') : ''
+}
+
+export function trysteroTransport(code: string, host: boolean): Transport {
   const rtcConfig = turnConfig(location.search)
   const room = joinRoom(
     { appId: APP_ID, password: `sg-${code}`, relayConfig: { urls: SIGNAL_RELAYS }, rtcPolyfill: WatchedPeerConnection, ...(rtcConfig && { rtcConfig }) },
@@ -32,7 +42,9 @@ export function trysteroTransport(code: string): Transport {
   const action = room.makeAction<string>('m')
   const msgs = new Emitter<[Wire, string]>()
 
+  const most = host ? MOST_FROM_GUEST : MOST_FROM_HOST
   action.onMessage((data, ctx) => {
+    if (typeof data !== 'string' || data.length > most) return
     try {
       msgs.emit(JSON.parse(data) as Wire, ctx.peerId)
     } catch {
@@ -53,7 +65,7 @@ export function trysteroTransport(code: string): Transport {
     try {
       const ch = pc.createDataChannel('fast', { negotiated: true, id: FAST_LANE_ID, ordered: false, maxRetransmits: 0 })
       ch.binaryType = 'arraybuffer'
-      ch.onmessage = (e) => fast.emit(new Uint8Array(e.data as ArrayBuffer), peer)
+      ch.onmessage = (e) => e.data instanceof ArrayBuffer && e.data.byteLength <= MOST_FAST && fast.emit(new Uint8Array(e.data), peer)
       lanes.set(peer, ch)
     } catch {
       /* connection already gone; the peer will rejoin */
@@ -79,6 +91,13 @@ export function trysteroTransport(code: string): Transport {
     onMessage: (cb) => msgs.on(cb),
     onPeerJoin: (cb) => room.onPeerJoin((c) => cb(c.peerId), { replay: true }),
     onPeerLeave: (cb) => room.onPeerLeave((c) => cb(c.peerId)),
+    line(peer) {
+      const pc = room.getPeers()[peer]?.connection
+      const line = pc ? fingerprints(pc.localDescription?.sdp, pc.remoteDescription?.sdp) : ''
+      // Never prove anything for a line that has no name: the proof would fit others as well.
+      if (!line) throw new Error('no fingerprints')
+      return line
+    },
     leave() {
       unlane.forEach((u) => typeof u === 'function' && u())
       fast.clear()

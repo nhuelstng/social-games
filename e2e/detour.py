@@ -31,7 +31,7 @@ with sync_playwright() as p:
     b = p.chromium.launch()
 
     def device(name):
-        pg = b.new_context(viewport={"width": 390, "height": 844}).new_page()
+        pg = b.new_context(bypass_csp=True, viewport={"width": 390, "height": 844}).new_page()
         pg.add_init_script(BLOCK)
         pg.on("pageerror", lambda e: errors.append(f"{name}: {e}"))
         return pg

@@ -4,8 +4,8 @@ import os; BASE = os.environ.get("BASE", "http://localhost:5173/social-games/")
 logs = []
 with sync_playwright() as p:
     b = p.chromium.launch(args=["--disable-features=WebRtcHideLocalIpsWithMdns"])
-    a = b.new_context(viewport={"width": 390, "height": 844}).new_page()
-    c = b.new_context(viewport={"width": 390, "height": 844}).new_page()
+    a = b.new_context(bypass_csp=True, viewport={"width": 390, "height": 844}).new_page()
+    c = b.new_context(bypass_csp=True, viewport={"width": 390, "height": 844}).new_page()
     for n, pg in (("host", a), ("guest", c)):
         pg.on("console", lambda m, n=n: logs.append(f"{n} {m.type}: {m.text[:200]}"))
     a.goto(BASE); a.get_by_role("button", name="Zuagroast", exact=True).click(); a.get_by_placeholder("e.g. Mara").fill("Host"); a.get_by_role("button", name="Create a room").click()

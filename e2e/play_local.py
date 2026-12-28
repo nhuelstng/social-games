@@ -6,7 +6,7 @@ import os; OUT = os.environ.get("OUT", "/tmp"); BASE = os.environ.get("BASE", BA
 errors = []
 with sync_playwright() as p:
     b = p.chromium.launch()
-    ctx = b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, has_touch=True)
+    ctx = b.new_context(bypass_csp=True, viewport={"width": 390, "height": 844}, device_scale_factor=2, has_touch=True)
     def page(name):
         pg = ctx.new_page()
         pg.on("pageerror", lambda e: errors.append(f"{name}: {e}"))
