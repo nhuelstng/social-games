@@ -64,6 +64,29 @@ with sync_playwright() as p:
     host.wait_for_function("Object.values(__sg.snapshot().view.picks).some(p => p.driver === 'kini' && p.vehicle === 'bulldog')")
     shot(host, "garage")
 
+    # A new name reaches everybody, also from the menu, and the host sees who is ready.
+    guest.locator(".kt-seat input").fill("Jonas II")
+    guest.keyboard.press("Enter")
+    expect(host.locator(".kt-players")).to_contain_text("Jonas II")
+    host.get_by_role("button", name="Menu").click()
+    host.locator(".kt-sheet .kt-field input").fill("Wirtin")
+    shot(host, "menu")
+    host.get_by_role("button", name="Stay").click()
+    expect(guest.locator(".kt-players")).to_contain_text("Wirtin")
+    expect(host.locator(".kt-actions")).to_contain_text("0 of 1 ready")
+    guest.get_by_role("button", name="I’m ready").click()
+    expect(host.locator(".kt-actions")).to_contain_text("Everybody’s ready")
+    expect(host.locator(".kt-ready")).to_have_count(1)
+    expect(host.get_by_text("Everybody’s ready")).to_be_in_viewport()
+    expect(guest.get_by_text("Waiting for Wirtin to start")).to_be_in_viewport()
+    assert host.evaluate("getComputedStyle(document.querySelector('.kt-hostnote')).position") == "static"  # not the look of the countdown
+    shot(host, "ready")
+    shot(guest, "guest")
+    # The new name survives a reload.
+    guest.reload()
+    guest.wait_for_selector(".kt-pick img", timeout=45_000)
+    expect(host.locator(".kt-players")).to_contain_text("Jonas II")
+
     if COURSE:
         host.locator(".kt-maps button", has_text=COURSE).click()
     host.get_by_role("button", name="Start the race").click()

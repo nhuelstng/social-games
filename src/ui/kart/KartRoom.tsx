@@ -15,7 +15,8 @@ import { assign, type Binding, hasTouch, loadBindings, pads, saveBindings, settl
 import { RulesSheet } from '../Rules'
 import { HandsList } from './Hands'
 import { Rules } from './rules'
-import { seatsOf } from './Seats'
+import { MyName, seatsOf } from './Seats'
+import { Ready, ReadyCount } from './Ready'
 import { StickSide } from './Stick'
 import { Volume } from './Volume'
 import { clock } from './words'
@@ -116,6 +117,11 @@ export default function KartRoom({ code, session, snap, onLeave }: Props) {
         <div className="kt-veil" onClick={() => setMenu(false)}>
           <div className="kt-sheet" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
             <h3>{t('Room {code}', { code })}</h3>
+            {view && !gone && (
+              <div className="kt-seat">
+                <MyName view={view} send={send} />
+              </div>
+            )}
             <button className="kt-btn" onClick={() => setMenu(false)}>
               {t(race && !race.results ? 'Back to the race' : 'Stay')}
             </button>
@@ -192,6 +198,7 @@ function Results({ view, race, send, onLeave }: { view: KartView; race: Race; se
             })}
           </p>
         )}
+        {isHost && <ReadyCount view={view} />}
         {isHost ? (
           <div className="kt-row">
             <button className="kt-btn go" onClick={() => (sound.unlock(), send({ type: 'start' }))}>
@@ -202,12 +209,15 @@ function Results({ view, race, send, onLeave }: { view: KartView; race: Race; se
             </button>
           </div>
         ) : (
-          <div className="kt-row">
-            <p className="kt-wait">{t('Waiting for {name} to go on…', { name: host?.name ?? t('the host') })}</p>
-            <button className="kt-btn quiet" onClick={onLeave}>
-              {t('Leave')}
-            </button>
-          </div>
+          <>
+            <p className="kt-hostnote">{t('Waiting for {name} to go on…', { name: host?.name ?? t('the host') })}</p>
+            <div className="kt-row">
+              <Ready view={view} send={send} />
+              <button className="kt-btn quiet" onClick={onLeave}>
+                {t('Leave')}
+              </button>
+            </div>
+          </>
         )}
       </div>
     </div>

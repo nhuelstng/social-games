@@ -287,7 +287,7 @@ export class RaceRuntime {
       if (i === d.racer) return
       if (bump(k, weight, { ...o, weight: vehicle(this.race.racers[i].vehicle).stats.weight }) > 0.12) this.tell({ kind: 'bump' }, 'bump', d, n, t)
     })
-    if (t > d.cowSafe && k.star <= 0)
+    if (t > d.cowSafe && k.star <= 0 && k.safe <= 0)
       for (let c = 0; c < this.track.crossers; c++) {
         const cow = this.track.crosser(c, t)
         if (!this.track.near(k, cow, 1.8) || k.y > this.track.spotAt(k.s, k.lat).y + 1.5) continue

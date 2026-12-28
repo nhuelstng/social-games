@@ -119,7 +119,7 @@ export class RaceScene {
   private world: World
   private karts: View[] = []
   private crossers: THREE.Object3D[]
-  private shots = new Map<string, { o: THREE.Object3D; seen: boolean }>()
+  private shots = new Map<string, { o: THREE.Object3D; seen: boolean; size: number; full: number }>()
   private shotModels: THREE.Object3D[]
   private dog = buildItem('dackel')
   private puffs: Puffs
@@ -430,9 +430,8 @@ export class RaceScene {
       if (!s) {
         const o = this.shotModels[h.type].clone()
         o.position.set(h.x, h.y, h.z)
-        o.scale.setScalar(type === 'blasmusi' ? 2.1 : type === 'knoedel' ? 1.25 : 1.1)
-        this.scene.add(o)
-        this.shots.set(key, (s = { o, seen: true }))
+                this.scene.add(o)
+        this.shots.set(key, (s = { o, seen: true, size: 0, full: type === 'blasmusi' ? 2.1 : type === 'knoedel' ? 1.25 : 1.1 }))
       }
       s.seen = true
       const lift = type === 'schmalz' ? 0.05 : type === 'blasmusi' ? 1.6 + Math.abs(Math.sin(this.t * 7)) * 0.7 : type === 'senf' ? 0.04 : type === 'hendl' ? 0.7 + Math.abs(Math.sin(this.t * 9 + h.id)) * 0.35 : type === 'knoedel' ? 0.85 : 1
@@ -447,11 +446,14 @@ export class RaceScene {
       else s.o.rotation.y = h.yaw
       if (type === 'blasmusi' && Math.random() < 0.3) this.sparks.emit(s.o.position, new THREE.Vector3((Math.random() - 0.5) * 4, 4, (Math.random() - 0.5) * 4), 0.2, 0.9, '#ffd24a', 0)
     }
-    for (const [k, s] of this.shots)
-      if (!s.seen) {
-        s.o.removeFromParent()
-        this.shots.delete(k)
-      }
+    // Whatever lies on the road grows and shrinks quickly instead of blinking in and out.
+    for (const [k, s] of this.shots) {
+      s.size = clamp(s.size + (s.seen ? dt : -dt) * 6, 0, 1)
+      s.o.scale.setScalar(s.full * Math.max(0.01, s.size))
+      if (s.seen || s.size > 0) continue
+      s.o.removeFromParent()
+      this.shots.delete(k)
+    }
   }
 
   private camera(e: Eye, dt: number) {

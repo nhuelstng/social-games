@@ -36,6 +36,8 @@ export interface Kart {
   steer: number
   /** Seconds until you are back on the road after falling off it. */
   sunk: number
+  /** Seconds left in which nothing on the course can stun you again, after a spin or a fall. */
+  safe: number
   s: number
   lat: number
   /** Times the line was crossed; 0 on the grid. */
@@ -60,6 +62,8 @@ export interface Road {
   /** Race time, ms: some courses have something that moves by it. */
   ms: number
 }
+/** Long enough to get going again and out of the way of whatever it was. */
+export const SAFE_S = 1.6
 /** What happened during a step, for sounds and rumble. */
 export type Moment = 'hop' | 'bell1' | 'bell2' | 'bell3' | 'boost' | 'fence' | 'air' | 'land' | 'yodel' | 'slow' | FallMoment | SpecialMoment
 /** Over the edge, on or in what is down there, caught by the hook, let go above the road. */
@@ -73,6 +77,10 @@ const GRASS = 0.55
 const WILD = 0.45
 const SOFT = 0.5
 const TIER_BOOST = [0.7, 1.25, 2.0]
+/** How tight a drift turns, as a share of the turn rate, by how far you steer into it (-1 … 1). With the
+ * wheel straight it follows a middling bend, against it the kart runs all but straight, and into it a drift
+ * turns tighter than plain steering. Anything sharper ends in the fence before a person can react (human.ts). */
+const arc = (into: number) => 0.35 + (into > 0 ? 0.55 : 0.4) * into
 export const FLOWER_TOP = 0.008
 export const MAX_FLOWERS = 10
 
@@ -82,7 +90,7 @@ const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x))
 
 export function gridKart(track: Track, slot: number): Kart {
   const s = track.len - 5 - slot * 4.2, lat = slot % 2 ? 3 : -3, p = track.spotAt(s, lat)
-  return { x: p.x, y: p.y, z: p.z, vy: 0, dir: Math.atan2(p.tx, p.tz), slip: 0, v: 0, kx: 0, kz: 0, drift: 0, charge: 0, boost: 0, power: 1.3, spin: 0, star: 0, air: false, trick: false, steer: 0, sunk: 0, s, lat, lap: 0 }
+  return { x: p.x, y: p.y, z: p.z, vy: 0, dir: Math.atan2(p.tx, p.tz), slip: 0, v: 0, kx: 0, kz: 0, drift: 0, charge: 0, boost: 0, power: 1.3, spin: 0, star: 0, air: false, trick: false, steer: 0, sunk: 0, safe: 0, s, lat, lap: 0 }
 }
 
 export function boost(k: Kart, seconds: number, power = 1.32) {
@@ -104,6 +112,7 @@ export function step(k: Kart, i: Input, r: Road, dt = DT): Moment[] {
   const icy = onIce(track, k)
   const spinning = k.spin > 0
   k.spin = Math.max(0, k.spin - dt)
+  k.safe = spinning ? SAFE_S : Math.max(0, k.safe - dt)
   k.star = Math.max(0, k.star - dt)
   const steer = spinning ? 0 : clamp(i.steer, -1, 1)
   k.steer += (steer - k.steer) * Math.min(1, dt * (icy ? 4 : 14))
@@ -132,10 +141,10 @@ export function step(k: Kart, i: Input, r: Road, dt = DT): Moment[] {
   let turn: number
   if (k.drift) {
     const into = k.steer * k.drift
-    turn = k.drift * stats.turn * (0.78 + 0.68 * into)
+    turn = k.drift * stats.turn * arc(into)
     if (!k.air) {
       const before = tierOf(k.charge)
-      k.charge += dt * (icy ? 2 : 1) * stats.drift * (0.75 + 0.45 * Math.max(0, into))
+      k.charge += dt * (icy ? 2 : 1) * stats.drift * (0.95 + 0.15 * Math.max(0, into))
       const now = tierOf(k.charge)
       if (now > before) out.push(`bell${now}` as Moment)
     }
@@ -194,7 +203,8 @@ export function step(k: Kart, i: Input, r: Road, dt = DT): Moment[] {
       k.dir = dir
       // Scraping along costs speed too, or the fence would do the steering for you.
       if (k.v > 5) k.v -= SCRAPE * dt
-      if (into > 0.45) k.drift = 0
+      // Brushing it is no reason to lose a drift.
+      if (into > 0.6) k.drift = 0
       if (into > 0.22 && k.v > 7) out.push('fence')
     }
     k.kx *= 0.3

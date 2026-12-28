@@ -1,7 +1,7 @@
 // Going over the edge, through a hole or into the beer, and being hooked back by
 // Aloisius, the angel with the fishing rod. Runs inside the driving step, so
 // everybody falls on their own device without asking anyone.
-import { G, type Kart, type Moment, wrapA } from './physics'
+import { G, type Kart, type Moment, SAFE_S, wrapA } from './physics'
 import { type Track } from './track'
 
 /** Seconds of falling, then of hanging on the hook. */
@@ -76,7 +76,7 @@ export function falling(k: Kart, track: Track, dt: number, out: Moment[]): boole
     return true
   }
   if (track.gapS(k.s, to.s) < 0 && to.s > k.s) k.lap--
-  Object.assign(k, { x: p.x, z: p.z, y: Math.max(k.y, p.y + 0.5), s: to.s, lat: to.lat, dir, slip: 0, v: AGAIN_V, vy: 0, kx: 0, kz: 0, air: true, sunk: 0 })
+  Object.assign(k, { x: p.x, z: p.z, y: Math.max(k.y, p.y + 0.5), s: to.s, lat: to.lat, dir, slip: 0, v: AGAIN_V, vy: 0, kx: 0, kz: 0, air: true, sunk: 0, safe: SAFE_S })
   out.push('back')
   return true
 }

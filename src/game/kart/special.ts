@@ -81,12 +81,46 @@ export const blow = (w: { every: number }, ms: number) => {
   const u = Math.sin((ms / 1000 / w.every) * TURN)
   return Math.sign(u) * Math.max(0, Math.abs(u) * 1.35 - 0.35)
 }
-/** Where the rolling things are right now: metres along the course, and how far through their run (0 … 1). */
-export function rollers(track: Track, x: Extract<Special, { kind: 'roll' }>, ms: number): { s: number; lat: number; u: number }[] {
+/** Metres it takes something that rolls to get in over the fence, or out again. */
+const HOP = 15
+/** Metres of a tunnel mouth in the road, and how deep it leads down. */
+export const MOUTH = 20
+const DEEP = 6
+/** How far under the road something is that comes up from a tunnel mouth, `d` metres after the start and `left` before the end of its way. */
+export const depth = (d: number, left: number) => {
+  const u = 1 - Math.min(d, left) / MOUTH
+  return u <= 0 ? 0 : -DEEP * (u < 0.3 ? (u * u) / 0.6 : u - 0.15)
+}
+/** Too long to hop over a fence: these use tunnels. */
+export const longish = (x: { r: number; l?: number }) => (x.l ?? x.r) > x.r
+
+export interface Rolling {
+  s: number
+  lat: number
+  /** Its lane; `lat` is somewhere else while it comes in or leaves. */
+  lane: number
+  /** Metres above the road, below 0 while it is still out of sight. */
+  y: number
+  /** 0 … 1 through its run. */
+  u: number
+}
+/** On which side of the road it is shorter to the fence, rather on its own. */
+function outside(track: Track, s: number, lat: number, i: number, r: number): number {
+  const own = Math.sign(lat) || (i % 2 ? 1 : -1), { lo, hi } = track.laneAt(s, 0), far = (side: number) => (side > 0 ? hi : -lo)
+  const side = far(own) > far(-own) + 3 ? -own : own
+  return side * (far(side) + r + 1.2)
+}
+/** Where the rolling things are right now. They never appear on the road out of nothing: round ones hop
+ * in over the fence and out again, long ones come up from a tunnel mouth and go down into the next. */
+export function rollers(track: Track, x: Extract<Special, { kind: 'roll' }>, ms: number): Rolling[] {
   const long = (x.to - x.from) * track.len
-  return x.lats.map((lat, i) => {
-    const u = (((ms / 1000) * x.v) / long + i / x.lats.length) % 1, v = u < 0 ? u + 1 : u
-    return { s: track.wrapS(x.to * track.len - v * long), lat, u: v }
+  return x.lats.map((lane, i) => {
+    const v = (((ms / 1000) * x.v) / long + i / x.lats.length) % 1, u = v < 0 ? v + 1 : v, d = u * long, s = track.wrapS(x.to * track.len - d)
+    if (longish(x)) return { s, lat: lane, lane, y: depth(d, long - d), u }
+    const q = Math.min(d, long - d) / HOP
+    if (q >= 1) return { s, lat: lane, lane, y: 0, u }
+    const from = outside(track, (d < long / 2 ? x.to : x.from) * track.len, lane, i, x.r)
+    return { s, lat: from + (lane - from) * q, lane, y: 23 * q * (1 - q) - x.r * 3.2 * (1 - q) ** 5, u }
   })
 }
 
@@ -113,6 +147,8 @@ export function jam(track: Track, x: Of<'jam'>, ms: number): { s: number; lat: n
 /** Booths stand between the gates. */
 export const BOOTH = { l: 3.6, w: 0.75 }
 export const booths = (x: Of<'toll'>) => x.lats.slice(1).map((l, i) => (l + x.lats[i]) / 2)
+/** Seconds until a gate that is up comes down again, or 0. */
+export const gateLeft = (x: Of<'toll'>, i: number, ms: number) => Math.max(0, x.up - share(ms, x.every, i / x.lats.length)) * x.every
 export const gateUp = (x: Of<'toll'>, i: number, ms: number) => share(ms, x.every, i / x.lats.length) < x.up
 /** Seconds until the next blast; the rock is there when `shut`, from the round's start until it blows. */
 export const fuse = (x: Of<'blast'>, ms: number) => {
@@ -223,7 +259,8 @@ export function block(k: Kart, track: Track, to: { s: number; lat: number }, ms:
         if (u >= x.down || k.y > track.spotAt(to.s, to.lat).y + 3) return
         // Whoever is under it while it comes down, or drives into it later.
         if (u * x.every < 0.12 && ds < PRESS.l && Math.abs(to.lat - lat) < PRESS.w) {
-          if (k.spin <= 0) out.push('stamped')
+          if (dazed(k)) return
+          out.push('stamped')
           spinOut(k, 1)
           k.v *= 0.1
         } else if (k.spin <= 0) to = solid(k, track, to, { s: x.at * track.len, lat }, PRESS, 'fence', out)
@@ -268,7 +305,7 @@ export function block(k: Kart, track: Track, to: { s: number; lat: number }, ms:
       }
     if (x.kind === 'jaws' && crossed(x.at, 0)) {
       const lane = x.lats.indexOf(nearest(x.lats, (l) => l, to.lat))
-      if (bite(x, lane, ms) < x.shut) {
+      if (bite(x, lane, ms) < x.shut && !dazed(k)) {
         spinOut(k, 0.9)
         k.v *= 0.2
         out.push('crunch')
@@ -312,12 +349,12 @@ export function touch(k: Kart, track: Track, ms: number, dt: number, landed: boo
 function one(x: Special, k: Kart, track: Track, ms: number, dt: number, landed: boolean, out: Moment[]) {
   const height = k.air ? k.y - track.spotAt(k.s, k.lat).y : 0
   // Big things also catch you just off the ground.
-  if (x.kind === 'roll' && k.spin <= 0 && k.star <= 0 && height < x.r * 1.5 && rollers(track, x, ms).some((o) => Math.abs(track.gapS(o.s, k.s)) < (x.l ?? x.r) + KART_R * 0.7 && Math.abs(o.lat - k.lat) < x.r + KART_R * 0.6)) {
+  if (x.kind === 'roll' && !dazed(k) && k.star <= 0 && height < x.r * 1.5 && near(track, k.s, x, 8) && rollers(track, x, ms).some((o) => Math.abs(o.y) < 1 && Math.abs(track.gapS(o.s, k.s)) < (x.l ?? x.r) + KART_R * 0.7 && Math.abs(o.lat - k.lat) < x.r + KART_R * 0.6)) {
     spinOut(k, 0.9)
     k.v *= 0.35
     out.push('rolled')
   }
-  if (x.kind === 'pendulum' && k.spin <= 0 && k.star <= 0 && height < 2.5 && Math.abs(track.gapS(x.at * track.len, k.s)) < 1.9 && Math.abs(swingAt(x, ms) - k.lat) < x.r + KART_R * 0.6) {
+  if (x.kind === 'pendulum' && !dazed(k) && k.star <= 0 && height < 2.5 && Math.abs(track.gapS(x.at * track.len, k.s)) < 1.9 && Math.abs(swingAt(x, ms) - k.lat) < x.r + KART_R * 0.6) {
     // It takes you along the way it swings.
     const way = Math.sign(swingAt(x, ms + 30) - swingAt(x, ms)) || 1, p = track.spotAt(k.s)
     spinOut(k, 0.8)
@@ -326,7 +363,7 @@ function one(x: Special, k: Kart, track: Track, ms: number, dt: number, landed: 
     k.kz += p.tx * way * 17
     out.push('swung')
   }
-  if (x.kind === 'bars' && k.spin <= 0 && k.star <= 0 && height < 1.7)
+  if (x.kind === 'bars' && !dazed(k) && k.star <= 0 && height < 1.7)
     for (const b of x.posts) {
       const ds = track.gapS(b.at * track.len, k.s), dl = k.lat - b.lat
       if (Math.abs(ds) > b.r + 2 || barGap(b, ds, dl, ms) > BAR_W + KART_R * 0.5) continue
@@ -343,13 +380,14 @@ function one(x: Special, k: Kart, track: Track, ms: number, dt: number, landed: 
   if (x.kind === 'jam' && near(track, k.s, x, 70) && share(ms, x.every) >= 0.42 && share(ms - dt * 1000, x.every) < 0.42) out.push('siren')
   if (x.kind === 'blast' && Math.abs(track.gapS(k.s, x.at * track.len)) < 130 && !fuse(x, ms).shut && fuse(x, ms - dt * 1000).shut) out.push('boom')
   if (x.kind === 'train' && k.spin <= 0 && k.star <= 0 && height < 2.6 && Math.abs(k.lat - x.lat) < TRAIN_W + KART_R * 0.6) {
-    const t = trainAt(track, x, ms), d = track.gapS(k.s, x.to * track.len) - (t?.gone ?? 0)
-    if (t && d < 1 && d > -x.long) {
-      const p = track.spotAt(k.s), way = x.lat > 0 ? -1 : 1 // towards the platform
-      if (t.stands) k.v *= 0.9
+    const t = trainAt(track, x, ms), way = track.gapS(k.s, x.to * track.len), d = way - (t?.gone ?? 0)
+    // Where it is still down in its tunnel, you drive over it.
+    if (t && d < 1 && d > -x.long && depth(way, (x.to - x.from) * track.len - way) > -1) {
+      const p = track.spotAt(k.s), aside = x.lat > 0 ? -1 : 1 // towards the platform
+      if (t.stands || k.safe > 0) k.v *= 0.9
       else spinOut(k, 0.9), (k.v *= 0.3), out.push('train')
-      k.kx = -p.tz * way * 14
-      k.kz = p.tx * way * 14
+      k.kx = -p.tz * aside * 14
+      k.kz = p.tx * aside * 14
     }
   }
   if (k.air) return
@@ -413,6 +451,9 @@ function one(x: Special, k: Kart, track: Track, ms: number, dt: number, landed: 
   }
 }
 
+/** Knocked over, or only just up again. */
+const dazed = (k: Kart) => k.spin > 0 || k.safe > 0
+
 /** What to steer around: a place on the road, half as wide as `w`. */
 export interface Dodge {
   s: number
@@ -432,7 +473,7 @@ export function hazards(track: Track, k: Kart, ms: number, reach: number): Dodge
     if (x.kind === 'roll')
       for (const o of rollers(track, x, ms)) {
         const d = track.gapS(k.s, o.s), meet = (d * k.v) / Math.max(1, k.v + x.v)
-        if (d > 0 && meet < reach) out.push({ s: k.s + meet, lat: o.lat, w: x.r + 1.8 })
+        if (d > 0 && meet < reach) out.push({ s: k.s + meet, lat: o.lane, w: x.r + 1.8 })
       }
     if (x.kind === 'pendulum') {
       const d = track.gapS(k.s, x.at * len)

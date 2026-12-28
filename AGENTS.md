@@ -51,6 +51,8 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
     `ui/kart/figures.ts` und eine Stimme in `audio.ts`, Fahrzeuge ein Modell in
     `ui/kart/rides.ts` (nichts Hohes mittig hinten: da sitzt die Kamera), Items eins in
     `models.ts`. Fahrzeuge unterscheiden sich über drei Runden um höchstens 4 % (Test). Tests: `kart.test.ts`.
+    Driften ist auf Menschen abgestimmt: `human.ts` spielt jemanden mit Reaktionszeit und Tasten, für den sich Driften lohnen muss (Test).
+    Namen ändert jeder in Garage und Menü (`rename`), Gäste melden sich bereit (`ready`, gilt je Gerät); der Host muss darauf nicht warten.
     Strecken sind Daten (`maps/*.ts`, `MapDef`); `Track` (`track.ts`) macht daraus Straße,
     Kisten, Blumen, Schanzen. Es gibt keine globale Strecke: Physik, Bots und Host bekommen
     den `Track` übergeben. Der Host wählt in der Garage (`settings.map`, fürs Rennen `race.map`).
@@ -66,7 +68,9 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
     Markenzeichen und kommt nur dort vor: Heuballen, Eis, Eisbachwelle, Teufelsrad, K-Punkt, Schweben,
     Käswände, Gärbottich, Nussknacker, Faust, Stau mit Rettungsgasse, Schwanenfähre, Holzrutsche, S-Bahn, Würstelspieße (`bars`), Bumper (`bumpers`), Schleudern (`launch`). Dazu Bausteine für alle: `pads` (Schubpfeile), `roll`
     (kommt entgegengerollt), `pendulum`, `wind`, `belt`, `toll` (Mautschranken), `blast` (Fels, der gesprengt wird), `press` (stampft auf eine Spur), `plates` (Platten, die reihum wegklappen; dazwischen fällt man). Alles rechnet in `step()` auf jedem Gerät nur
-    aus der Rennzeit `ms`, es geht also nichts extra über die Leitung; `aim` sagt den Bots, wo sie
+    aus der Rennzeit `ms`, es geht also nichts extra über die Leitung; nichts Festes darf aus dem Nichts auf der Straße stehen
+    oder dort verschwinden: Rundes hüpft über den Zaun herein und hinaus, Langes und Züge kommen aus einer Tunnelrampe (`depth`, `mouth`) und
+    treffen erst, wenn sie oben sind; Schranken und Fels warnen gelb. Nach Dreher oder Sturz ist man kurz sicher (`k.safe`); `aim` sagt den Bots, wo sie
     hinfahren sollen, `hazards`, was sie meiden.
     Rand und Boden: `open` = Stück ohne Zaun, wer drüberfährt, fällt; `holes` = Löcher in der Straße;
     `soft` = zähe Flecken auf der Straße; `wide` = Zaun weiter draußen, dahinter langsames Gelände (mit
