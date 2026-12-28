@@ -217,8 +217,7 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
   steht im Hash (`app/route.ts`): leer = Menü, `#/kart` = Seite des Spiels, `#/ABCD/kart` = Raum (alte
   `#/ABCD`-Links gehen weiter; umbenannte Spiele heißen dort anders als ihre Id, siehe `PATH`: `#/mord`, `#/kinireich`). Codes sind groß geschrieben, Spiele klein. Was zu sehen ist, folgt aus der
   Adresse, darum stimmen Reload, Einladung und Zurück-Taste überein. Schafkopf (`ui/schafkopf/`):
-  Wirtsstube-Look (Entwurf B1 + Wirtshausschild „Eisenring mit Sau“, siehe
-  `proposals/schafkopf/`), ab 900px Desktop-Layout mit Tafel und Spielzettel.
+  Wirtsstube-Look (Entwurf B1 + Wirtshausschild „Eisenring mit Sau“), ab 900px Desktop-Layout mit Tafel und Spielzettel.
   Startseite (`Menu.tsx`): ein Tisch voller Bierfuizl (`Fuizl.tsx`), je Spiel eins, nach Stimmung sortiert (`KINDS` in `games.ts`) und nach
   Gruppengröße gefiltert; Platz für beliebig viele Spiele. Ein Fuizl braucht `kind`, `players`, `short`, `sign` (Farbe). Die Uhr (`clockwork.ts`,
   geschnitztes Uhrenhaus) entscheidet für Unentschlossene: zwölf passende Spiele am Ring, drehen, das oberste ist es. Das Uhrwerk ist ein echtes Räderwerk (Federhaus → Mittelrad → Hemmung →
@@ -267,7 +266,9 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
 - Alter (`ui/Age.tsx`, `age` in jeder `info.tsx`): Seit Juni 2026 muss vor dem Spiel stehen, ab wann und warum (§ 5c Abs. 3 JMStV). Selbst
   eingeschätzt, darum nie wie ein USK-Zeichen aussehen lassen. Wer ein Spiel ändert, prüft es mit; mehr als 12 soll keins brauchen.
 - Lizenzen (`licenses.ts`): Der Build legt die Texte aller mitgelieferten Pakete als `licenses.txt` neben die Seite und bricht ab, wenn
-  eins keinen hat. Geheimrat steht unter CC BY-NC-SA 4.0 (`src/game/geheimrat/LICENSE.md`): nichts damit verdienen.
+  eins keinen hat. Das Projekt selbst steht unter CC BY-NC-SA 4.0 (`LICENSE`), Geheimrat muss es wegen Secret Hitler
+  (`src/game/geheimrat/LICENSE.md`): nichts damit verdienen, nichts Fremdes einbauen, das dazu nicht passt.
+- `README.md` ist die Seite für Leute von außen (Englisch). Neues Spiel: dort eine Zeile in die Tabelle. Bilder in `docs/images/`.
 - `window.__sg` – Automations-Hook (`snapshot()`, `send(intent)`) für E2E und
   den MCP-Server; zeigt nur, was der Spieler ohnehin sieht.
 

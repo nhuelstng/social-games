@@ -20,8 +20,6 @@ export type AnyAction =
   | { type: 'connection'; playerId: PlayerId; connected: boolean }
   | { type: 'tick' }
 
-export const gameOf = (s: AnyState): GameId => s.game ?? 'imposter'
-
 export const GAME_IDS: GameId[] = ['imposter', 'schafkopf', 'kart', ...PARTY_GAMES.map((g) => g.id)]
 export const isGameId = (x: unknown): x is GameId => GAME_IDS.includes(x as GameId)
 

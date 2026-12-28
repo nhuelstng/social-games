@@ -10,7 +10,6 @@ export const MAPS: { id: MapId; name: string; about: string }[] = [
 export const isMap = (x: unknown): x is MapId => MAPS.some((m) => m.id === x)
 
 export const GRASS = 0, WATER = 1, ROCK = 2, FORD = 3
-export const NODE_KINDS = ['wood', 'food', 'salt'] as const
 /** A tree, a patch of mushrooms, a salt rock: one tile each. */
 export interface Node {
   x: number

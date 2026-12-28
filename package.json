@@ -2,6 +2,10 @@
   "name": "social-games",
   "private": true,
   "version": "0.1.0",
+  "description": "Bavarian party games for phones and computers in the browser, without an app, an account or a server",
+  "license": "CC-BY-NC-SA-4.0",
+  "homepage": "https://nhuelstng.github.io/social-games/",
+  "repository": { "type": "git", "url": "git+https://github.com/nhuelstng/social-games.git" },
   "type": "module",
   "scripts": {
     "dev": "vite",
