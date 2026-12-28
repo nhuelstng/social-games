@@ -1,4 +1,4 @@
-"""Tatort Stammtisch through the UI: a whole case with four players, one of whom
+"""Mord am Stammtisch through the UI: a whole case with four players, one of whom
 reloads in the middle of it, a late guest who watches, one who leaves and whose
 mats land on the table, and then a second case. For the knobs (SG_BASE, SHOTS,
 WEBRTC, W, H) see party.py. N=8 plays with a full table.
@@ -10,7 +10,7 @@ from party import SIZE, Table, expect
 NAMES = ["Niclas", "Mara", "Jonas", "Maximiliane", "Zoe", "Ben", "Lisbeth", "Tom"][: int(os.environ.get("N", 4))]
 WIDE = SIZE["width"] >= 1080
 
-with Table("Tatort Stammtisch", NAMES) as t:
+with Table("Mord am Stammtisch", NAMES) as t:
     host, mara, jonas = t.phones[:3]
 
     def match(pg):

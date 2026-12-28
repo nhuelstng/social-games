@@ -8,6 +8,7 @@ export const info: PartyUi = {
   order: 16,
   kind: 'hands',
   players: [1, 6],
+  age: [12, 'alcohol, drunken guests and brawls.'],
   short: 'Run a beer tent together',
   sign: '#2f6fb8',
   name: 'Ozapft',

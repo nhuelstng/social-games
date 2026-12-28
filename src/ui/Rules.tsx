@@ -12,7 +12,7 @@ const TEXT = Object.fromEntries(
   Object.entries(found).map(([path, load]) => [path.split('/')[1], lazy(() => load().then((m) => ({ default: m.Rules }), () => ({ default: NoRules })))]),
 ) as Partial<Record<GameId, ComponentType>>
 
-export function RulesSheet({ onClose, children }: { onClose: () => void; children: ReactNode }) {
+export function RulesSheet({ title = t('How to play'), onClose, children }: { title?: string; onClose: () => void; children: ReactNode }) {
   useEffect(() => {
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
     addEventListener('keydown', esc)
@@ -20,8 +20,8 @@ export function RulesSheet({ onClose, children }: { onClose: () => void; childre
   }, [onClose])
   return (
     <div className="sheet-backdrop" onClick={onClose}>
-      <div className="sheet pt-rules" role="dialog" aria-modal="true" aria-label={t('How to play')} onClick={(e) => e.stopPropagation()}>
-        <h3>{t('How to play')}</h3>
+      <div className="sheet pt-rules" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
+        <h3>{title}</h3>
         {children}
         <LanguagePick />
         <button className="btn primary" onClick={onClose}>

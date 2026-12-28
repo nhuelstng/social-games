@@ -8,6 +8,7 @@ export const info: PartyUi = {
   order: 12,
   kind: 'talk',
   players: [3, 10],
+  age: [6, 'the others can write anything, and you read it.'],
   short: 'Everybody lies, one answer is true',
   sign: '#c4572a',
   name: 'Schmarrn',

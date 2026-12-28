@@ -19,6 +19,9 @@ export interface GameInfo extends DialGame {
   kind: Kind
   /** Fewest and most people. The menu hides games that don't suit the group. */
   players: readonly [number, number]
+  /** From what age, and why: German law wants to see both before a game starts (§ 5c (3) JMStV). Our
+   *  own assessment, to be made by whoever adds or changes a game; 16 and up would need a real barrier. */
+  age: 0 | readonly [from: 6 | 12, why: string]
   /** A few words for its sign in the menu. */
   short: string
   /** Colour of the sign; cream text has to be readable on it. */
@@ -34,6 +37,7 @@ export const GAMES: GameInfo[] = [
     id: 'imposter',
     kind: 'talk',
     players: [3, 12],
+    age: [6, 'bluffing and suspecting each other.'],
     short: 'One of you doesn’t know the word',
     sign: '#8c2f2a',
     name: 'Zuagroast',
@@ -46,6 +50,7 @@ export const GAMES: GameInfo[] = [
     id: 'schafkopf',
     kind: 'cards',
     players: [4, 4],
+    age: 0,
     short: 'The real thing, for exactly four',
     sign: '#2f4a3e',
     name: 'Schafkopf',
@@ -58,6 +63,7 @@ export const GAMES: GameInfo[] = [
     id: 'kart',
     kind: 'hands',
     players: [1, 12],
+    age: [6, 'cartoon throwing, hits and falls.'],
     short: 'Karts, dumplings, cows on the road',
     sign: '#2d6a8a',
     name: 'Almabtrieb',

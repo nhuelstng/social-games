@@ -1,6 +1,6 @@
 // What a big real-time game on a map needs to be drawn, whatever the game: light, a camera
 // that looks north and down at a fixed angle, crowds made of a few parts each, rings, health
-// bars, arrows and splinters. Age of Bavaria and Bavaria Fortress build on it.
+// bars, arrows and splinters. Kinireich and Bavaria Fortress build on it.
 import * as THREE from 'three'
 import { Adapt, LEVELS } from '../kart/adapt'
 import { bake, box, cyl, disposeTree, G, M, S, sph } from '../kart/kit'

@@ -21,6 +21,7 @@ export const info: PartyUi = {
   order: 10,
   kind: 'talk',
   players: [5, 15],
+  age: [12, 'creepy nights, lying and voting people out.'],
   short: 'Who grows antlers at night?',
   sign: '#24405f',
   name: 'Wolpertinger',

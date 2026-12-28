@@ -127,7 +127,7 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
     `people.ts` = Stammgäste als Daten (Eigenheiten, Freunde, Feinde, Sprüche): neuer Gast = ein Eintrag dort, ein Gesicht in
     `ui/boazn/faces.tsx`. `day.ts` = Preise, Einrichtung, Lockmittel, Gemeinheiten, wer wohin geht. `bot.ts` = Wirte vom Computer,
     auch für wen offline ist. Tests (`boazn.test.ts`) halten fest, dass Menschenkenntnis mehr bringt als allen einzuschenken.
-  - Age of Bavaria (`bavaria/`): Echtzeitstrategie, 1–4 Leute, dazu Dörfer vom Computer; lobby → battle → over. `game.ts` hält nur Raum,
+  - Kinireich (`bavaria/`): Echtzeitstrategie, 1–4 Leute, dazu Dörfer vom Computer; lobby → battle → over. `game.ts` hält nur Raum,
     Völker und Ergebnis. Die Schlacht läuft daneben im **Gleichschritt** (`game/lockstep.ts`, `battle.ts` sagt ihm nur, worum es geht): Alle Geräte rechnen dieselbe `Sim` (`sim.ts`,
     10 Ticks/s), über die Leitung gehen nur Befehle. Der Host nummeriert sie und schickt jede Sekunde eine Prüfsumme; passt sie nicht oder
     fehlt etwas (Reload, spätes Beitreten), holt sich der Gast den ganzen Stand. Darum in `sim.ts`, `path.ts`, `land.ts` nur + − * / und `sqrt`:
@@ -137,7 +137,7 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
     `bot.ts` = Bürgermeister vom Computer, auch für wen offline ist (rechnet nur beim Host). Nach Änderungen an Werten Völker gegeneinander
     antreten lassen: `bots.test.ts`. Regeln: `sim.test.ts`, Netz (Verluste, Reload): `battle.test.ts`.
   - Bavaria Fortress (`fortress/`): Burgenspiel nach Art von Stronghold, 1–4 Leute; lobby → siege → over. Modus `hold`: alle in *einer* Burg
-    (`Side.ids`) gegen Wellen von Raubrittern (`horde`), `feud`: je eine Burg. Aufbau und Gleichschritt wie Age of Bavaria (`siege.ts`), es gelten
+    (`Side.ids`) gegen Wellen von Raubrittern (`horde`), `feud`: je eine Burg. Aufbau und Gleichschritt wie Kinireich (`siege.ts`), es gelten
     dieselben Rechenregeln (nur + − * / `sqrt`), und nichts darf neben dem Zustand gemerkt werden, was sich nicht aus ihm ergibt.
     Wer kein Soldat ist, sucht sich selbst Arbeit (`employ`, `toil`: holen, arbeiten, liefern). `reasons` = warum die Stimmung steigt oder sinkt.
     `ways.ts` = zwei Ebenen, Boden (0) und Mauerkrone (1); hinauf nur über eigene Türme, Tore und angelehnte Leitern. `route` = Weg für einen,
@@ -166,7 +166,7 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
     Drei Expressstrecken je Partie (`FAR`, `prizes`): wer am Ende auf eigenem Gleis am schnellsten ist, kriegt `PRIZE`. Tunnel auch unter eigenem
     altem Gleis (`dig`). Im letzten Jahr kommt der König: geheimes Gebot (`Plan.feast`, `FEAST`).
     `SHOW=1 npx vitest run src/game/bockerl --silent=false` zeigt Siege je Platz und Temperament; nach Änderungen an Preisen ansehen.
-  - Tatort Stammtisch (`tatort/`): Krimi zum Reden, 3–8 Leute; case → talk 1 → search → talk 2 → alibi → talk 3 → accuse → reveal → over.
+  - Mord am Stammtisch (`tatort/`): Krimi zum Reden, 3–8 Leute; case → talk 1 → search → talk 2 → alibi → talk 3 → accuse → reveal → over.
     Ein Fall ist ein Gitter Person ↔ Ort ↔ Ding ↔ Streit, der Täter eine Zeile davon. `logic.ts` = was ein Hinweis ausschließt (dieselbe
     Regel füllt das Notizbuch), `make.ts` = erfindet Fälle, die ohne den Täter genau eine Lösung haben; der Test rechnet mit einem
     zweiten Löser nach. Texte liegen nur in der UI: `ui/tatort/words.ts` (Leute, Orte, Dinge; Gesicht in `faces.tsx`, Bild in `icons.tsx`),
@@ -174,10 +174,9 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
     meldet, was fehlt. Das Notizbuch bleibt auf dem Gerät (`notes.ts`).
   - Plattln-Lieder: ein Eintrag in `SONGS` (`plattln/songs.ts`, Schreibweise im Kopf der Datei), immer hinten anhängen: Die Schläge hängen
     am Platz in der Liste.
-  - Hock di her (`hock/`): Trinkspiel zum Kennenlernen, 3–12 Leute. Jede Karte gilt für alle zugleich: ask → show → … → over.
+  - Hock di her (`hock/`): Fragen zum Kennenlernen, 3–12 Leute, **kein** Trinkspiel (ab 12: kein Alkohol in Karten, Gläsern und Texten). Jede Karte gilt für alle zugleich: ask → show → … → over.
     `cards.ts` = alle Fragen (neue immer hinten anhängen, `n`/`f`/`s` = nur für Neue / nur für Freunde / frech), `sipsFor` in
-    `game.ts` = wer trinkt. Ein Strich auf dem Fuizl ist ein kleiner Schluck von irgendwas; Passen kostet nichts, viel trinken
-    bringt nichts. Was jemand bei `zahl` antwortet, verlässt den Host nie. Neue Kartenart: `Kind`, `clean`, `sipsFor`,
+    `game.ts` = wer einen Strich auf den Fuizl bekommt. Passen kostet nichts, viele Striche bringen nichts. Was jemand bei `zahl` antwortet, verlässt den Host nie. Neue Kartenart: `Kind`, `clean`, `sipsFor`,
     `WEIGHTS`, dazu Text in `ui/hock/words.ts` und je ein Fall in `Ask.tsx` und `Show.tsx`.
 - `src/net/` – host-autoritative Sessions über ein `Transport`-Interface.
   Der Host (Ersteller des Raums) hält den vollen State, Clients senden nur
@@ -205,7 +204,7 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
   Vor jedem neuen Text `src/lang/README.md` lesen (Regeln, Ton, Wörterliste). `lang.test.ts` lässt nichts Unübersetztes durch.
 - `src/ui/` – „Papercut Night“-Design, mobile first. Wohin ein Link führt,
   steht im Hash (`app/route.ts`): leer = Menü, `#/kart` = Seite des Spiels, `#/ABCD/kart` = Raum (alte
-  `#/ABCD`-Links gehen weiter). Codes sind groß geschrieben, Spiele klein. Was zu sehen ist, folgt aus der
+  `#/ABCD`-Links gehen weiter; umbenannte Spiele heißen dort anders als ihre Id, siehe `PATH`: `#/mord`, `#/kinireich`). Codes sind groß geschrieben, Spiele klein. Was zu sehen ist, folgt aus der
   Adresse, darum stimmen Reload, Einladung und Zurück-Taste überein. Schafkopf (`ui/schafkopf/`):
   Wirtsstube-Look (Entwurf B1 + Wirtshausschild „Eisenring mit Sau“, siehe
   `proposals/schafkopf/`), ab 900px Desktop-Layout mit Tafel und Spielzettel.
@@ -235,7 +234,7 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
   `people.ts` = Leute und Speisen, `scene.ts` = Bild und Kamera, `ShiftView.tsx` = Bestellungen über den Tischen und Knöpfe
   (HTML über dem Canvas, `scene.project`), `words.ts` = Beschriftung und Tipps. Auch hier `?gfx=low|off`; `window.__wz` =
   laufende Schicht (`runtime.autopilot = true` arbeitet selbst).
-  Age of Bavaria (`ui/bavaria/`): three.js mit dem Baukasten des Karts. `scene.ts` = Bild, Kamera, Nebel, wer unter dem Finger liegt; gezeichnet
+  Kinireich (`ui/bavaria/`): three.js mit dem Baukasten des Karts. `scene.ts` = Bild, Kamera, Nebel, wer unter dem Finger liegt; gezeichnet
   wird in `Pool`s (`pools.ts`, viele Kopien, jedes Bild neu gefüllt, nur was zu sehen ist). `input.ts` = Finger, Maus, Tasten → Wünsche,
   `BattleView.tsx` macht daraus Befehle und zeigt alles am Rand, `advice.ts` = Tipps für Anfänger, `pics.ts` = Bilder für die Knöpfe.
   `?gfx=low|off`; `window.__bv` = laufende Schlacht (`auto = true` lässt einen Bürgermeister für mich spielen).
@@ -254,6 +253,10 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
   Öffnen. Es bleibt Text, kein Bild. Wer einen fremden Dienst einbaut oder etwas Neues speichert, ergänzt den Datenschutztext.
   Schriften kommen aus `@fontsource` (`fonts.css`), nie von Google. Werbung, Spenden- oder Affiliate-Links würden ein volles
   Impressum nach § 5 DDG verlangen.
+- Alter (`ui/Age.tsx`, `age` in jeder `info.tsx`): Seit Juni 2026 muss vor dem Spiel stehen, ab wann und warum (§ 5c Abs. 3 JMStV). Selbst
+  eingeschätzt, darum nie wie ein USK-Zeichen aussehen lassen. Wer ein Spiel ändert, prüft es mit; mehr als 12 soll keins brauchen.
+- Lizenzen (`licenses.ts`): Der Build legt die Texte aller mitgelieferten Pakete als `licenses.txt` neben die Seite und bricht ab, wenn
+  eins keinen hat. Geheimrat steht unter CC BY-NC-SA 4.0 (`src/game/geheimrat/LICENSE.md`): nichts damit verdienen.
 - `window.__sg` – Automations-Hook (`snapshot()`, `send(intent)`) für E2E und
   den MCP-Server; zeigt nur, was der Spieler ohnehin sieht.
 
@@ -265,13 +268,14 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
   `uv run --with playwright python e2e/play_local.py` (Zuagroast, ganze Runde, 4 Tabs),
   `e2e/languages.py` (Sprache umstellen, dann eine Runde in allen dreien),
   `e2e/impressum.py` (Impressum von überall erreichbar, vorher nicht lesbar, keine fremden Server; Daten per Umgebung, siehe dort),
+  `e2e/age.py` (Altershinweis auf jeder Spielseite und im Raum, Lizenzen, alte Adressen umbenannter Spiele),
   `e2e/links.py` (Links auf Menü, Spiele und Räume, Zurück-Taste),
   `e2e/schafkopf_local.py` (Schafkopf, ein Spiel über die UI; `W=1440 H=860` für Desktop),
   `e2e/kart_local.py` (Almabtrieb, ganzes Rennen; `COURSE=Sudhaus` wählt die Strecke, `WEBRTC=1` für zwei getrennte
   Browser über echtes WebRTC), `e2e/kart_split.py` (3 Fahrer an einem Gerät gegen 2 an
   einem anderen, ebenso mit `WEBRTC=1`), `e2e/kart_twelve.py` (12 Fahrer in 12 Tabs, eine Runde; `WEBRTC=1 N=4` mit echtem WebRTC), `e2e/kart_controls.py` (4 Fahrer an einem Gerät, Steuerung
   zuweisen und tauschen, Lautstärke am Ausgang gemessen; `PADS=real` nimmt ein virtuelles Gamepad des Systems aus
-  `vpad.py`, braucht sudo ohne Passwort), `e2e/wiesn.py` (Ozapft, eine Schicht zu zweit mit Reloads, ebenso `WEBRTC=1`), `e2e/boazn.py` (Oane geht no, ein Abend, Rauferei, Finale, gemeinsame Boazn), `e2e/bavaria.py` (Age of Bavaria, zu zweit, beide müssen dieselbe Schlacht rechnen, mit Reloads, ebenso `WEBRTC=1`), `e2e/fortress.py` (Bavaria Fortress, zu zweit in einer Burg, ebenso), `e2e/plattln.py` (ein Lied zu zweit mit Reload und Zuschauer; `window.__pl.auto = 40` plattelt selbst, höchstens 40 ms daneben), `e2e/gmoa.py` (eine Partie; braucht den Dev-Server, weil die Seite sich ihren Computergegner als Modul holt), `e2e/watten.py` (Watten, ein ganzes Match zu zweit gegeneinander, mit Reload und spätem Gast), `e2e/eisstock.py` (`PART=teams|alone`), `e2e/maibaum.py` (Maibaumdiebe, `MAP=`, `TOGETHER=1`, `WEBRTC=1`), `e2e/bockerl.py` (Bockerlbahn, eine ganze Partie), `e2e/tatort.py` (Tatort Stammtisch, ein ganzer Fall, `N=3…8`), `e2e/music.py` (Musikbox an, aus, Wechsel, am Ausgang gemessen), `e2e/hock.py` (Hock di her, ein Abend und jede Kartenart einmal), `e2e/fastlane.py` (nur der schnelle Kanal) und
+  `vpad.py`, braucht sudo ohne Passwort), `e2e/wiesn.py` (Ozapft, eine Schicht zu zweit mit Reloads, ebenso `WEBRTC=1`), `e2e/boazn.py` (Oane geht no, ein Abend, Rauferei, Finale, gemeinsame Boazn), `e2e/bavaria.py` (Kinireich, zu zweit, beide müssen dieselbe Schlacht rechnen, mit Reloads, ebenso `WEBRTC=1`), `e2e/fortress.py` (Bavaria Fortress, zu zweit in einer Burg, ebenso), `e2e/plattln.py` (ein Lied zu zweit mit Reload und Zuschauer; `window.__pl.auto = 40` plattelt selbst, höchstens 40 ms daneben), `e2e/gmoa.py` (eine Partie; braucht den Dev-Server, weil die Seite sich ihren Computergegner als Modul holt), `e2e/watten.py` (Watten, ein ganzes Match zu zweit gegeneinander, mit Reload und spätem Gast), `e2e/eisstock.py` (`PART=teams|alone`), `e2e/maibaum.py` (Maibaumdiebe, `MAP=`, `TOGETHER=1`, `WEBRTC=1`), `e2e/bockerl.py` (Bockerlbahn, eine ganze Partie), `e2e/tatort.py` (Mord am Stammtisch, ein ganzer Fall, `N=3…8`), `e2e/music.py` (Musikbox an, aus, Wechsel, am Ausgang gemessen), `e2e/hock.py` (Hock di her, ein Abend und jede Kartenart einmal), `e2e/fastlane.py` (nur der schnelle Kanal) und
   `e2e/detour.py` (Beitreten und Spielen ohne direkte Verbindung, über die Relays),
   `e2e/netlab.py` (Linux, sudo: zwei Spieler in virtuellen Netzen – gleiches WLAN, Gäste-WLAN, zwei Haushalte, strenge
   Router – gegen die deployte Seite oder `SG_BASE`; `HOST_BROWSER`/`GUEST_BROWSER` = chromium, firefox, webkit),
@@ -306,7 +310,7 @@ Keine gemeinsame Datei anfassen, nur zwei Ordner anlegen (Menü, Registry, Raum 
 2. `src/game/<id>/sample.ts` exportiert `sample(view, rng)`: was ein zufällig tippender Spieler schickt. Damit spielt
    `party/party.test.ts` ganze Partien mit Kommen, Gehen und Unsinn vom Netz. Dazu eigene `<id>.test.ts` für die Regeln.
 3. `src/ui/<id>/info.tsx` exportiert `info: PartyUi` (Name, Texte, `icon` dunkel auf Creme, `kind`, `players`, `short`, `sign` fürs Fuizl auf der Startseite, `Backdrop`, `homeClass`,
-   `Room` als `lazy`) und `src/ui/<id>/rules.tsx` exportiert `Rules` (Spielregeln ohne Props: stehen auf der Seite des Spiels, bevor es
+   `Room` als `lazy`; `age` = ab 0, 6 oder 12 und warum, siehe `ui/games.ts`) und `src/ui/<id>/rules.tsx` exportiert `Rules` (Spielregeln ohne Props: stehen auf der Seite des Spiels, bevor es
    einen Raum gibt, und im Raum; `ui/Rules.tsx` findet sie, `rules.test.tsx` vermisst sie). Rahmen `ui/party/PartyRoom.tsx`, Bausteine `ui/party/kit.tsx`; eigene CSS-Klassen mit Präfix.
    Texte des Spiels auf Deutsch und Boarisch, siehe `src/lang/README.md`; die aus `info.tsx` stehen in `core.json`.
    Knöpfe, die den Schlussbildschirm für alle wegwerfen, erst nach `useSettled()` scharf schalten (`ui/party/settled.ts`).

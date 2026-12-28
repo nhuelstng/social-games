@@ -72,6 +72,9 @@
 .gh .pt-rules b {
   color: var(--moon);
 }
+.gh-credit a {
+  color: inherit;
+}
 .gh .gh-credit {
   font-size: 13px;
   color: var(--muted);

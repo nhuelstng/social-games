@@ -8,6 +8,7 @@ export const info: PartyUi = {
   order: 25,
   kind: 'hands',
   players: [1, 8],
+  age: 0,
   short: 'Bavarian curling on a frozen lake',
   sign: '#5d3a78',
   name: 'Eisstock',

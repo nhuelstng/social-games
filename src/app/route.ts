@@ -13,17 +13,25 @@ export interface Route {
 
 export const MENU: Route = { code: null, game: null }
 
+/** Games whose address reads differently from their id. The id works as well: links from before are out there. */
+const PATH: Partial<Record<GameId, string>> = { tatort: 'mord', bavaria: 'kinireich' }
+const BY_PATH = new Map(Object.entries(PATH).map(([id, path]) => [path, id as GameId]))
+
+function gameAt(x: string): GameId | null {
+  const path = x.toLowerCase()
+  return BY_PATH.get(path) ?? (isGameId(path) ? path : null)
+}
+
 export function parseRoute(hash: string): Route {
   const [first = '', second = ''] = hash.replace(/^#\/?/, '').split('/')
   if (first === 'impressum') return { ...MENU, legal: true }
-  const game = (x: string) => (isGameId(x.toLowerCase()) ? x.toLowerCase() : null)
   // "kart" could also be a room code. Codes are written in capitals, games are not.
-  if (!second && game(first) && first !== first.toUpperCase()) return { code: null, game: game(first) }
+  if (!second && gameAt(first) && first !== first.toUpperCase()) return { code: null, game: gameAt(first) }
   const code = normalizeCode(first)
-  return code.length === CODE_LENGTH ? { code, game: game(second) } : MENU
+  return code.length === CODE_LENGTH ? { code, game: gameAt(second) } : MENU
 }
 
-export const formatRoute = ({ code, game, legal }: Route): string => (legal ? '#/impressum' : code || game ? `#/${[code, game].filter(Boolean).join('/')}` : '')
+export const formatRoute = ({ code, game, legal }: Route): string => (legal ? '#/impressum' : code || game ? `#/${[code, game && (PATH[game] ?? game)].filter(Boolean).join('/')}` : '')
 
 /** The full address, to send to somebody. */
 export function linkTo(route: Route): string {

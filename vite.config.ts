@@ -1,6 +1,7 @@
 import { execSync } from 'node:child_process'
 import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
+import { licensesFile } from './licenses.ts'
 import { pack, readImprint } from './src/app/imprint.ts'
 
 /** The commit this is built from, so that a connection report says which version it is about. */
@@ -16,7 +17,8 @@ function version() {
 function imprint() {
   const i = readImprint(process.env)
   // Says what is wrong, never what is in it: build logs are public.
-  if (!i && process.env.GITHUB_ACTIONS) console.log('::warning::No Impressum on the page: IMPRESSUM_NAME or IMPRESSUM_ADDRESS (street, line break, postcode and town) is missing.')
+  // Not when testing: that step doesn't get the secrets.
+  if (!i && process.env.GITHUB_ACTIONS && !process.env.VITEST) console.log('::warning::No Impressum on the page: IMPRESSUM_NAME or IMPRESSUM_ADDRESS (street, line break, postcode and town) is missing.')
   return i ? pack(i) : ''
 }
 
@@ -24,7 +26,7 @@ function imprint() {
 export default defineConfig({
   base: '/social-games/',
   define: { __VERSION__: JSON.stringify(version()), __IMPRINT__: JSON.stringify(imprint()) },
-  plugins: [react()],
+  plugins: [react(), licensesFile()],
   server: { host: true, port: 5173 },
   test: { environment: 'node' },
 })

@@ -8,6 +8,7 @@ export const info: PartyUi = {
   order: 17,
   kind: 'build',
   players: [1, 6],
+  age: [12, 'alcohol, drunken guests and brawls.'],
   short: 'Your own bar, and its regulars',
   sign: '#8a4a22',
   name: 'Oane geht no',

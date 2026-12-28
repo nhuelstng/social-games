@@ -8,6 +8,7 @@ export const info: PartyUi = {
   order: 27,
   kind: 'build',
   players: [1, 5],
+  age: 0,
   short: 'Lay track, race for the freight',
   sign: '#1c4a8c',
   name: 'Bockerlbahn',

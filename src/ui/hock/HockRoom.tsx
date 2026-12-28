@@ -42,7 +42,7 @@ export default function HockRoom(props: GameRoomProps) {
       className={(v) => `hk-room ${v?.match ? 'hk-on' : 'hk-lobby'}`}
       backdrop={(v) => (v?.match ? null : <Table />)}
       where={(v) => v.match && (v.match.over ? t('last orders') : null)}
-      art={<Mat seat={0} strokes={8}><Glass kind="helles" size={70} seat="look" /></Mat>}
+      art={<Mat seat={0} strokes={8}><Glass kind="spezi" size={70} seat="look" /></Mat>}
       rules={<Rules />}
     >
       {(screen) => <Phase {...screen} />}
@@ -81,7 +81,7 @@ function Mats({ view, m, r }: RoundScreen) {
         return (
           <li key={p.id} className={`${state} ${p.id === view.me ? 'me' : ''}`} aria-label={[t(n === 1 ? '{name}: {n} stroke' : '{name}: {n} strokes', { name: p.name, n }), now ? t('{n} new', { n: now }) : '', p.connected ? '' : t('offline')].filter(Boolean).join(', ')}>
             <Mat seat={i} strokes={n} fresh={now}>
-              <Glass kind={view.glasses[p.id] ?? 'helles'} level={1 - (n % 9) / 9} seat={i} size={34} />
+              <Glass kind={view.glasses[p.id] ?? 'spezi'} level={1 - (n % 9) / 9} seat={i} size={34} />
             </Mat>
             <span className="hk-mat-name" aria-hidden>{p.name}</span>
           </li>
@@ -104,7 +104,7 @@ function Caught({ view, m, now, send }: RoundScreen) {
   return (
     <div className="hk-rule">
       {fresh ? (
-        <p role="status">{rich(c.who === view.me ? '<b>You were caught</b> by {by}. One sip.' : c.by === view.me ? '<b>{who} was caught</b> by you. One sip.' : '<b>{who} was caught</b> by {by}. One sip.', { who: nameOf(view, c.who), by: nameOf(view, c.by) })}</p>
+        <p role="status">{rich(c.who === view.me ? '<b>You were caught</b> by {by}. One stroke.' : c.by === view.me ? '<b>{who} was caught</b> by you. One stroke.' : '<b>{who} was caught</b> by {by}. One stroke.', { who: nameOf(view, c.who), by: nameOf(view, c.by) })}</p>
       ) : (
         <p>{rich('<b>House rule:</b> {rule}', { rule: t(CARDS.regel[m.rule.card][0]) })}</p>
       )}
@@ -144,7 +144,7 @@ function Lobby({ view, send }: Screen) {
   const host = isHost(view)
   const { crowd, cheeky, cards } = view.settings
   const set = (settings: Partial<HockView['settings']>) => send({ type: 'settings', settings })
-  const mine = view.glasses[view.me] ?? 'helles'
+  const mine = view.glasses[view.me] ?? 'spezi'
   return (
     <PartyLobby view={view} min={3} send={(i) => send(i.type === 'start' ? { type: 'start', seen: seen() } : i)} start={t('Prost, let’s go')}>
       <p className="label">{t('What’s in your glass?')}</p>
@@ -159,7 +159,7 @@ function Lobby({ view, send }: Screen) {
       <Choice label={t('Who is at the table?')} value={crowd} disabled={!host} onPick={(v) => set({ crowd: v })} options={[['friends', t('We know each other')], ['new', t('We’re just meeting')]]} />
       <Choice label={t('The questions')} value={cheeky} disabled={!host} onPick={(v) => set({ cheeky: v })} options={[[false, t('Gmiatlich (harmless)')], [true, t('Zünftig (cheekier)')]]} />
       <Choice label={t('How many cards')} value={cards} disabled={!host} onPick={(v) => set({ cards: v })} options={LENGTHS.map((n) => [n, `${n}`] as const)} />
-      <p className="hk-small">{t('A stroke is one small sip, of whatever you like. Passing is always fine and costs nothing.')}</p>
+      <p className="hk-small">{t('The pencil only counts. Passing is always fine and costs nothing.')}</p>
     </PartyLobby>
   )
 }

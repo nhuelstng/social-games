@@ -150,7 +150,7 @@ function Prost({ r, now, send, ...s }: RoundScreen) {
       <button className={`hk-prost ${go ? 'go' : ''}`} onPointerDown={tap} onClick={(e) => e.detail === 0 && tap()}>
         <span className="hk-clink" aria-hidden />
         <b>{said ? (mine === -1 ? t('Too early!') : `${num(mine! / 1000, 2)} s`) : go ? 'PROST!' : t('Wait …')}</b>
-        <small>{t(said ? (mine === -1 ? 'That’s a sip.' : 'Let’s see the others.') : go ? 'Tap!' : 'Tap when it says Prost. Not before.')}</small>
+        <small>{t(said ? (mine === -1 ? 'That’s a stroke.' : 'Let’s see the others.') : go ? 'Tap!' : 'Tap when it says Prost. Not before.')}</small>
       </button>
     </Card>
   )

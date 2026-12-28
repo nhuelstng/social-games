@@ -2,7 +2,7 @@
 // Hold: one castle that everybody commands together, against waves of robber knights.
 // Feud: a castle each, until only one lord is left.
 //
-// As in Age of Bavaria the reducer only knows the room: settings, who commands which castle,
+// As in Kinireich the reducer only knows the room: settings, who commands which castle,
 // and how it ended. The siege itself runs next to it, the same on every device (siege.ts).
 //
 // lobby → siege → over → siege … (or back to the lobby)

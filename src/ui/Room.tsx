@@ -5,6 +5,7 @@ import { Speaks } from '../lang/Speaks'
 import type { GameId } from '../game/registry'
 import type { Intent, PlayerView } from '../game/types'
 import type { Session, Snapshot } from '../net/session'
+import { AgeNote } from './Age'
 import { Mask, Scenery } from './art'
 import { useHostNow, useOnline, useSnapshot, useWakeLock } from './hooks'
 import { Rules as ImposterRules } from './imposter/rules'
@@ -30,6 +31,7 @@ export function Room(props: Props) {
   return (
     <Speaks game={snap.view?.game ?? props.game}>
       <GameRoom {...props} snap={snap} />
+      <AgeNote id={snap.view?.game ?? props.game} />
     </Speaks>
   )
 }
