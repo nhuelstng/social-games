@@ -14,24 +14,12 @@ import { ItemIcon, Sign, Stube, type Tab, TABS, Tally } from './art'
 import { Face } from './faces'
 import { NightView } from './NightView'
 import { Rules } from './rules'
+import './fonts.css'
 import './boazn.css'
 
 type Send = (i: BzIntent) => void
 
-/** The enamel-sign script; the page works without it. */
-function useFont() {
-  useEffect(() => {
-    if (document.getElementById('bz-font')) return
-    const l = document.createElement('link')
-    l.id = 'bz-font'
-    l.rel = 'stylesheet'
-    l.href = 'https://fonts.googleapis.com/css2?family=Oleo+Script:wght@400;700&display=swap'
-    document.head.append(l)
-  }, [])
-}
-
 export default function BzRoom(props: GameRoomProps) {
-  useFont()
   useEffect(() => {
     addEventListener('pointerdown', wake)
     return () => removeEventListener('pointerdown', wake)

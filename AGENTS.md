@@ -248,6 +248,12 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
   Plattlns Kapelle nimmt dieselben Instrumente. Neues Stück = ein Eintrag in `PIECES`; `music.test.ts` prüft Akkorde, Sprünge, Umfang.
   Was zu einem Spiel passt, steht in `SUITS`. Musik ist aus, bis jemand auf die Note tippt (`Music.tsx`, `room.ts`, `sg:music:*`);
   Kart, Ozapft, Bavaria und Fortress wählen im Lautstärke-Menü (`sg:kart:piece`), Plattln hat keine Musikbox.
+- Impressum und Datenschutz (`ui/Legal.tsx`): `LegalLink` steht unten auf jeder Seite und in jedem Raum (am Ende der Regeln bzw. des Kart-Menüs), höchstens
+  zwei Klicks weit, `#/impressum` führt von außen hin. Name, Anschrift und Mail stehen nie im Repo: Der Build nimmt sie aus den Secrets
+  `IMPRESSUM_NAME`, `IMPRESSUM_ADDRESS` (zwei Zeilen), `IMPRESSUM_MAIL` und verpackt sie (`app/imprint.ts`), ausgepackt wird erst beim
+  Öffnen. Es bleibt Text, kein Bild. Wer einen fremden Dienst einbaut oder etwas Neues speichert, ergänzt den Datenschutztext.
+  Schriften kommen aus `@fontsource` (`fonts.css`), nie von Google. Werbung, Spenden- oder Affiliate-Links würden ein volles
+  Impressum nach § 5 DDG verlangen.
 - `window.__sg` – Automations-Hook (`snapshot()`, `send(intent)`) für E2E und
   den MCP-Server; zeigt nur, was der Spieler ohnehin sieht.
 
@@ -258,6 +264,7 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
 - E2E (Playwright/Python, Dev-Server muss laufen):
   `uv run --with playwright python e2e/play_local.py` (Zuagroast, ganze Runde, 4 Tabs),
   `e2e/languages.py` (Sprache umstellen, dann eine Runde in allen dreien),
+  `e2e/impressum.py` (Impressum von überall erreichbar, vorher nicht lesbar, keine fremden Server; Daten per Umgebung, siehe dort),
   `e2e/links.py` (Links auf Menü, Spiele und Räume, Zurück-Taste),
   `e2e/schafkopf_local.py` (Schafkopf, ein Spiel über die UI; `W=1440 H=860` für Desktop),
   `e2e/kart_local.py` (Almabtrieb, ganzes Rennen; `COURSE=Sudhaus` wählt die Strecke, `WEBRTC=1` für zwei getrennte
