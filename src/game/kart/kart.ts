@@ -33,6 +33,7 @@ export function createKartRoom(code: string, hostId: PlayerId, hostName: string)
     scores: { [hostId]: 0 },
     racesRun: 0,
     race: null,
+    ready: [],
   }
 }
 
@@ -69,6 +70,13 @@ function intent(s: KartState, by: PlayerId, i: KartIntent, env: Env): KartState 
   switch (i.type) {
     case 'leave':
       return host ? s : remove(s, by)
+    case 'rename':
+      return cleanName(i.name) === s.players.find((p) => p.id === by)!.name ? s : join(s, by, i.name)
+    case 'ready': {
+      const ready = s.ready ?? []
+      if (running(s) || ready.includes(by) === !!i.on) return s
+      return { ...s, ready: i.on ? [...ready, by] : ready.filter((x) => x !== by) }
+    }
     case 'kick':
       return host && i.target !== s.hostId ? remove(s, i.target) : s
     case 'seat': {
@@ -154,7 +162,7 @@ function remove(s: KartState, id: PlayerId): KartState {
   const picks = Object.fromEntries(Object.entries(s.picks).filter(([x]) => !gone(x)))
   // Their kart drives on as a bot, so nobody's race changes.
   const race = s.race && running(s) ? { ...s.race, racers: s.race.racers.map((r) => (gone(r.id) ? { ...r, id: `bot:${r.id}`, bot: true } : r)) } : s.race
-  return { ...s, race, players: s.players.filter((p) => !gone(p.id)), picks }
+  return { ...s, race, players: s.players.filter((p) => !gone(p.id)), picks, ready: s.ready?.filter((x) => !gone(x)) }
 }
 
 function shuffle<T>(xs: readonly T[], rng: () => number): T[] {
@@ -187,6 +195,7 @@ function start(s: KartState, env: Env): KartState {
   return {
     ...s,
     racesRun: s.racesRun + 1,
+    ready: [],
     race: {
       n: s.racesRun + 1,
       map: isMapId(s.settings.map) ? s.settings.map : MAPS[0].id,

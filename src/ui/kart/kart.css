@@ -486,6 +486,26 @@ body:has(.kt-screen) {
   padding: 12px 0;
 }
 
+.kt-hostnote {
+  text-align: center;
+  font-size: 17px;
+  padding-bottom: 8px;
+}
+.kt-actions .kt-hostnote {
+  width: fit-content;
+  margin: 0 auto 8px;
+  padding: 3px 14px;
+  background: #e6f1ea;
+}
+.kt-btn.ready:not(.go) {
+  background: #2f6b34;
+}
+.kt-ready {
+  color: #2f6b34;
+  font-weight: 700;
+  font-size: 16px;
+}
+
 /* Phone: the choice of drivers must peek out above the start button. */
 @media (max-width: 899px) {
   .kt-garage {

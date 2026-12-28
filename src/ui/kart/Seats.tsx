@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { t } from '../../lang'
 import { MAX_RACERS } from '../../game/kart/kart'
 import { type KartIntent, type KartView, MAX_SEATS, ownerOf, seatId, seatOf } from '../../game/kart/types'
+import { saveName } from '../../app/store'
 import { sound } from './audio'
 import { type Binding, type Bindings } from './hands'
 import { HandsList, PickHands } from './Hands'
@@ -38,9 +39,9 @@ export function Seats({ view, send, seat, onSeat, bindings, onBind }: Props) {
           ))}
         </div>
       )}
-      {seat > 0 && (
-        <div className="kt-seat" role="tabpanel">
-          <NameField key={seat} name={nameOf(seat)} on={(name) => send({ type: 'seat', n: seat, name })} />
+      <div className="kt-seat" role={several ? 'tabpanel' : undefined}>
+        {seat > 0 ? <NameField key={seat} name={nameOf(seat)} on={(name) => send({ type: 'seat', n: seat, name })} /> : <MyName view={view} send={send} />}
+        {seat > 0 && (
           <button
             className="kt-kick"
             aria-label={t('Remove {name}', { name: nameOf(seat) })}
@@ -52,8 +53,8 @@ export function Seats({ view, send, seat, onSeat, bindings, onBind }: Props) {
           >
             ×
           </button>
-        </div>
-      )}
+        )}
+      </div>
       {several && <HandsList view={view} seats={seats} bindings={bindings} onBind={onBind} />}
       {free !== undefined && room && (
         <button className="kt-add" onClick={() => setAdding(true)}>
@@ -78,6 +79,13 @@ export function Seats({ view, send, seat, onSeat, bindings, onBind }: Props) {
       )}
     </div>
   )
+}
+
+/** My own name, here and in the menu, also during a race. It is kept for the next room, too. */
+export function MyName({ view, send }: Pick<Props, 'view' | 'send'>) {
+  const name = view.players.find((p) => p.id === view.me)?.name ?? ''
+  // A new key when the name has changed elsewhere, so that the field shows it.
+  return <NameField key={name} name={name} on={(name) => (saveName(name.trim()), send({ type: 'rename', name }))} />
 }
 
 function NameField({ name, on }: { name: string; on: (name: string) => void }) {

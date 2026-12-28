@@ -228,6 +228,7 @@ export class ClientSession<V extends AnyView = PlayerView, I extends AnyIntent =
   private snapshot: Snapshot<V> = { view: null, status: 'connecting', clockOffset: 0 }
   private host: string | null = null
   private leaving = false
+  private name: string
   private epoch: string | null = null
   private unsubs: Unsub[] = []
   private timer: ReturnType<typeof setInterval> | undefined
@@ -247,6 +248,7 @@ export class ClientSession<V extends AnyView = PlayerView, I extends AnyIntent =
     private t: Transport,
     private o: ClientOptions,
   ) {
+    this.name = o.name
     this.unsubs.push(
       t.onMessage((m, from) => this.onMessage(m, from)),
       t.onPeerJoin((peer) => this.hello(peer)),
@@ -271,6 +273,8 @@ export class ClientSession<V extends AnyView = PlayerView, I extends AnyIntent =
   }
 
   send(intent: I) {
+    // After a dropped connection we say hello again, and by then it has to be the new name.
+    if (intent.type === 'rename') this.name = String((intent as { name?: unknown }).name ?? '')
     this.t.send({ k: 'intent', intent }, this.host ?? undefined)
   }
 
@@ -289,7 +293,7 @@ export class ClientSession<V extends AnyView = PlayerView, I extends AnyIntent =
 
   private hello(peer?: string) {
     if (this.leaving) return
-    this.t.send({ k: 'hello', pid: this.o.me, name: this.o.name }, peer)
+    this.t.send({ k: 'hello', pid: this.o.me, name: this.name }, peer)
   }
 
   private onMessage(m: Wire, from: string) {

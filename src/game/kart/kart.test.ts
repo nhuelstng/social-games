@@ -8,7 +8,8 @@ import { COUNTDOWN_MS, createKartRoom, reduce, STRAGGLER_MS } from './kart'
 import { DT, gridKart as gridOn, type Input, type Kart, type Road, spinOut, step as stepOn, TIERS, wrapA } from './physics'
 import { RaceRuntime } from './race'
 import { HostRace, PUDDLE, type RaceEvent, toNet } from './sim'
-import { trackOf } from './maps'
+import { humanLap } from './human'
+import { MAPS, trackOf } from './maps'
 import { HALF, Track } from './track'
 import type { KartIntent, KartState, KartView } from './types'
 
@@ -63,6 +64,30 @@ describe('driving', () => {
     expect(seen).toContain('bell1')
     expect(step(k, { steer: 0, drift: false, gas: true, brake: false }, road)).toContain('boost')
     expect(k.boost).toBeGreaterThan(0.5)
+  })
+  it('drifting pays for a person who reacts late and only has keys', () => {
+    const laps = MAPS.flatMap((m) => {
+      const bare = new Track({ ...m, soft: [], holes: [], open: [], wide: [], specials: [] })
+      return (['tub', 'cheese', 'swan'] as const).map((v) => ({ plain: humanLap(bare, vehicle(v).stats, false), drift: humanLap(bare, vehicle(v).stats, true) }))
+    })
+    const sum = (f: (x: (typeof laps)[number]) => number) => laps.reduce((n, x) => n + f(x), 0)
+    expect(sum((x) => x.drift.secs)).toBeLessThan(sum((x) => x.plain.secs) * 0.98)
+    expect(laps.filter((x) => x.drift.secs < x.plain.secs).length / laps.length).toBeGreaterThan(0.85)
+    // Most drifts stay clear of the fence and ring at least one bell.
+    expect(sum((x) => x.drift.fence)).toBeLessThan(sum((x) => x.drift.drifts) * 0.6)
+    expect(sum((x) => x.drift.bells[0])).toBeGreaterThan(sum((x) => x.drift.drifts) * 0.7)
+  })
+  it('a drift turns tighter than the wheel alone, and against it the kart runs all but straight', () => {
+    for (const { id, stats } of VEHICLES) {
+      const turned = (steer: number, drift: boolean) => {
+        const k = { ...gridKart(0), v: 26, drift: drift ? (1 as const) : (0 as const), steer }, from = k.dir
+        for (let t = 0; t < 0.3; t += DT) step(k, { steer, drift, gas: true, brake: false }, { ms: 0, stats, flowers: 0 })
+        return -wrapA(k.dir - from)
+      }
+      expect(turned(1, true), id).toBeGreaterThan(turned(1, false))
+      expect(turned(0, true), id).toBeLessThan(turned(1, false) * 0.6)
+      expect(Math.abs(turned(-1, true)), id).toBeLessThan(0.05)
+    }
   })
   it('slows on grass, spins on a hit, and shrugs hits off with an Edelweiß', () => {
     const k = gridKart(0)
@@ -414,6 +439,30 @@ describe('several players on one device', () => {
     s = act(s, 'c1', { type: 'finish', racer: idx('c1#1'), ms: 100_000 })
     s = act(s, 'h', { type: 'end', order: [], wreaths: [] })
     expect(s.scores['c1#1']).toBe(10)
+  })
+  it('lets everyone rename themselves, also in the middle of a race', () => {
+    let s = act(room(3), 'c1', { type: 'rename', name: '  Vroni ' })
+    expect(s.players.map((p) => p.name)).toEqual(['Host', 'Vroni', 'C2'])
+    s = act(act(s, 'h', { type: 'start' }), 'h', { type: 'rename', name: 'Wirt' })
+    expect(s.players[0].name).toBe('Wirt')
+    expect(s.race!.racers.find((r) => r.id === 'h')!.name).toBe('Wirt')
+    expect(act(s, 'nobody', { type: 'rename', name: 'X' })).toBe(s)
+    expect(act(s, 'c1', { type: 'rename', name: 'Vroni' })).toBe(s)
+  })
+  it('notes who is ready until the race starts, and never waits for them', () => {
+    let s = act(act(room(3), 'c1', { type: 'ready', on: true }), 'c2', { type: 'ready', on: true })
+    expect(s.ready).toEqual(['c1', 'c2'])
+    expect(act(s, 'c1', { type: 'ready', on: true })).toBe(s)
+    s = act(s, 'c1', { type: 'ready', on: false })
+    expect(s.ready).toEqual(['c2'])
+    expect(act(s, 'c2', { type: 'leave' }).ready).toEqual([])
+    const racing = act(s, 'h', { type: 'start' })
+    expect(racing.race).not.toBeNull()
+    expect(racing.ready).toEqual([])
+    expect(act(racing, 'c1', { type: 'ready', on: true })).toBe(racing)
+    // Between races, too; and a room saved before there was such a thing still works.
+    const home = act(racing, 'h', { type: 'end', order: [], wreaths: [] })
+    expect(act({ ...home, ready: undefined }, 'c1', { type: 'ready', on: true }).ready).toEqual(['c1'])
   })
   it('caps seats per device and in the room, and nobody walks in with a seat id', () => {
     const s = room(8)

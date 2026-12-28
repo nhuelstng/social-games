@@ -58,10 +58,15 @@ export interface KartState {
   scores: Record<PlayerId, number>
   racesRun: number
   race: Race | null
+  /** Who has said they are ready for the next race, by device. Missing in rooms saved before there was such a thing. */
+  ready?: PlayerId[]
 }
 export type KartIntent =
   | { type: 'join'; name: string }
   | { type: 'leave' }
+  | { type: 'rename'; name: string }
+  /** Tells the host that this device can go. The host doesn't have to wait for it. */
+  | { type: 'ready'; on: boolean }
   | { type: 'kick'; target: PlayerId }
   /** Someone else on the same device takes a seat, 1 … MAX_SEATS - 1. Again with a new name to rename them. */
   | { type: 'seat'; n: number; name: string }

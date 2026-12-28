@@ -15,6 +15,7 @@ import { Pic, picsBusy } from './Pic'
 import { Stage } from './scene'
 import { worldOf } from './world'
 import { type Binding, type Bindings, padIndex, pads } from './hands'
+import { isReady, Ready, ReadyCount } from './Ready'
 import { Seats, seatsOf } from './Seats'
 
 export const BOTS: [BotLevel, string][] = [['easy', 'Gmiatlich'], ['normal', 'Normal'], ['wild', 'Wuid'], ['off', 'Nobody']]
@@ -129,6 +130,7 @@ export function Garage({ view, send, bindings, onBind }: { view: KartView; send:
                 {p.name}
                 {p.id === view.me ? ` (${t('you')})` : ownerOf(p.id) !== p.id && <small> {t('with {name}', { name: view.players.find((q) => q.id === ownerOf(p.id))?.name ?? '' })}</small>}
               </span>
+              {p.connected && p.id !== view.hostId && ownerOf(p.id) !== view.hostId && isReady(view, p.id) && <span className="kt-ready">✓ {t('ready')}</span>}
               <span className="kt-meta">{!p.connected ? t('offline') : view.racesRun ? t('{n} points', { n: view.scores[p.id] ?? 0 }) : p.id === view.hostId ? t('host') : ''}</span>
               {isHost && ownerOf(p.id) !== view.me && (
                 <button className="kt-kick" aria-label={t('Remove {name}', { name: p.name })} onClick={() => send({ type: 'kick', target: p.id })}>
@@ -190,12 +192,16 @@ export function Garage({ view, send, bindings, onBind }: { view: KartView; send:
       </section>
 
       <div className="kt-actions">
+        {isHost && <ReadyCount view={view} />}
         {isHost ? (
           <button className="kt-btn go" disabled={alone} onClick={() => (sound.unlock(), send({ type: 'start' }))}>
             {t(alone ? 'Invite someone or let locals drive' : view.racesRun ? 'Start the next race' : 'Start the race')}
           </button>
         ) : (
-          <p className="kt-wait">{t('Waiting for {name} to start…', { name: host?.name ?? t('the host') })}</p>
+          <>
+            <p className="kt-hostnote">{t('Waiting for {name} to start…', { name: host?.name ?? t('the host') })}</p>
+            <Ready view={view} send={send} />
+          </>
         )}
       </div>
     </div>

@@ -212,7 +212,7 @@ export class HostRace {
         if (dry && k.sunk > 0) q.flowers = Math.max(0, q.flowers - 2)
         this.slots.forEach((o, j) => j !== i && bump(k, vehicle(this.racers[i].vehicle).stats.weight, { ...o.kart, weight: vehicle(this.racers[j].vehicle).stats.weight }))
         q.sampleT = ms
-        if (cows.some((c) => this.track.near(k, c, 1.9)) && this.hit(i, 'cow', -1)) k.v *= 0.3
+        if (k.safe <= 0 && cows.some((c) => this.track.near(k, c, 1.9)) && this.hit(i, 'cow', -1)) k.v *= 0.3
         if (q.item >= 0 && ms > q.mind.useAt && finished[i] === undefined) this.botUse(i, place[i])
       } else {
         // Between reports, assume they keep going.

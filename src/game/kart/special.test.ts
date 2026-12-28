@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { VEHICLES } from './catalog'
 import { MAPS, type MapId, trackOf } from './maps'
-import { bump, DT, gridKart, type Input, type Kart, type Moment, step } from './physics'
+import { bump, DT, gridKart, type Input, type Kart, type Moment, SAFE_S, step } from './physics'
 import { FALL_S, LIFT_S } from './fall'
-import { barGap, bite, blow, boatAt, crest, fuse, gateUp, jam, JAM, lane as rescueLane, passable, plateAt, pressAt, rollers, type Special, swingAt, trainAt } from './special'
+import { FENCE } from './track'
+import { barGap, bite, blow, boatAt, crest, depth, fuse, gateUp, jam, JAM, lane as rescueLane, longish, MOUTH, passable, plateAt, pressAt, rollers, type Special, swingAt, trainAt } from './special'
 
 const GAS: Input = { steer: 0, drift: false, gas: true, brake: false }
 /** Puts a kart on the road `before` metres ahead of a point and drives it for some seconds, held in its lane. */
@@ -353,10 +354,50 @@ describe('the other things on the road', () => {
     for (const { id, specials } of MAPS)
       for (const x of specials) {
         if (x.kind !== 'roll') continue
-        const track = trackOf(id), o = rollers(track, x, 500)[0], at = o.s / track.len, free = [-6.5, -2, 0, 2, 6.5].find((l) => x.lats.every((q) => Math.abs(q - l) > x.r + 1.5))
-        expect(ride(id, at, 10, o.lat, { secs: 0.6, ms: 500 }).seen, id).toContain('rolled')
-        if (free !== undefined) expect(ride(id, at, 10, free, { secs: 0.6, ms: 500 }).seen, `${id} at ${free}`).not.toContain('rolled')
+        const track = trackOf(id), half = (((x.to - x.from) * track.len) / x.v) * 500, o = rollers(track, x, half + 500)[0], at = o.s / track.len, free = [-6.5, -2, 0, 2, 6.5].find((l) => x.lats.every((q) => Math.abs(q - l) > x.r + 1.5))
+        expect(ride(id, at, 10, o.lat, { secs: 0.6, ms: half + 500 }).seen, id).toContain('rolled')
+        if (free !== undefined) expect(ride(id, at, 10, free, { secs: 0.6, ms: half + 500 }).seen, `${id} at ${free}`).not.toContain('rolled')
       }
+  })
+  it('nothing that rolls appears or vanishes on the road: it comes over the fence or out of a tunnel, and bites only once it is there', () => {
+    for (const { id, specials } of MAPS)
+      for (const x of specials) {
+        if (x.kind !== 'roll') continue
+        const track = trackOf(id), round = (((x.to - x.from) * track.len) / x.v) * 1000
+        let last = rollers(track, x, 0)
+        for (let ms = 50; ms < round + 100; ms += 50) {
+          const now = rollers(track, x, ms)
+          now.forEach((o, i) => {
+            const q = last[i], hidden = (r: typeof o) => r.y < -x.r * 1.9 && (longish(x) || Math.abs(r.lat) > FENCE + x.r)
+            if (o.u < q.u) return expect(hidden(o) && hidden(q), `${id}: seen as it starts over`).toBe(true)
+            expect(Math.hypot(o.lat - q.lat, o.y - q.y, track.gapS(o.s, q.s)), `${id}: jumps`).toBeLessThan(1.8)
+            // Over the fence, not through it.
+            if (!longish(x) && Math.abs(Math.abs(o.lat) - FENCE) < 0.4) expect(o.y, id).toBeGreaterThan(1)
+          })
+          last = now
+        }
+        // Drive into the place where it turns up, just as it does.
+        expect(ride(id, x.to, 10, x.lats[0], { secs: 0.7, ms: round - 380 }).seen, id).not.toContain('rolled')
+      }
+  })
+  it('a train is down in its tunnel at both ends of its track', () => {
+    for (const { id, specials } of MAPS)
+      for (const x of specials) {
+        if (x.kind !== 'train') continue
+        const track = trackOf(id)
+        expect(ride(id, x.to, 10, x.lat, { secs: 0.6, ms: x.every * 1000 - 100 }).seen, id).not.toContain('train')
+        const len = (x.to - x.from) * track.len
+        expect([0, MOUTH, len / 2, len - MOUTH].map((d) => depth(d, len - d))).toEqual([expect.closeTo(-5.1), 0, 0, 0])
+      }
+  })
+  it('leaves you alone for a moment after a spin or a fall', () => {
+    const x = any('alm', 'roll'), track = trackOf('alm'), ms = (((x.to - x.from) * track.len) / x.v) * 500, o = rollers(track, x, ms)[0], p = track.spotAt(o.s, o.lat)
+    const k: Kart = { ...gridKart(track, 0), x: p.x, y: p.y, z: p.z, s: o.s, lat: o.lat, dir: Math.atan2(p.tx, p.tz), v: 5, spin: DT / 2 }
+    const go = (n: number) => Array.from({ length: n }, () => step(k, { ...GAS, gas: false }, { track, stats: VEHICLES[0].stats, flowers: 0, ms })).flat()
+    expect(go(2)).not.toContain('rolled')
+    expect(k.safe).toBeCloseTo(SAFE_S, 1)
+    Object.assign(k, { x: p.x, z: p.z, s: o.s, lat: o.lat, v: 0, safe: 0 })
+    expect(go(2)).toContain('rolled')
   })
   it('the pendulum takes along who is under it', () => {
     for (const id of ['wiesn', 'christkindl'] as const) {
