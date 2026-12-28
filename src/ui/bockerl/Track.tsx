@@ -1,6 +1,7 @@
 // Track as old maps print it: a dark line with dashes in it, here in the colours of
 // whoever owns it. Teeth: a rack railway. Portals: a tunnel. Two bars: a bridge.
 import { memo } from 'react'
+import { t } from '../../lang'
 import { EDGES, TOWNS } from '../../game/bockerl/land'
 import type { Line } from '../../game/bockerl/rules'
 import { COLOURS, CREAM, INK } from './art'
@@ -53,8 +54,8 @@ const NAME: Record<string, readonly [number, number, 'start' | 'middle' | 'end']
 export const Towns = memo(function Towns({ open, lit }: { open: ReadonlySet<number>; lit?: ReadonlySet<number> }) {
   return (
     <>
-      {TOWNS.map((t, i) => {
-        const p = pt(t.at), [dx, dy, anchor] = NAME[t.name]
+      {TOWNS.map((x, i) => {
+        const p = pt(x.at), [dx, dy, anchor] = NAME[x.name]
         return (
           <g key={i} transform={`translate(${p.x} ${p.y})`} className={lit ? (lit.has(i) ? 'bk-town lit' : 'bk-town dim') : 'bk-town'}>
             {!open.has(i) && (
@@ -63,9 +64,9 @@ export const Towns = memo(function Towns({ open, lit }: { open: ReadonlySet<numb
                 <path d="M13 -11h14l-4 4.500 4 4.500h-14z" fill="#f2b632" stroke={INK} strokeWidth="1.600" strokeLinejoin="round" />
               </g>
             )}
-            <circle r={t.city ? 10 : 7} fill={CREAM} stroke={INK} strokeWidth={t.city ? 3 : 2.6} />
-            <circle r={t.city ? 5 : 2.8} fill={INK} className="bk-lamp" />
-            <text x={dx} y={dy} textAnchor={anchor} className={t.city ? 'city' : ''}>{t.name}</text>
+            <circle r={x.city ? 10 : 7} fill={CREAM} stroke={INK} strokeWidth={x.city ? 3 : 2.6} />
+            <circle r={x.city ? 5 : 2.8} fill={INK} className="bk-lamp" />
+            <text x={dx} y={dy} textAnchor={anchor} className={x.city ? 'city' : ''}>{t(x.name)}</text>
           </g>
         )
       })}

@@ -1,5 +1,6 @@
 // Who steers with what when several people share this screen. Only this device
 // needs to know, so it stays here and never travels to the others.
+import { t } from '../../lang'
 import { LOCAL_MODE } from '../../app/store'
 
 /** `auto` is everything nobody else on this screen has claimed. */
@@ -80,12 +81,13 @@ export function halfFor(b: Binding, others: Binding[]): KeyHalf {
 
 /** What this binding means right now, in words. */
 export function describe(b: Binding, others: Binding[]): string {
-  if (isLayout(b)) return LAYOUTS[b].name
-  if (b === 'touch') return 'Touch'
-  if (b !== 'auto') return `Gamepad ${padIndex(b) + 1}`
-  const half = halfFor(b, others), keys = half === 'all' ? 'Keyboard' : half && LAYOUTS[half].name
+  if (isLayout(b)) return t(LAYOUTS[b].name)
+  if (b === 'touch') return t('Touch')
+  if (b !== 'auto') return t('Gamepad {n}', { n: padIndex(b) + 1 })
+  const half = halfFor(b, others), keys = half === 'all' ? t('Keyboard') : half && t(LAYOUTS[half].name)
   const pad = pads().find((p) => !others.includes(`pad${p.index}`))
-  return [hasTouch() && 'Touch', keys, pad && `Gamepad ${pad.index + 1}`].filter(Boolean).join(' or ') || 'Nothing left to steer with'
+  const all = [hasTouch() && t('Touch'), keys, pad && t('Gamepad {n}', { n: pad.index + 1 })].filter((x) => !!x) as string[]
+  return all.length ? all.reduce((a, b) => t('{a} or {b}', { a, b })) : t('Nothing left to steer with')
 }
 
 export interface Rect {

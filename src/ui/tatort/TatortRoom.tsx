@@ -1,11 +1,13 @@
 import { useEffect, useLayoutEffect, useState } from 'react'
-import { type Intent as GameIntent, type MatchView, type View } from '../../game/tatort/game'
+import { lang, t } from '../../lang'
+import { rich } from '../../lang/rich'
+import { type Intent as GameIntent, type MatchView, TALK, type View } from '../../game/tatort/game'
 import type { SeatIntent } from '../../game/party/party'
 import { Choice, isHost, PartyLobby } from '../party/kit'
 import { PartyRoom, type PartyScreen } from '../party/PartyRoom'
 import type { GameRoomProps } from '../Room'
 import { ChalkPretzel, Tent } from './art'
-import { Careful, CAT_NAME, useWide } from './bits'
+import { Careful, catName, useWide } from './bits'
 import { Over, Reveal } from './End'
 import { Face } from './faces'
 import { PlaceIcon, QuarrelIcon, ThingIcon } from './icons'
@@ -22,9 +24,10 @@ type Intent = GameIntent | SeatIntent
 export type Screen = PartyScreen<View, Intent>
 export type MatchProps = Screen & { m: MatchView; again: () => void }
 
-const WHERE: Record<MatchView['phase'], string> = {
-  case: 'the case', talk: 'round', search: 'looking around', alibi: 'alibis', accuse: 'accusations', reveal: 'the truth', over: 'the end',
-}
+const where = ({ phase, act }: MatchView) =>
+  phase === 'talk'
+    ? t('round {n} of 3', { n: act })
+    : t(phase === 'case' ? 'the case' : phase === 'search' ? 'looking around' : phase === 'alibi' ? 'alibis' : phase === 'accuse' ? 'accusations' : phase === 'reveal' ? 'the truth' : 'the end')
 
 export default function TatortRoom(props: GameRoomProps) {
   // The host's phone remembers which stories it has told, over all rooms.
@@ -38,7 +41,7 @@ export default function TatortRoom(props: GameRoomProps) {
       {...props}
       game="tatort"
       className={(v) => `tt-room tt-at-${v?.match?.phase ?? 'lobby'}`}
-      where={(v) => v.match && (v.match.phase === 'talk' ? `round ${v.match.act} of 3` : WHERE[v.match.phase])}
+      where={(v) => v.match && where(v.match)}
       art={<ChalkPretzel className="tt-looking" />}
       rules={<Rules />}
     >
@@ -66,29 +69,29 @@ function Lobby({ view, send }: Screen) {
   const { talk, level } = view.settings
   const n = view.players.filter((p) => p.connected).length
   return (
-    <PartyLobby view={view} min={3} send={(i) => send(i.type === 'start' ? { type: 'start', seen: told() } : i)} start="Open the case">
+    <PartyLobby view={view} min={3} send={(i) => send(i.type === 'start' ? { type: 'start', seen: told() } : i)} start={t('Open the case')}>
       <div className="tt-lobby">
         <ChalkPretzel className="tt-lobby-chalk" />
         <Tent n={1} className="tt-lobby-tent" />
         <p>
-          {n < 3
+          {t(n < 3
             ? 'You need at least three people. A Stammtisch of two is just a conversation.'
             : n <= 5
               ? 'A small table: some of the suspects are not here tonight. It can have been one of them.'
-              : 'Everybody who could have done it is sitting at this table.'}
+              : 'Everybody who could have done it is sitting at this table.')}
         </p>
       </div>
       <Choice
-        label="How hard"
+        label={t('How hard')}
         value={level}
         disabled={!host}
         onPick={(v) => send({ type: 'settings', settings: { level: v } })}
-        options={[['cosy', 'First cases'], ['tricky', 'Seasoned detectives']]}
+        options={[['cosy', t('First cases')], ['tricky', t('Seasoned detectives')]]}
       />
       <p className="about">
-        {level === 'cosy' ? 'Many clues speak about the deed itself, and there are more than you need.' : 'Most clues only make sense together with others, and you need nearly all of them.'}
+        {t(level === 'cosy' ? 'Many clues speak about the deed itself, and there are more than you need.' : 'Most clues only make sense together with others, and you need nearly all of them.')}
       </p>
-      <Choice label="Time to talk, in each of three rounds" value={talk} disabled={!host} onPick={(v) => send({ type: 'settings', settings: { talk: v } })} options={[[4, '4 min'], [6, '6 min'], [9, '9 min'], [0, 'no clock']]} />
+      <Choice label={t('Time to talk, in each of three rounds')} value={talk} disabled={!host} onPick={(v) => send({ type: 'settings', settings: { talk: v } })} options={TALK.map((n) => [n, n ? t('{n} min', { n }) : t('no clock')] as const)} />
     </PartyLobby>
   )
 }
@@ -109,11 +112,11 @@ function Opening(p: MatchProps) {
   const away = m.cast.length - m.seats.length
   const paper = (
     <div>
-      <Paper no={m.n} head={st.head} sub={st.sub} picture={<Scene id={m.story} />}>
-        <p>{st.text}</p>
-        <p>{st.where}</p>
+      <Paper no={m.n} head={t(st.head)} sub={t(st.sub)} picture={<Scene id={m.story} />}>
+        <p>{t(st.text)}</p>
+        <p>{t(st.where)}</p>
         <p>
-          This much is certain: it happened at <b>nine o'clock</b>.
+          {rich('This much is certain: it happened at <b>nine o\'clock</b>.')}
         </p>
       </Paper>
     </div>
@@ -121,31 +124,31 @@ function Opening(p: MatchProps) {
   const quest = (
     <div>
       <section className="tt-quest">
-        <h2>Four questions</h2>
+        <h2>{t('Four questions')}</h2>
         <ul>
           <li>
             <Face who={m.cast[0]} size={44} />
-            <b>{CAT_NAME.s}?</b>
+            <b>{catName('s')}?</b>
           </li>
           <li>
             <PlaceIcon id={m.places[0]} size={44} />
-            <b>{CAT_NAME.p}?</b>
+            <b>{catName('p')}?</b>
           </li>
           <li>
             <ThingIcon id={m.things[0]} size={44} />
-            <b>{CAT_NAME.t}?</b>
+            <b>{catName('t')}?</b>
           </li>
           <li>
             <QuarrelIcon size={44} />
-            <b>{CAT_NAME.q}?</b>
+            <b>{catName('q')}?</b>
           </li>
         </ul>
         <p>
-          There are {m.cast.length} suspects. At nine, each of them was <b>alone in a different place</b>, with <b>a different thing</b> in their hands, and each had <b>a different quarrel</b> with {st.victim}.
-          {away > 0 && ` ${away === 1 ? 'One of them is' : `${away === 2 ? 'Two' : away} of them are`} not here tonight, and can have done it all the same.`}
+          {rich('There are {n} suspects. At nine, each of them was <b>alone in a different place</b>, with <b>a different thing</b> in their hands, and each had <b>a different quarrel</b> with {victim}.', { n: m.cast.length, victim: t(st.victim) })}
+          {away > 0 && ` ${t(away === 1 ? 'One of them is not here tonight, and can have done it all the same.' : away === 2 ? 'Two of them are not here tonight, and can have done it all the same.' : '{n} of them are not here tonight, and can have done it all the same.', { n: away })}`}
         </p>
       </section>
-      {m.seat >= 0 ? <Role m={m} open={open} onTurn={() => (setOpen(!open), setSeen(true))} /> : <p className="tt-help">You came in the middle of a case. Watch this one, you are in from the next.</p>}
+      {m.seat >= 0 ? <Role m={m} open={open} onTurn={() => (setOpen(!open), setSeen(true))} /> : <p className="tt-help">{t('You came in the middle of a case. Watch this one, you are in from the next.')}</p>}
     </div>
   )
   return (
@@ -157,20 +160,20 @@ function Opening(p: MatchProps) {
       <div className="actions">
         {!wide && page === 'paper' ? (
           <button className="btn primary" onClick={() => setPage('me')}>
-            And who am I?
+            {t('And who am I?')}
           </button>
         ) : (
           <>
             {m.seat >= 0 && !ready && (
               <button className="btn primary" disabled={!seen} onClick={() => (setOpen(false), send({ type: 'ready', on: true }))}>
-                {seen ? 'I know who I am' : 'Turn over your mat first'}
+                {t(seen ? 'I know who I am' : 'Turn over your mat first')}
               </button>
             )}
-            {(ready || m.seat < 0) && <p className="waiting">Still reading: {waiting.join(', ')}</p>}
-            {isHost(view) && ready && <Careful label="Don't wait for the others" sure="Yes, everybody goes on" onYes={() => send({ type: 'skip', phase: 'case', act: m.act, step: m.step })} />}
+            {(ready || m.seat < 0) && <p className="waiting">{t('Still reading: {names}', { names: waiting.join(', ') })}</p>}
+            {isHost(view) && ready && <Careful label={t('Don\'t wait for the others')} sure={t('Yes, everybody goes on')} onYes={() => send({ type: 'skip', phase: 'case', act: m.act, step: m.step })} />}
             {!wide && !ready && (
               <button className="btn ghost small" onClick={() => setPage('paper')}>
-                Back to the paper
+                {t('Back to the paper')}
               </button>
             )}
           </>
@@ -201,25 +204,25 @@ function Desk(p: MatchProps) {
   const table = <Task key={`${m.phase}${m.act}`} {...p} book={book} onOpen={setOpen} />
   const news = m.table.filter((c) => !book.noted.includes(`m${c.id}`)).length
   const tabs = [
-    ['table', 'Table', news],
-    ['mine', 'My mats', m.hand.length],
-    ['book', 'Notebook', 0],
+    ['table', t('Table'), news],
+    ['mine', t('My mats'), m.hand.length],
+    ['book', t('Notebook'), 0],
   ] as const
   return (
     <>
       <div className={`content tt-desk ${wide ? 'wide' : ''}`}>
         <div className="tt-pane" hidden={!wide && tab !== 'mine'}>
-          <Mine {...p} book={book} />
+          <Mine {...p} book={book} lang={lang} />
         </div>
         <div className="tt-pane tt-middle" hidden={!wide && tab !== 'table'}>
           {table}
         </div>
         <div className="tt-pane" hidden={!wide && tab !== 'book'}>
-          <Notebook m={m} book={book} />
+          <Notebook m={m} book={book} lang={lang} />
         </div>
       </div>
       {!wide && (
-        <nav className="tt-tabs" aria-label="What to look at">
+        <nav className="tt-tabs" aria-label={t('What to look at')}>
           {tabs.map(([id, text, n]) => (
             <button key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)}>
               {text}

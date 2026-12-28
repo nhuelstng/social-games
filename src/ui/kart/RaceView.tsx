@@ -1,4 +1,5 @@
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react'
+import { lang, t } from '../../lang'
 import { LOCAL_MODE } from '../../app/store'
 import { driver, ITEMS, type ItemId, itemIndex } from '../../game/kart/catalog'
 import { type Happening, RaceRuntime } from '../../game/kart/race'
@@ -17,7 +18,7 @@ import { Pic } from './Pic'
 import { RaceScene } from './scene'
 import { LOOKS } from './maps'
 import { type Bindings, type KeyHalf, LAYOUTS, panes, type Rect } from './hands'
-import { clock, HIT_BY, place } from './words'
+import { clock, ending, HIT_BY, place } from './words'
 
 const store: Storage = LOCAL_MODE ? sessionStorage : localStorage
 const saveKey = (code: string) => `sg:kart:${code}`
@@ -189,8 +190,10 @@ export function RaceView({ session, view, race, bindings, onMenu }: { session: S
         const t = setTimeout(() => (timers.delete(t), put(null)), big ? 1700 : 2300)
         timers.add(t)
       }
+      /** A shout that belongs to the course, if it has one for this. */
+      const cry = (x: string | undefined) => (x ? t(x) : '')
       const tookOff = Array.from({ length: views }, () => -1), flew: number[] = []
-      const name = (i: number) => raceRef.current.racers[i]?.name ?? 'Someone'
+      const name = (i: number) => raceRef.current.racers[i]?.name ?? t('Someone')
       const watched = (n: number) => scene?.eyes[n].target ?? Math.max(0, rt.drivers[n]?.racer ?? 0)
       /** How loud and from where: distance to the nearest kart we follow. */
       const heard = (i: number): [vol: number, pan: number] => {
@@ -226,53 +229,53 @@ export function RaceView({ session, view, race, bindings, onMenu }: { session: S
             } else if (h.m === 'land') {
               sound.land()
               const far = Math.round(rt.track.gapS(tookOff[n], rt.drivers[n]?.kart.s ?? 0))
-              if (tookOff[n] >= 0) say(n, `${(flew[n] = far)} m!`, true)
+              if (tookOff[n] >= 0) say(n, t('{n} m!', { n: (flew[n] = far) }), true)
               tookOff[n] = -1
               ctl.rumble(30)
               scene?.kick(0.5, n)
             } else if (h.m === 'yodel') {
               const v = raceRef.current.racers[mine]?.driver
               if (v) v === 'sepp' ? sound.yodel() : (sound.yodel(0.7), setTimeout(() => sound.voice(v, 0.7), 900))
-              say(n, 'Hollareidulijö!')
+              say(n, t('Hollareidulijö!'))
             } else {
               // What only this course has.
               const { pit, soft } = look
               const fx: Record<SpecialMoment | FallMoment | 'slow', () => void> = {
                 slow: () => (sound.squelch(), ctl.rumble(30, 0.4), scene?.burst(mine, [soft.dust], 8)),
-                fall: () => (sound.fall(), ctl.rumble(60), say(n, pit.says)),
+                fall: () => (sound.fall(), ctl.rumble(60), say(n, t(pit.says))),
                 splash: () => (sound.splash(), ctl.rumble(90, 0.8), scene?.burst(mine, pit.splash, 30)),
                 plop: () => (sound.land(), ctl.rumble(90, 0.8), scene?.burst(mine, pit.splash, 16)),
-                hooked: () => (sound.reel(), say(n, 'Aloisius has you on the hook')),
-                back: () => say(n, 'Luja, sog i!'),
+                hooked: () => (sound.reel(), say(n, t('Aloisius has you on the hook'))),
+                back: () => say(n, t('Luja, sog i!')),
                 pad: () => (sound.whoosh(), scene?.burst(mine, ['#ffd24a', '#ff8a2b'], 8)),
-                rolled: () => (sound.crack(), ctl.rumble(120, 1), scene?.kick(1, n), say(n, look.roller?.says ?? '')),
-                swung: () => (sound.bump(), sound.boing(), ctl.rumble(120, 1), scene?.kick(1, n), say(n, look.pendulum?.says ?? '')),
+                rolled: () => (sound.crack(), ctl.rumble(120, 1), scene?.kick(1, n), say(n, cry(look.roller?.says))),
+                swung: () => (sound.bump(), sound.boing(), ctl.rumble(120, 1), scene?.kick(1, n), say(n, cry(look.pendulum?.says))),
                 gust: () => sound.gust(),
                 bounce: () => (sound.boing(), scene?.burst(mine, ['#f4d35e', '#e0b040'], 14)),
-                surf: () => (sound.whoosh(), scene?.burst(mine, ['#ffffff', '#8fd3e0'], 16), say(n, 'Surf’s up!')),
-                disc: () => (sound.whoosh(), say(n, 'Flung ahead!')),
-                telemark: () => (sound.cheer(), ctl.rumble(60), say(n, `${flew[n]} m, Telemark!`, true)),
-                cheese: () => (sound.splat(), ctl.rumble(50), scene?.kick(0.6, n), scene?.burst(mine, ['#f6d365', '#fbe9ae'], 14), say(n, 'Through the holes!')),
-                crunch: () => (sound.crack(), ctl.rumble(120, 1), scene?.kick(1, n), say(n, 'Cracked like a nut')),
-                honk: () => (sound.honk(), sound.bump(), ctl.rumble(70, 0.8), scene?.kick(0.7, n), say(n, look.jam?.says ?? '')),
-                siren: () => (sound.siren(), say(n, look.jam?.opens ?? '')),
-                barrier: () => (sound.crack(), sound.bump(), ctl.rumble(90, 0.9), scene?.kick(0.8, n), scene?.burst(mine, ['#d8303c', '#ffffff', '#e0b040'], 14), say(n, look.toll?.says ?? '')),
-                rock: () => (sound.fence(), ctl.rumble(60, 0.8), scene?.kick(0.6, n), scene?.burst(mine, ['#8b8a90', '#5f5d64'], 10), say(n, look.blast?.shut ?? '')),
-                blast: () => (ctl.rumble(200, 1), scene?.burst(mine, ['#ffb52e', '#ff6a2a', '#6b6870', '#fff0c0'], 40), say(n, look.blast?.says ?? '', true)),
+                surf: () => (sound.whoosh(), scene?.burst(mine, ['#ffffff', '#8fd3e0'], 16), say(n, t('Surf’s up!'))),
+                disc: () => (sound.whoosh(), say(n, t('Flung ahead!'))),
+                telemark: () => (sound.cheer(), ctl.rumble(60), say(n, t('{n} m, Telemark!', { n: flew[n] }), true)),
+                cheese: () => (sound.splat(), ctl.rumble(50), scene?.kick(0.6, n), scene?.burst(mine, ['#f6d365', '#fbe9ae'], 14), say(n, t('Through the holes!'))),
+                crunch: () => (sound.crack(), ctl.rumble(120, 1), scene?.kick(1, n), say(n, t('Cracked like a nut'))),
+                honk: () => (sound.honk(), sound.bump(), ctl.rumble(70, 0.8), scene?.kick(0.7, n), say(n, cry(look.jam?.says))),
+                siren: () => (sound.siren(), say(n, cry(look.jam?.opens))),
+                barrier: () => (sound.crack(), sound.bump(), ctl.rumble(90, 0.9), scene?.kick(0.8, n), scene?.burst(mine, ['#d8303c', '#ffffff', '#e0b040'], 14), say(n, cry(look.toll?.says))),
+                rock: () => (sound.fence(), ctl.rumble(60, 0.8), scene?.kick(0.6, n), scene?.burst(mine, ['#8b8a90', '#5f5d64'], 10), say(n, cry(look.blast?.shut))),
+                blast: () => (ctl.rumble(200, 1), scene?.burst(mine, ['#ffb52e', '#ff6a2a', '#6b6870', '#fff0c0'], 40), say(n, cry(look.blast?.says), true)),
                 boom: () => (sound.boom(), ctl.rumble(60, 0.5), scene?.kick(0.5, n)),
-                slide: () => (sound.whoosh(true), say(n, 'Huiii!')),
-                train: () => (sound.honk(), sound.crack(), ctl.rumble(140, 1), scene?.kick(1, n), say(n, look.train?.says ?? '')),
-                seared: () => (sound.squelch(), sound.crack(), ctl.rumble(120, 1), scene?.kick(0.9, n), scene?.burst(mine, ['#ffb52e', '#ff6a2a', '#8f4a1f'], 16), say(n, look.bar?.says ?? '')),
-                stamped: () => (sound.boom(), ctl.rumble(180, 1), scene?.kick(1.2, n), say(n, look.press?.says ?? '', true)),
-                bumper: () => (sound.boing(), sound.bell(2), ctl.rumble(50, 0.9), scene?.kick(0.5, n), scene?.burst(mine, ['#ffe14d', '#ff5a8a', '#6ad8ff'], 10), say(n, look.bumper?.says ?? '')),
+                slide: () => (sound.whoosh(true), say(n, t('Huiii!'))),
+                train: () => (sound.honk(), sound.crack(), ctl.rumble(140, 1), scene?.kick(1, n), say(n, cry(look.train?.says))),
+                seared: () => (sound.squelch(), sound.crack(), ctl.rumble(120, 1), scene?.kick(0.9, n), scene?.burst(mine, ['#ffb52e', '#ff6a2a', '#8f4a1f'], 16), say(n, cry(look.bar?.says))),
+                stamped: () => (sound.boom(), ctl.rumble(180, 1), scene?.kick(1.2, n), say(n, cry(look.press?.says), true)),
+                bumper: () => (sound.boing(), sound.bell(2), ctl.rumble(50, 0.9), scene?.kick(0.5, n), scene?.burst(mine, ['#ffe14d', '#ff5a8a', '#6ad8ff'], 10), say(n, cry(look.bumper?.says))),
                 launch: () => {
                   sound.whoosh(true)
                   ctl.rumble(120, 0.9)
                   scene?.burst(mine, ['#ffffff', '#ffb52e', '#c9ccd0'], 26)
                   tookOff[n] = rt.drivers[n].kart.s
-                  say(n, look.launch?.says ?? '')
+                  say(n, cry(look.launch?.says))
                 },
-                thump: () => (sound.crack(), ctl.rumble(120, 1), scene?.kick(1, n), say(n, 'Trumpf!')),
+                thump: () => (sound.crack(), ctl.rumble(120, 1), scene?.kick(1, n), say(n, t('Trumpf!'))),
               }
               fx[h.m]()
             }
@@ -284,7 +287,7 @@ export function RaceView({ session, view, race, bindings, onMenu }: { session: S
             sound.voice(look.crosser.voice)
             ctl.rumble(120, 1)
             scene?.kick(1, n)
-            return say(n, look.crosser.says)
+            return say(n, t(look.crosser.says))
           case 'bump':
             sound.bump()
             ctl.rumble(18)
@@ -293,7 +296,7 @@ export function RaceView({ session, view, race, bindings, onMenu }: { session: S
             const last = h.lap === raceRef.current.laps
             sound.lap(last)
             sound.hurry ||= last
-            return say(n, last ? 'Letzte Rundn!' : `Lap ${h.lap}`, true)
+            return say(n, last ? t('Letzte Rundn!') : t('Lap {n}', { n: h.lap }), true)
           }
           case 'finish':
             sound.finish(rt.order().indexOf(mine))
@@ -316,10 +319,10 @@ export function RaceView({ session, view, race, bindings, onMenu }: { session: S
               } else if (e.item === 'edelweiss') sound.yodel(vol, pan)
               else if (e.item === 'mass') {
                 sound.prost(own ? 1 : 0.6, pan)
-                all('', `${name(e.r)} buys a round. Prost!`)
+                all('', t('{name} buys a round. Prost!', { name: name(e.r) }))
               } else if (e.item === 'blasmusi') {
                 sound.count(0)
-                all('The band is on its way to the leader', `${name(e.r)} sent the band after the leader`)
+                all(t('The band is on its way to the leader'), t('{name} sent the band after the leader', { name: name(e.r) }))
               } else if (e.item === 'dackel') sound.bark(vol, pan)
               else if (e.item === 'hendl') sound.crow(vol, pan)
               else if (e.item === 'senf') sound.squelch()
@@ -330,21 +333,21 @@ export function RaceView({ session, view, race, bindings, onMenu }: { session: S
             const doer = rt.drivers.findIndex((d) => d.racer === e.by)
             if (e.t === 'guard') {
               sound.bark(Math.max(vol, 0.1), pan)
-              if (seat >= 0) say(seat, 'Your Dackl bit it off')
-              if (doer >= 0 && doer !== seat) say(doer, `${name(e.r)}’s Dackl was quicker`)
+              if (seat >= 0) say(seat, t('Your Dackl bit it off'))
+              if (doer >= 0 && doer !== seat) say(doer, t('{name}’s Dackl was quicker', { name: name(e.r) }))
               return
             }
             if (e.t === 'pull') {
-              if (doer >= 0) sound.whoosh(true), say(doer, e.r < 0 ? 'Nobody there to hook' : `${name(e.r)} is on your finger`)
+              if (doer >= 0) sound.whoosh(true), say(doer, e.r < 0 ? t('Nobody there to hook') : t('{name} is on your finger', { name: name(e.r) }))
               if (e.r >= 0) scene?.rope(e.by, e.r)
-              if (seat >= 0) sound.spin(), ctls[seat].rumble(120, 1), say(seat, `${name(e.by)} pulled you back`)
+              if (seat >= 0) sound.spin(), ctls[seat].rumble(120, 1), say(seat, t('{name} pulled you back', { name: name(e.by) }))
               return
             }
             if (e.t === 'snatch') {
               const [near, side] = heard(e.by)
               sound.whip(doer >= 0 || seat >= 0 ? 1 : near, side)
-              if (doer >= 0) say(doer, e.r < 0 ? 'Nobody has anything to take' : `${ITEMS[itemIndex(e.item)].name}, courtesy of ${name(e.r)}`)
-              if (seat >= 0) say(seat, `${name(e.by)} whipped away your ${ITEMS[itemIndex(e.item)].name}`)
+              if (doer >= 0) say(doer, e.r < 0 ? t('Nobody has anything to take') : t('{item}, courtesy of {name}', { item: t(ITEMS[itemIndex(e.item)].name), name: name(e.r) }))
+              if (seat >= 0) say(seat, t('{name} whipped away your {item}', { name: name(e.by), item: t(ITEMS[itemIndex(e.item)].name) }))
               return
             }
             // hit
@@ -358,9 +361,9 @@ export function RaceView({ session, view, race, bindings, onMenu }: { session: S
             if (seat >= 0) {
               ctls[seat].rumble(160, 1)
               scene?.kick(1, seat)
-              if (e.kind !== 'cow') say(seat, by === seat ? `Your own ${HIT_BY[e.kind]}!` : `${name(e.by)}’s ${HIT_BY[e.kind]} got you`)
+              if (e.kind !== 'cow') say(seat, by === seat ? t('Your own {thing}!', { thing: t(HIT_BY[e.kind]) }) : t('{name}’s {thing} got you', { name: name(e.by), thing: t(HIT_BY[e.kind]) }))
             }
-            if (by >= 0 && by !== seat && e.kind !== 'cow') say(by, `Your ${HIT_BY[e.kind]} got ${name(e.r)}`)
+            if (by >= 0 && by !== seat && e.kind !== 'cow') say(by, t('Your {thing} got {name}', { thing: t(HIT_BY[e.kind]), name: name(e.r) }))
           }
         }
       }
@@ -507,13 +510,13 @@ export function RaceView({ session, view, race, bindings, onMenu }: { session: S
   }, [session, race.n])
 
   const over = race.results !== null
-  const host = view.players.find((p) => p.id === view.hostId)?.name ?? 'the host'
+  const host = view.players.find((p) => p.id === view.hostId)?.name ?? t('the host')
   const lead = huds[0] ?? EMPTY
   const tools = (
     <div className="kt-tools">
       <button
         className="kt-tool"
-        aria-label={muted ? 'Turn sound on' : 'Mute'}
+        aria-label={t(muted ? 'Turn sound on' : 'Mute')}
         onClick={() => {
           sound.unlock()
           sound.setMuted(!muted)
@@ -521,7 +524,7 @@ export function RaceView({ session, view, race, bindings, onMenu }: { session: S
       >
         <Speaker off={muted} />
       </button>
-      <button className="kt-tool" aria-label="Menu" onClick={onMenu}>
+      <button className="kt-tool" aria-label={t('Menu')} onClick={onMenu}>
         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden>
           <path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
         </svg>
@@ -551,19 +554,19 @@ export function RaceView({ session, view, race, bindings, onMenu }: { session: S
       {count === 3 && wide && !over && (
         <div className="kt-rest">
           <Standings race={race} order={lead.order} me={view.me} />
-          <canvas ref={restMap} width={200} height={200} className="kt-map" aria-label="Map of the course" />
+          <canvas ref={restMap} width={200} height={200} className="kt-map" aria-label={t('Map of the course')} />
         </div>
       )}
-      {!ready && <p className="kt-loading">Bringing out the cows…</p>}
-      {broken && <p className="kt-loading">This browser can’t draw 3D graphics (WebGL). Try another one, or switch on hardware acceleration.</p>}
-      {lead.lost && !over && <div className="kt-note">No signal from {host}. The race goes on as soon as they’re back.</div>}
+      {!ready && <p className="kt-loading">{t('Bringing out the cows…')}</p>}
+      {broken && <p className="kt-loading">{t('This browser can’t draw 3D graphics (WebGL). Try another one, or switch on hardware acceleration.')}</p>}
+      {lead.lost && !over && <div className="kt-note">{t('No signal from {name}. The race goes on as soon as they’re back.', { name: host })}</div>}
     </div>
   )
 }
 
 function Standings({ race, order, me }: { race: Race; order: number[]; me: string }) {
   return (
-    <ol className="kt-order" aria-label="Standings">
+    <ol className="kt-order" aria-label={t('Standings')}>
       {order.map((i) => (
         <li key={i} className={ownerOf(race.racers[i]?.id ?? '') === me ? 'me' : ''}>
           {race.racers[i] && <Pic of={`face:${race.racers[i].driver}`} />}
@@ -611,21 +614,21 @@ function Pane({ rect, els, race, racer, split, hud, shout, device, half, side, r
         <>
           <div className="kt-hud kt-tl">
             {!watching && (
-              <div className="kt-place" aria-label={`Place ${hud.place}`}>
+              <div className="kt-place" aria-label={t('Place {n}', { n: hud.place })}>
                 <b>{hud.place}</b>
-                <sup>{place(hud.place).slice(-2)}</sup>
+                <sup className={lang === 'en' ? undefined : 'low'}>{ending(hud.place)}</sup>
               </div>
             )}
             <div className="kt-laps">
               <span>
-                Lap {hud.lap}/{race.laps}
+                {t('Lap {n}/{all}', { n: hud.lap, all: race.laps })}
               </span>
               <span className="kt-time">{clock(hud.ms)}</span>
             </div>
             {!watching && <Wreath n={hud.flowers} />}
           </div>
           <div className="kt-hud kt-tr">
-            <canvas ref={(e) => void (els.map = e)} width={200} height={200} className="kt-map" aria-label="Map of the course" />
+            <canvas ref={(e) => void (els.map = e)} width={200} height={200} className="kt-map" aria-label={t('Map of the course')} />
             {tools}
           </div>
           {split && me ? (
@@ -640,14 +643,14 @@ function Pane({ rect, els, race, racer, split, hud, shout, device, half, side, r
 
       {!over && !watching && (
         <div className="kt-pads">
-          <button data-act="item" className={`kt-item ${full ? 'full' : ''}`} aria-label={full ? `Use ${full.name}` : 'No item yet'}>
+          <button data-act="item" className={`kt-item ${full ? 'full' : ''}`} aria-label={full ? t('Use {item}', { item: t(full.name) }) : t('No item yet')}>
             {rollIcon && <Pic of={`item:${rollIcon}`} />}
             {hud.uses > 1 && <span className="kt-uses">{hud.uses}</span>}
-            {!rollIcon && <span className="kt-empty">Item</span>}
-            {full && <span className="kt-itemname">{full.name}</span>}
+            {!rollIcon && <span className="kt-empty">{t('Item')}</span>}
+            {full && <span className="kt-itemname">{t(full.name)}</span>}
           </button>
           <button data-act="drift" className={`kt-drift ${hud.drift >= 0 ? `t${hud.drift}` : ''}`}>
-            Drift
+            {t('Drift')}
           </button>
         </div>
       )}
@@ -660,7 +663,7 @@ function Pane({ rect, els, race, racer, split, hud, shout, device, half, side, r
       {ready && hud.count === null && hud.ms < 0 && !watching && <Briefing device={device} half={half} side={side} />}
       {hud.count !== null && !over && (
         <div className="kt-count" key={hud.count} role="status">
-          {['Auf geht’s!', 'Drei', 'Zwoa', 'Oans'][hud.count]}
+          {t(COUNT[hud.count])}
         </div>
       )}
       {shout && !over && (
@@ -669,28 +672,28 @@ function Pane({ rect, els, race, racer, split, hud, shout, device, half, side, r
         </div>
       )}
       {hud.padGone && !over && !hud.finished ? (
-        <div className="kt-shout">Gamepad lost. Press a button on it, or choose something else in the menu.</div>
+        <div className="kt-shout">{t('Gamepad lost. Press a button on it, or choose something else in the menu.')}</div>
       ) : (
-        hud.idle && !hud.count && <div className="kt-shout">{device === 'keys' && half && half !== 'all' ? `Hold ${LAYOUTS[half].up} to drive` : device === 'touch' ? `Push your ${side} thumb forward to drive` : GO[device]}</div>
+        hud.idle && !hud.count && <div className="kt-shout">{device === 'keys' ? t('Hold {key} to drive', { key: half && half !== 'all' ? LAYOUTS[half].up : '↑' }) : t(device === 'pad' ? 'Hold the right trigger to drive' : side === 'left' ? 'Push your left thumb forward to drive' : 'Push your right thumb forward to drive')}</div>
       )}
-      {hud.wrongWay && !hud.finished && <div className="kt-shout big">Umdrehn!</div>}
-      {hud.finished && !over && <div className="kt-note">You came in {place(hud.place)}. Waiting for the others to get home.</div>}
-      {watching && !over && <div className="kt-note">You’re watching {race.racers[hud.order[0]]?.name}. You drive in the next race.</div>}
+      {hud.wrongWay && !hud.finished && <div className="kt-shout big">{t('Umdrehn!')}</div>}
+      {hud.finished && !over && <div className="kt-note">{t('You came in {place}. Waiting for the others to get home.', { place: place(hud.place) })}</div>}
+      {watching && !over && <div className="kt-note">{t('You’re watching {name}. You drive in the next race.', { name: race.racers[hud.order[0]]?.name ?? '' })}</div>}
     </section>
   )
 }
 
-const GO = { keys: 'Hold ↑ to drive', pad: 'Hold the right trigger to drive' }
+export const COUNT = ['Auf geht’s!', 'Drei', 'Zwoa', 'Oans']
 
 export function Briefing({ device, half, side }: { device: Device; half: KeyHalf; side: Side }) {
-  const [steers, drifts] = side === 'left' ? ['Left', 'Right'] : ['Right', 'Left']
+  const left = side === 'left'
   const keys = half && half !== 'all' ? LAYOUTS[half] : { ...LAYOUTS.arrows, drift: 'Shift', item: 'Space' }
   const rows =
     device === 'touch'
-      ? [[`${steers} thumb`, 'push forward to drive, sideways to steer'], [`${drifts} thumb`, 'hold to drift, let go to boost'], ['Item button', 'throw; swipe it down to throw backwards'], [`Pull ${side} thumb back`, 'brake, then reverse']]
+      ? [[t(left ? 'Left thumb' : 'Right thumb'), t('push forward to drive, sideways to steer')], [t(left ? 'Right thumb' : 'Left thumb'), t('hold to drift, let go to boost')], [t('Item button'), t('throw; swipe it down to throw backwards')], [t(left ? 'Pull left thumb back' : 'Pull right thumb back'), t('brake, then reverse')]]
       : device === 'pad'
-        ? [['Right trigger or A', 'accelerate'], ['Stick', 'steer'], ['Shoulder buttons', 'hold to drift, let go to boost'], ['X, Y or B', 'throw item; with stick down, backwards'], ['Left trigger', 'brake, then reverse']]
-        : [[keys.up, 'accelerate'], [keys.steer, 'steer'], [keys.drift, 'hold to drift, let go to boost'], [keys.item, 'throw item'], [keys.down, 'brake, or throw backwards']]
+        ? [[t('Right trigger or A'), t('accelerate')], [t('Stick'), t('steer')], [t('Shoulder buttons'), t('hold to drift, let go to boost')], [t('X, Y or B'), t('throw item; with stick down, backwards')], [t('Left trigger'), t('brake, then reverse')]]
+        : [[keys.up, t('accelerate')], [keys.steer, t('steer')], [t(keys.drift), t('hold to drift, let go to boost')], [t(keys.item), t('throw item')], [keys.down, t('brake, or throw backwards')]]
   return (
     <dl className="kt-brief">
       {rows.map(([k, v]) => (
@@ -706,7 +709,7 @@ export function Briefing({ device, half, side }: { device: Device; half: KeyHalf
 const PETAL = ['#c62b3c', '#fbfaf2', '#f0b429', '#e27aa8', '#2b78c5']
 function Wreath({ n }: { n: number }) {
   return (
-    <svg className={`kt-wreath ${n >= 10 ? 'full' : ''}`} viewBox="0 0 84 84" role="img" aria-label={`${n} of 10 flowers in your wreath`}>
+    <svg className={`kt-wreath ${n >= 10 ? 'full' : ''}`} viewBox="0 0 84 84" role="img" aria-label={t('{n} of 10 flowers in your wreath', { n })}>
       <circle cx="42" cy="42" r="31" fill="none" stroke="#3d8a45" strokeWidth="7" />
       {Array.from({ length: 10 }, (_, i) => {
         const a = (i / 10) * Math.PI * 2 - Math.PI / 2, x = 42 + Math.cos(a) * 31, y = 42 + Math.sin(a) * 31

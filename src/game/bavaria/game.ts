@@ -19,7 +19,8 @@ export const RIVALS = [0, 1, 2, 3]
 export const LEVELS: Level[] = ['easy', 'normal', 'hard']
 export const MODES: Mode[] = ['solo', 'together', 'pairs']
 export const MINUTES = [15, 30, 0]
-const MAYORS = ['Mayor Huber', 'Mayoress Gruber', 'Mayor Moser', 'Mayoress Wagner', 'Mayor Pichler', 'Mayoress Bauer']
+/** Who plays when nobody does; a device may show them in its own language. */
+export const MAYORS = ['Mayor Huber', 'Mayoress Gruber', 'Mayor Moser', 'Mayoress Wagner', 'Mayor Pichler', 'Mayoress Bauer']
 
 const oneOf = <T,>(x: unknown, list: readonly T[], old: T): T => (list.includes(x as T) ? (x as T) : old)
 const count = (x: unknown, max = 1e7) => (typeof x === 'number' && Number.isFinite(x) ? Math.max(0, Math.min(max, Math.round(x))) : 0)

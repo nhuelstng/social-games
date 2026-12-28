@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { listOf, t } from '../../lang'
 import { AGES, PEOPLE_IDS, PEOPLES, POWERS, UNITS } from '../../game/bavaria/catalog'
 import { LEVELS, MINUTES, RIVALS } from '../../game/bavaria/game'
 import { MAPS } from '../../game/bavaria/land'
@@ -14,11 +15,12 @@ import type { GameRoomProps } from '../Room'
 import { Arms, OldMap, PowerIcon } from './art'
 import { BattleView } from './BattleView'
 import { COLORS } from './stage'
+import { sideName } from './names'
 import { Rules } from './rules'
 import './bavaria.css'
 
-const LEVEL_NAMES: Record<Level, string> = { easy: 'Easy-going', normal: 'Ambitious', hard: 'Ruthless' }
-const MODE_NAMES: [Mode, string][] = [['solo', 'Everyone for themselves'], ['together', 'All against the computer'], ['pairs', 'Two against two']]
+export const LEVEL_NAMES: Record<Level, string> = { easy: 'Easy-going', normal: 'Ambitious', hard: 'Ruthless' }
+export const MODE_NAMES: [Mode, string][] = [['solo', 'Everyone for themselves'], ['together', 'All against the computer'], ['pairs', 'Two against two']]
 
 export default function BvRoom(props: GameRoomProps) {
   const [menu, setMenu] = useState(false)
@@ -42,7 +44,7 @@ export default function BvRoom(props: GameRoomProps) {
       game="bavaria"
       className={(v) => `bv-room bv-in-${v?.run?.phase ?? 'lobby'}`}
       backdrop={(v) => v?.run?.phase !== 'battle' && <OldMap />}
-      where={(v) => v.run && `battle ${v.run.n}`}
+      where={(v) => v.run && t('battle {n}', { n: v.run.n })}
       art={<Arms of="oberbayern" className="big" />}
       rules={<Rules />}
     >
@@ -62,15 +64,15 @@ function Lobby({ view, send }: { view: BvView; send: (i: BvIntent) => void }) {
   const p = mine && PEOPLES[mine]
   const least = s.mode === 'pairs' ? 4 - online : s.mode === 'together' || online < 2 ? 1 : 0, bots = Math.min(4 - online, Math.max(s.rivals, least))
   return (
-    <PartyLobby view={view} min={1} start="To battle" send={send as Parameters<typeof PartyLobby>[0]['send']}>
-      <p className="label">Your people</p>
-      <div className="bv-peoples" role="radiogroup" aria-label="Your people">
+    <PartyLobby view={view} min={1} start={t('To battle')} send={send as Parameters<typeof PartyLobby>[0]['send']}>
+      <p className="label">{t('Your people')}</p>
+      <div className="bv-peoples" role="radiogroup" aria-label={t('Your people')}>
         {PEOPLE_IDS.map((id) => {
           const others = view.players.filter((q) => q.id !== view.me && view.picks[q.id] === id)
           return (
             <button key={id} role="radio" aria-checked={mine === id} className={mine === id ? 'on' : ''} onClick={() => send({ type: 'pick', people: id })}>
               <Arms of={id} />
-              <b>{PEOPLES[id].name}</b>
+              <b>{t(PEOPLES[id].name)}</b>
               {others.length > 0 && <small>{others.map((q) => q.name).join(', ')}</small>}
             </button>
           )
@@ -78,58 +80,59 @@ function Lobby({ view, send }: { view: BvView; send: (i: BvIntent) => void }) {
       </div>
       {p ? (
         <div className="bv-about" key={mine}>
-          <p>{p.about}</p>
-          <ul>{p.perks.map((x) => <li key={x}>{x}</li>)}</ul>
+          <p>{t(p.about)}</p>
+          <ul>{p.perks.map((x) => <li key={x}>{t(x)}</li>)}</ul>
           <dl>
-            <div><dt>{UNITS[p.special].name}</dt><dd>{UNITS[p.special].about}</dd></div>
-            <div><dt>{UNITS[p.creature].name}</dt><dd>{UNITS[p.creature].about}</dd></div>
-            <div><dt><PowerIcon of={p.power} />{POWERS[p.power].name}</dt><dd>{POWERS[p.power].about}</dd></div>
+            <div><dt>{t(UNITS[p.special].name)}</dt><dd>{t(UNITS[p.special].about)}</dd></div>
+            <div><dt>{t(UNITS[p.creature].name)}</dt><dd>{t(UNITS[p.creature].about)}</dd></div>
+            <div><dt><PowerIcon of={p.power} />{t(POWERS[p.power].name)}</dt><dd>{t(POWERS[p.power].about)}</dd></div>
           </dl>
         </div>
       ) : (
-        <p className="bv-hint">No choice yet? Then you get whoever is left.</p>
+        <p className="bv-hint">{t('No choice yet? Then you get whoever is left.')}</p>
       )}
-      <Choice label="The land" value={s.map} options={MAPS.map((m) => [m.id, m.name] as const)} disabled={!host} onPick={(map) => set({ map })} />
-      <p className="bv-hint">{MAPS.find((m) => m.id === s.map)?.about}</p>
-      <Choice label="Who against whom" value={s.mode} options={MODE_NAMES} disabled={!host} onPick={(mode) => set({ mode })} />
-      <Choice label="Villages of the computer" value={s.rivals} options={RIVALS.map((n) => [n, n ? String(n) : 'None'] as const)} disabled={!host} onPick={(rivals) => set({ rivals })} />
-      {bots !== s.rivals && <p className="bv-hint">{bots > s.rivals ? `It will be ${bots}, or somebody would have nobody to fight.` : `There is room for ${bots || 'none'}.`}</p>}
-      <Choice label="They are" value={s.level} options={LEVELS.map((l) => [l, LEVEL_NAMES[l]] as const)} disabled={!host} onPick={(level) => set({ level })} />
-      <Choice label="Length" value={s.minutes} options={MINUTES.map((m) => [m, m ? `${m} min` : 'To the last square'] as const)} disabled={!host} onPick={(minutes) => set({ minutes })} />
-      <Choice label="Pace" value={s.brisk} options={[[false, 'Calm'], [true, 'Brisk']] as const} disabled={!host} onPick={(brisk) => set({ brisk })} />
+      <Choice label={t('The land')} value={s.map} options={MAPS.map((m) => [m.id, t(m.name)] as const)} disabled={!host} onPick={(map) => set({ map })} />
+      <p className="bv-hint">{t(MAPS.find((m) => m.id === s.map)!.about)}</p>
+      <Choice label={t('Who against whom')} value={s.mode} options={MODE_NAMES.map(([m, name]) => [m, t(name)] as const)} disabled={!host} onPick={(mode) => set({ mode })} />
+      <Choice label={t('Villages of the computer')} value={s.rivals} options={RIVALS.map((n) => [n, n ? String(n) : t('None')] as const)} disabled={!host} onPick={(rivals) => set({ rivals })} />
+      {bots !== s.rivals && <p className="bv-hint">{bots > s.rivals ? t('It will be {n}, or somebody would have nobody to fight.', { n: bots }) : bots ? t('There is room for {n}.', { n: bots }) : t('There is room for none.')}</p>}
+      <Choice label={t('They are')} value={s.level} options={LEVELS.map((l) => [l, t(LEVEL_NAMES[l])] as const)} disabled={!host} onPick={(level) => set({ level })} />
+      <Choice label={t('Length')} value={s.minutes} options={MINUTES.map((m) => [m, m ? t('{n} min', { n: m }) : t('To the last square')] as const)} disabled={!host} onPick={(minutes) => set({ minutes })} />
+      <Choice label={t('Pace')} value={s.brisk} options={[[false, t('Calm')], [true, t('Brisk')]] as const} disabled={!host} onPick={(brisk) => set({ brisk })} />
       <Volume />
     </PartyLobby>
   )
 }
 
-const HOW = { last: 'the last village standing', wonder: 'by building a wonder', time: 'on points, when time was up', stopped: 'on points, when it was called off' }
 function Chronicle({ view, run, send }: { view: BvView; run: Battle; send: (i: BvIntent) => void }) {
   const o = run.outcome!, settled = useSettled(), won = run.sides.filter((x) => x.team === o.team), mine = run.sides.find((x) => x.id === view.me), me = mine && mine.team === o.team
-  const rows = run.sides.map((x, i) => ({ ...x, t: o.tally[i], i })).sort((a, b) => +(b.team === o.team) - +(a.team === o.team) || b.t.score - a.t.score)
+  const rows = run.sides.map((x, i) => ({ ...x, did: o.tally[i], i })).sort((a, b) => +(b.team === o.team) - +(a.team === o.team) || b.did.score - a.did.score)
   useEffect(() => sound.finish(me || !mine ? 0 : 5), [])
+  const names = listOf(won.map(sideName))
+  const what = o.team === null ? t('The villages go home and never speak of it again')
+    : t(o.how === 'last' ? '{names} won as the last village standing' : o.how === 'wonder' ? '{names} won by building a wonder' : o.how === 'time' ? '{names} won on points, when time was up' : '{names} won on points, when it was called off', { names })
   return (
     <>
       <div className="content bv-over">
-        <h2>{o.team === null ? 'Nobody won' : me ? 'Victory!' : mine ? 'Defeat' : 'The battle is over'}</h2>
+        <h2>{t(o.team === null ? 'Nobody won' : me ? 'Victory!' : mine ? 'Defeat' : 'The battle is over')}</h2>
         <p className="bv-how">
-          {o.team === null ? 'The villages go home and never speak of it again.' : `${won.map((x) => x.name).join(' and ')} won as ${HOW[o.how]}`.replace('won as by', 'won by').replace('won as on', 'won on')}
-          {o.seconds > 0 && `, after ${formatClock(o.seconds * 1000)}`}.
+          {o.seconds > 0 ? t('{what}, after {time}.', { what, time: formatClock(o.seconds * 1000) }) : `${what}.`}
         </p>
         <ol className="bv-rows">
           {rows.map((x) => (
             <li key={x.i} className={x.team === o.team ? 'won' : ''}>
               <Arms of={x.people} />
               <span className="bv-who">
-                <b><i style={{ background: COLORS[x.i] }} />{x.name}{x.id === view.me && ' (you)'}</b>
-                <small>{PEOPLES[x.people].name}, {AGES[Math.max(1, x.t.age) - 1].name}</small>
+                <b><i style={{ background: COLORS[x.i] }} />{sideName(x)}{x.id === view.me && ` (${t('you')})`}</b>
+                <small>{t(PEOPLES[x.people].name)}, {t(AGES[Math.max(1, x.did.age) - 1].name)}</small>
               </span>
-              <span className="bv-points">{x.t.score}</span>
+              <span className="bv-points">{x.did.score}</span>
               <dl>
-                <div><dt>Gathered</dt><dd>{x.t.gathered}</dd></div>
-                <div><dt>Raised</dt><dd>{x.t.raised}</dd></div>
-                <div><dt>Beaten</dt><dd>{x.t.beaten}</dd></div>
-                <div><dt>Lost</dt><dd>{x.t.lost}</dd></div>
-                <div><dt>Razed</dt><dd>{x.t.razed}</dd></div>
+                <div><dt>{t('Gathered')}</dt><dd>{x.did.gathered}</dd></div>
+                <div><dt>{t('Raised')}</dt><dd>{x.did.raised}</dd></div>
+                <div><dt>{t('Beaten')}</dt><dd>{x.did.beaten}</dd></div>
+                <div><dt>{t('Lost')}</dt><dd>{x.did.lost}</dd></div>
+                <div><dt>{t('Razed')}</dt><dd>{x.did.razed}</dd></div>
               </dl>
             </li>
           ))}
@@ -138,11 +141,11 @@ function Chronicle({ view, run, send }: { view: BvView; run: Battle; send: (i: B
       <div className="actions">
         {isHost(view) ? (
           <>
-            <button className="btn primary" disabled={!settled} onClick={() => send({ type: 'start' })}>Fight again</button>
-            <button className="btn ghost" disabled={!settled} onClick={() => send({ type: 'lobby' })}>Change the rules</button>
+            <button className="btn primary" disabled={!settled} onClick={() => send({ type: 'start' })}>{t('Fight again')}</button>
+            <button className="btn ghost" disabled={!settled} onClick={() => send({ type: 'lobby' })}>{t('Change the rules')}</button>
           </>
         ) : (
-          <p className="waiting">Waiting for {nameOf(view, view.hostId)} to go on…</p>
+          <p className="waiting">{t('Waiting for {name} to go on…', { name: nameOf(view, view.hostId) })}</p>
         )}
       </div>
     </>

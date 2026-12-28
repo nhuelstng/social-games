@@ -1,6 +1,13 @@
 import type { PartyState, PartyView, PlayerId } from '../party/party'
 
 export type Pace = 'gentle' | 'regular' | 'wiesn'
+/** What is shouted in: orders and controls have to match on all phones. */
+export type Speech = 'en' | 'de' | 'bar'
+export interface KcSettings {
+  pace: Pace
+  /** null until the host's phone has said what it speaks; English then. */
+  speech: Speech | null
+}
 
 /** One thing on a panel. */
 export interface Control {
@@ -122,7 +129,7 @@ export interface Run {
 }
 
 export interface KcState extends PartyState {
-  settings: { pace: Pace }
+  settings: KcSettings
   best: Record<Pace, Best | null>
   runs: number
   run: Run | null
@@ -132,7 +139,7 @@ export type KcIntent =
   | { type: 'start' } // host: new run, from the lobby or the report
   | { type: 'lobby' }
   | { type: 'skip' } // host: start the shift now; during a shift: close the kitchen
-  | { type: 'settings'; settings: { pace: Pace } }
+  | { type: 'settings'; settings: Partial<KcSettings> }
   | { type: 'ready' }
   /** A control was used. `n` counts up per player and comes back as `ack`. */
   | { type: 'do'; ctl: number; v: number; n: number }

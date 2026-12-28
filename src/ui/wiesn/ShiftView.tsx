@@ -6,6 +6,7 @@ import { heartsFor } from '../../game/wiesn/game'
 import { ShiftRuntime } from '../../game/wiesn/shift'
 import { MAX_STREAK, WHISTLE_S } from '../../game/wiesn/sim'
 import { GOODS, type Run, type World, type WzEvent, type WzIntent, type WzView } from '../../game/wiesn/types'
+import { t } from '../../lang'
 import type { Session } from '../../net/session'
 import { formatClock } from '../hooks'
 import { sound } from '../kart/audio'
@@ -26,6 +27,8 @@ const served = () => {
     return 0
   }
 }
+
+export const COUNT = ['Gsuffa!', 'Drei', 'Zwoa', 'Oans']
 
 export interface WzHandle {
   runtime: ShiftRuntime
@@ -143,10 +146,10 @@ export function ShiftView({ session, view, run, status, onMenu }: { session: Ses
             }
             return sound.prost(vol)
           case 'tip':
-            pop(`+${e.euro} € tip`, at!.x + 1.5, at!.y + 1, 'tip')
+            pop(t('+{n} € tip', { n: e.euro }), at!.x + 1.5, at!.y + 1, 'tip')
             return me ? sound.gotItem() : undefined
           case 'angry':
-            pop('Mir gehn!', at!.x + 1.5, at!.y + 1, 'bad')
+            pop(t('Mir gehn!'), at!.x + 1.5, at!.y + 1, 'bad')
             return sound.voice('oma', 0.7)
           case 'spill':
             pop(`−${e.n}`, e.x, e.y, 'bad')
@@ -156,23 +159,23 @@ export function ShiftView({ session, view, run, status, onMenu }: { session: Ses
           case 'bump': return me ? sound.bump() : undefined
           case 'grab': return sound.voice('preiss', vol)
           case 'out':
-            pop(`Pfiat di! +${e.euro} €`, e.x, e.y, 'tip')
+            pop(t('Pfiat di! +{n} €', { n: e.euro }), e.x, e.y, 'tip')
             sound.whoosh(false, 0.8)
             return sound.cheer()
           case 'whistle': return sound.voice('mankei', vol)
           case 'rowdy':
-            pop('Wos schaugst?!', e.x, e.y, 'bad')
+            pop(t('Wos schaugst?!'), e.x, e.y, 'bad')
             return sound.voice('sechzger', 0.6)
           case 'hammer': return sound.crack()
           case 'tapped':
-            say('Ozapft is!')
+            say(t('Ozapft is!'))
             sound.splash()
             return sound.cheer()
           case 'dry': return sound.squelch()
           case 'done': return sound.bell(1, 0.5)
           case 'burnt': return sound.whoosh(true, 0.5)
           case 'prosit':
-            say('Ein Prosit!')
+            say(t('Ein Prosit!'))
             return sound.lap(true)
         }
       }
@@ -215,7 +218,7 @@ export function ShiftView({ session, view, run, status, onMenu }: { session: Ses
         if (n === beat || n > 3 || n < 0) return
         beat = n
         sound.count(n)
-        say(['Gsuffa!', 'Drei', 'Zwoa', 'Oans'][n])
+        say(t(COUNT[n]))
       }
       const tick = (now: number) => {
         frame = requestAnimationFrame(tick)
@@ -279,27 +282,27 @@ export function ShiftView({ session, view, run, status, onMenu }: { session: Ses
 
   return (
     <div className={`wz-shift ${device}`} ref={box}>
-      {!ready && !broken && <p className="wz-wait">Putting up the tent…</p>}
-      {broken && <p className="wz-wait">This device can’t draw the tent. Another browser may help.</p>}
+      {!ready && !broken && <p className="wz-wait">{t('Putting up the tent…')}</p>}
+      {broken && <p className="wz-wait">{t('This device can’t draw the tent. Another browser may help.')}</p>}
 
       <div className="wz-marks" aria-hidden>
-        {world?.tables.map((t, n) => {
-          if (t.phase !== 'order' && !t.tip) return null
-          const low = t.patience < 0.35
+        {world?.tables.map((table, n) => {
+          if (table.phase !== 'order' && !table.tip) return null
+          const low = table.patience < 0.35
           return (
             <div key={n} className="wz-mark" ref={mark(`t${n}`)}>
-              {t.tip > 0 && <Icon name="coin" className="wz-coin" />}
-              {t.phase === 'order' && (
+              {table.tip > 0 && <Icon name="coin" className="wz-coin" />}
+              {table.phase === 'order' && (
                 <div className={`wz-order ${low ? 'low' : ''}`}>
                   <span className="wz-wants">
-                    {GOODS.map((g) => t.want[g] > 0 && (
+                    {GOODS.map((g) => table.want[g] > 0 && (
                       <span key={g} className={me?.load[g] ? 'have' : ''}>
-                        {t.want[g] > 1 && <b>{t.want[g]}</b>}
+                        {table.want[g] > 1 && <b>{table.want[g]}</b>}
                         <Icon name={g} />
                       </span>
                     ))}
                   </span>
-                  <i className="wz-patience"><i style={{ width: `${t.patience * 100}%` }} /></i>
+                  <i className="wz-patience"><i style={{ width: `${table.patience * 100}%` }} /></i>
                 </div>
               )}
             </div>
@@ -322,14 +325,14 @@ export function ShiftView({ session, view, run, status, onMenu }: { session: Ses
         })}
         {me?.drag ? (
           <div className="wz-mark" ref={mark('x0')}>
-            <span className="wz-exit">Out!</span>
+            <span className="wz-exit">{t('Out!')}</span>
           </div>
         ) : null}
         <div className="wz-pops" ref={pops} />
       </div>
 
       <div className="wz-bar" ref={bar}>
-        <div className="wz-money" aria-label={`Takings ${money} euros, goal ${goal}`}>
+        <div className="wz-money" aria-label={t('Takings {n} euros, goal {goal}', { n: money, goal })}>
           <b>{money} €</b>
           <span className="wz-goal">
             <i style={{ width: `${Math.min(100, (money / run.goals[2]) * 100)}%` }} />
@@ -338,38 +341,38 @@ export function ShiftView({ session, view, run, status, onMenu }: { session: Ses
             ))}
           </span>
         </div>
-        <div className={`wz-streak ${world?.streak ? 'on' : ''}`} title="Tips grow with every table served in time">
+        <div className={`wz-streak ${world?.streak ? 'on' : ''}`} title={t('Tips grow with every table served in time')}>
           <Icon name="coin" />
           <b>+{(world?.streak ?? 0) * 20}%</b>
           <span className="wz-dots">{Array.from({ length: MAX_STREAK }, (_, i) => <i key={i} className={(world?.streak ?? 0) > i ? 'on' : ''} />)}</span>
         </div>
         <div className={`wz-clock ${hud && hud.left < 30_000 ? 'late' : ''}`} role="timer">{formatClock(hud ? Math.max(0, hud.left) : run.endsAt - run.startAt)}</div>
-        <button className="wz-menu" aria-label="Menu" onClick={onMenu}>
+        <button className="wz-menu" aria-label={t('Menu')} onClick={onMenu}>
           <svg viewBox="0 0 24 24" aria-hidden><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" strokeWidth="3" strokeLinecap="round" /></svg>
         </button>
       </div>
 
-      {status !== 'connected' && <p className="wz-note bad" role="status">Connection lost. Looking for the others…</p>}
+      {status !== 'connected' && <p className="wz-note bad" role="status">{t('Connection lost. Looking for the others…')}</p>}
       {status === 'connected' && hint && <p className="wz-note" key={hint}>{hint}</p>}
       {shout && <p className="wz-shout" key={shout.id}>{shout.text}</p>}
-      {hud && hud.left <= 0 && <p className="wz-shout stay">Last orders!</p>}
+      {hud && hud.left <= 0 && <p className="wz-shout stay">{t('Last orders!')}</p>}
 
       <div className="wz-stick" ref={knob} aria-hidden><i /></div>
       <div className="wz-buttons">
-        <button data-do="whistle" className={`wz-whistle ${breath > 0 ? 'off' : ''}`} aria-label="Whistle: drunks jump aside">
+        <button data-do="whistle" className={`wz-whistle ${breath > 0 ? 'off' : ''}`} aria-label={t('Whistle: drunks jump aside')}>
           <svg className="wz-ring" viewBox="0 0 64 64" aria-hidden>
             <circle cx="32" cy="32" r="28" pathLength="1" strokeDasharray={`${1 - breath / WHISTLE_S} 1`} />
           </svg>
           <Icon name="whistle" />
-          {device !== 'touch' && <kbd>{device === 'pad' ? 'B' : 'Shift'}</kbd>}
+          {device !== 'touch' && <kbd>{device === 'pad' ? 'B' : t('Shift')}</kbd>}
         </button>
         <button data-do="act" className={`wz-act ${hud?.verb ? 'on' : ''} ${hud?.verb === 'serve' ? 'serve' : ''}`}>
           <svg className="wz-ring" viewBox="0 0 64 64" aria-hidden>
             <circle cx="32" cy="32" r="28" pathLength="1" strokeDasharray={`${hud?.prog ?? 0} 1`} />
           </svg>
-          <span>{hud?.verb ? SAY[hud.verb] : ''}</span>
-          {hold && <small>hold</small>}
-          {device !== 'touch' && <kbd>{device === 'pad' ? 'A' : 'Space'}</kbd>}
+          <span>{hud?.verb ? t(SAY[hud.verb]) : ''}</span>
+          {hold && <small>{t('hold')}</small>}
+          {device !== 'touch' && <kbd>{device === 'pad' ? 'A' : t('Space')}</kbd>}
         </button>
       </div>
     </div>

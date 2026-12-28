@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { t } from '../../lang'
 import { DRIVERS, ITEMS, driver, VEHICLES, vehicle, type Stats } from '../../game/kart/catalog'
 import { LAPS, MAX_RACERS } from '../../game/kart/kart'
 import { type BotLevel, type KartIntent, type KartView, ownerOf, seatId } from '../../game/kart/types'
@@ -16,8 +17,8 @@ import { worldOf } from './world'
 import { type Binding, type Bindings, padIndex, pads } from './hands'
 import { Seats, seatsOf } from './Seats'
 
-const BOTS: [BotLevel, string][] = [['easy', 'Gmiatlich'], ['normal', 'Normal'], ['wild', 'Wuid'], ['off', 'Nobody']]
-const BARS: [label: string, key: keyof Stats, lo: number, hi: number][] = [
+export const BOTS: [BotLevel, string][] = [['easy', 'Gmiatlich'], ['normal', 'Normal'], ['wild', 'Wuid'], ['off', 'Nobody']]
+export const BARS: [label: string, key: keyof Stats, lo: number, hi: number][] = [
   ['Top speed', 'top', 26.2, 28.4],
   ['Acceleration', 'accel', 0.6, 1.8],
   ['Handling', 'turn', 1.15, 1.62],
@@ -47,16 +48,16 @@ export function Garage({ view, send, bindings, onBind }: { view: KartView; send:
       <section className="kt-stage">
         <Turntable driver={mine.driver} vehicle={mine.vehicle} />
         <div className="kt-who">
-          <h2>{d.name}</h2>
-          <p>{d.note}</p>
+          <h2>{t(d.name)}</h2>
+          <p>{t(d.note)}</p>
         </div>
         <div className="kt-ride">
-          <h3>{v.name}</h3>
-          <p>{v.note}</p>
+          <h3>{t(v.name)}</h3>
+          <p>{t(v.note)}</p>
           <dl className="kt-bars">
             {BARS.map(([label, key, lo, hi]) => (
               <div key={key}>
-                <dt>{label}</dt>
+                <dt>{t(label)}</dt>
                 <dd style={{ '--v': `${Math.round(((v.stats[key] - lo) / (hi - lo)) * 100)}%` } as React.CSSProperties} />
               </div>
             ))}
@@ -66,8 +67,8 @@ export function Garage({ view, send, bindings, onBind }: { view: KartView; send:
 
       <section className="kt-picks">
         <Seats view={view} send={send} seat={seat} onSeat={setSeat} bindings={bindings} onBind={onBind} />
-        <h3 className="o3">{seats.length > 1 ? `Who does ${view.players.find((p) => p.id === id)?.name} drive as?` : 'Who drives?'}</h3>
-        <div className="kt-grid o4" role="radiogroup" aria-label="Driver">
+        <h3 className="o3">{seats.length > 1 ? t('Who does {name} drive as?', { name: view.players.find((p) => p.id === id)?.name ?? '' }) : t('Who drives?')}</h3>
+        <div className="kt-grid o4" role="radiogroup" aria-label={t('Driver')}>
           {DRIVERS.map((x) => {
             const by = view.players.find((p) => view.picks[p.id]?.driver === x.id && p.id !== id)
             return (
@@ -84,13 +85,13 @@ export function Garage({ view, send, bindings, onBind }: { view: KartView; send:
                 }}
               >
                 <Pic of={`face:${x.id}`} />
-                <span>{by ? by.name : x.name}</span>
+                <span>{by ? by.name : t(x.name)}</span>
               </button>
             )
           })}
         </div>
-        <h3 className="o5">In what?</h3>
-        <div className="kt-grid o6" role="radiogroup" aria-label="Vehicle">
+        <h3 className="o5">{t('In what?')}</h3>
+        <div className="kt-grid o6" role="radiogroup" aria-label={t('Vehicle')}>
           {VEHICLES.map((x) => (
             <button
               key={x.id}
@@ -104,7 +105,7 @@ export function Garage({ view, send, bindings, onBind }: { view: KartView; send:
               }}
             >
               <Pic of={`ride:${mine.driver}:${x.id}`} />
-              <span>{x.name}</span>
+              <span>{t(x.name)}</span>
             </button>
           ))}
         </div>
@@ -113,8 +114,8 @@ export function Garage({ view, send, bindings, onBind }: { view: KartView; send:
       <section className="kt-room">
         <div className="kt-invite">
           <div>
-            <p className="kt-label">Friends join with this code</p>
-            <div className="kt-code" aria-label={`Room code ${view.code.split('').join(' ')}`}>
+            <p className="kt-label">{t('Friends join with this code')}</p>
+            <div className="kt-code" aria-label={t('Room code {code}', { code: view.code.split('').join(' ') })}>
               {view.code}
             </div>
           </div>
@@ -126,11 +127,11 @@ export function Garage({ view, send, bindings, onBind }: { view: KartView; send:
               {view.picks[p.id] && <Pic of={`face:${view.picks[p.id].driver}`} />}
               <span className="kt-name">
                 {p.name}
-                {p.id === view.me ? ' (you)' : ownerOf(p.id) !== p.id && <small> with {view.players.find((q) => q.id === ownerOf(p.id))?.name}</small>}
+                {p.id === view.me ? ` (${t('you')})` : ownerOf(p.id) !== p.id && <small> {t('with {name}', { name: view.players.find((q) => q.id === ownerOf(p.id))?.name ?? '' })}</small>}
               </span>
-              <span className="kt-meta">{!p.connected ? 'offline' : view.racesRun ? `${view.scores[p.id] ?? 0} points` : p.id === view.hostId ? 'host' : ''}</span>
+              <span className="kt-meta">{!p.connected ? t('offline') : view.racesRun ? t('{n} points', { n: view.scores[p.id] ?? 0 }) : p.id === view.hostId ? t('host') : ''}</span>
               {isHost && ownerOf(p.id) !== view.me && (
-                <button className="kt-kick" aria-label={`Remove ${p.name}`} onClick={() => send({ type: 'kick', target: p.id })}>
+                <button className="kt-kick" aria-label={t('Remove {name}', { name: p.name })} onClick={() => send({ type: 'kick', target: p.id })}>
                   ×
                 </button>
               )}
@@ -139,18 +140,18 @@ export function Garage({ view, send, bindings, onBind }: { view: KartView; send:
         </ul>
         {bots > 0 && (
           <p className="kt-label">
-            {bots} {bots === 1 ? 'local fills the last place' : 'locals fill the other places'} on the grid.
+            {t(bots === 1 ? '{n} local fills the last place on the grid.' : '{n} locals fill the other places on the grid.', { n: bots })}
           </p>
         )}
 
-        <div className="kt-maps" role="radiogroup" aria-label="Course">
-          <span className="kt-label">Where to?</span>
+        <div className="kt-maps" role="radiogroup" aria-label={t('Course')}>
+          <span className="kt-label">{t('Where to?')}</span>
           {LEVELS.map((l) => (
             <div key={l.id} className="kt-level" role="group" aria-labelledby={`kt-level-${l.id}`}>
               <p id={`kt-level-${l.id}`}>
                 <LevelMark of={l.id} />
-                <b>{l.name}</b>
-                <small>{l.note}</small>
+                <b>{t(l.name)}</b>
+                <small>{t(l.note)}</small>
               </p>
               {MAPS.filter((m) => m.level === l.id).map((m) => {
                 const o = outline(trackOf(m.id))
@@ -162,39 +163,39 @@ export function Garage({ view, send, bindings, onBind }: { view: KartView; send:
                     </svg>
                     <LevelMark of={l.id} />
                     <b>{m.name}</b>
-                    <small>{m.note}</small>
+                    <small>{t(m.note)}</small>
                   </button>
                 )
               })}
             </div>
           ))}
         </div>
-        <Choice label="Laps" value={view.settings.laps} options={LAPS.map((n) => [n, String(n)])} on={(laps) => send({ type: 'settings', settings: { laps } })} editable={isHost} />
-        <Choice label="Locals on the road" value={view.settings.bots} options={BOTS} on={(b) => send({ type: 'settings', settings: { bots: b } })} editable={isHost} />
+        <Choice label={t('Laps')} value={view.settings.laps} options={LAPS.map((n) => [n, String(n)])} on={(laps) => send({ type: 'settings', settings: { laps } })} editable={isHost} />
+        <Choice label={t('Locals on the road')} value={view.settings.bots} options={BOTS.map(([v, text]) => [v, t(text)])} on={(b) => send({ type: 'settings', settings: { bots: b } })} editable={isHost} />
 
         <details className="kt-items">
-          <summary>What’s in the boxes</summary>
+          <summary>{t('What’s in the boxes')}</summary>
           <ul>
             {ITEMS.map((x) => (
               <li key={x.id}>
                 <Pic of={`item:${x.id}`} />
                 <p>
-                  <b>{x.name}</b> {x.note}
+                  <b>{t(x.name)}</b> {t(x.note)}
                 </p>
               </li>
             ))}
           </ul>
-          <p>Pick up flowers for your wreath. Each one makes you a touch faster, a full wreath of ten is worth a bonus point. You lose three when you’re hit, two when you go over the edge.</p>
+          <p>{t('Pick up flowers for your wreath. Each one makes you a touch faster, a full wreath of ten is worth a bonus point. You lose three when you’re hit, two when you go over the edge.')}</p>
         </details>
       </section>
 
       <div className="kt-actions">
         {isHost ? (
           <button className="kt-btn go" disabled={alone} onClick={() => (sound.unlock(), send({ type: 'start' }))}>
-            {alone ? 'Invite someone or let locals drive' : view.racesRun ? 'Start the next race' : 'Start the race'}
+            {t(alone ? 'Invite someone or let locals drive' : view.racesRun ? 'Start the next race' : 'Start the race')}
           </button>
         ) : (
-          <p className="kt-wait">Waiting for {host?.name ?? 'the host'} to start…</p>
+          <p className="kt-wait">{t('Waiting for {name} to start…', { name: host?.name ?? t('the host') })}</p>
         )}
       </div>
     </div>
@@ -277,7 +278,7 @@ function Turntable({ driver, vehicle }: Pick<KartView['picks'][string], 'driver'
   const yaw = useRef(0.6)
   useEffect(() => {
     const c = document.createElement('canvas')
-    c.ariaLabel = 'Your kart. Drag to turn it.'
+    c.ariaLabel = t('Your kart. Drag to turn it.')
     box.current!.append(c)
     let raf = 0, before = 0, grab: number | null = null, idle = !matchMedia('(prefers-reduced-motion: reduce)').matches
     try {

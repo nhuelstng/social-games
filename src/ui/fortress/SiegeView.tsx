@@ -1,5 +1,7 @@
 // A siege on this device: picture, picking and building, and everything around the edge.
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { lang, listOf, t } from '../../lang'
+import { rich } from '../../lang/rich'
 import { LOCAL_MODE } from '../../app/store'
 import { plan } from '../../game/fortress/bot'
 import { BUILDING_IDS, type BuildingId, BUILDINGS, type Cost, DARE, type Good, GOODS, HZ, KENNEL, LINES, RECRUITS, type Store, type Tab, TABS, UNITS, type UnitId } from '../../game/fortress/catalog'
@@ -22,6 +24,7 @@ import { advice } from './advice'
 import { Mood, Picture } from './art'
 import { Household, Storehouse } from './Books'
 import { buildHouse, TROOPS } from './models'
+import { sideName } from './names'
 import { Rules } from './rules'
 import { type Ghost, SiegeScene } from './scene'
 
@@ -42,10 +45,9 @@ const wantsHints = () => {
     return true
   }
 }
-const TAB_NAMES: Record<Tab, string> = { castle: 'Castle', work: 'Work', food: 'Food', town: 'Town', arms: 'Arms' }
-const STORES: Record<Store, string> = { stock: 'stockpile', larder: 'larder', arms: 'armoury' }
-const WHY = { edge: 'Too close to the edge of the land', far: 'Too far from the keep', taken: 'Something is in the way', ground: 'Not on this ground', foe: 'Not with enemies around' }
-const whyNot = (k: BuildingId, why: ReturnType<Sim['why']>) => (why === 'rock' ? `Only on ${BUILDINGS[k].on === 'iron' ? 'red' : 'grey'} rock` : why ? WHY[why] : null)
+export const TAB_NAMES: Record<Tab, string> = { castle: 'Castle', work: 'Work', food: 'Food', town: 'Town', arms: 'Arms' }
+export const WHY = { edge: 'Too close to the edge of the land', far: 'Too far from the keep', taken: 'Something is in the way', ground: 'Not on this ground', foe: 'Not with enemies around' }
+const whyNot = (k: BuildingId, why: ReturnType<Sim['why']>) => (why === 'rock' ? t(BUILDINGS[k].on === 'iron' ? 'Only on red rock' : 'Only on grey rock') : why ? t(WHY[why]) : null)
 
 type Mode = { k: 'place'; b: BuildingId } | { k: 'muster' } | null
 type Book = 'people' | 'goods' | null
@@ -174,7 +176,7 @@ export function SiegeView({ room, view, run, menu, onMenu }: { room: GameRoomPro
       rt.onReset = () => handle.scene?.reset()
       rt.onEvent = (e: SimEvent) => {
         handle.scene?.happen(e)
-        const mine = 'own' in e && e.own === me(), { run } = now.current, who = 'own' in e ? run.sides[e.own].name : ''
+        const mine = 'own' in e && e.own === me(), { run } = now.current, who = 'own' in e ? sideName(run.sides[e.own]) : ''
         switch (e.e) {
           case 'shot':
             return e.k === 'trebuchet' ? noise('sling', 250, e.x, e.y, (v) => sound.whoosh(false, v * 0.8)) : noise('shot', 90, e.x, e.y, (v) => sound.throwIt(v * 0.35))
@@ -187,12 +189,12 @@ export function SiegeView({ room, view, run, menu, onMenu }: { room: GameRoomPro
               setPicked(rest)
               handle.scene?.selected.delete(e.id)
             }
-            if (e.k === 'wurm') call('The Lindwurm is dead!'), sound.cheer()
+            if (e.k === 'wurm') call(t('The Lindwurm is dead!')), sound.cheer()
             return
           case 'fall':
             if (now.current.picked[0] === e.id) pick([])
             if (loud(e.x, e.y) > 0.05 || mine) often('crack', 120) && sound.crack()
-            if (mine && !e.razed) say({ text: LINES.includes(e.k) ? 'A hole in the wall!' : `Lost: ${BUILDINGS[e.k].name}`, bad: true, at: e })
+            if (mine && !e.razed) say({ text: LINES.includes(e.k) ? t('A hole in the wall!') : t('Lost: {what}', { what: t(BUILDINGS[e.k].name) }), bad: true, at: e })
             return
           case 'built':
             return mine ? noise('fence', 90, e.x, e.y, () => sound.fence()) : undefined
@@ -200,39 +202,39 @@ export function SiegeView({ room, view, run, menu, onMenu }: { room: GameRoomPro
             return mine && often('recruit', 90) ? sound.tick() : undefined
           case 'ladder':
             if (run.sides[me()] && run.sides[e.own].team === run.sides[me()].team) return
-            return say({ text: 'A ladder on the wall!', bad: true, at: e }), sound.clang(0.6)
+            return say({ text: t('A ladder on the wall!'), bad: true, at: e }), sound.clang(0.6)
           case 'soup':
             noise('soup', 200, e.x, e.y, () => (sound.splash(), sound.prost(0.6)))
-            return mine && often('soup-said', 40_000) ? say({ text: 'Beer soup is served', at: e }) : undefined
+            return mine && often('soup-said', 40_000) ? say({ text: t('Beer soup is served'), at: e }) : undefined
           case 'dogs':
             noise('dogs', 100, e.x, e.y, () => [0, 130, 290].forEach((t) => setTimeout(() => sound.bark(0.7), t)))
-            return mine ? call('The dachshunds!') : undefined
+            return mine ? call(t('The dachshunds!')) : undefined
           case 'alarm':
             if (!mine) return
-            say({ text: 'We are under attack!', bad: true, at: e })
+            say({ text: t('We are under attack!'), bad: true, at: e })
             navigator.vibrate?.(80)
             return sound.clang(0.8)
           case 'wave': {
-            const from = e.from.map((i) => rt.sim!.land.entries[i].name).join(' and ')
-            call(e.n === run.waves ? 'The last wave!' : `Wave ${e.n}!`)
-            say({ text: e.n === run.waves ? `The Lindwurm comes from the ${from.split(' and ')[0]}` : `Robber knights from the ${from}`, bad: true, at: rt.sim!.land.entries[e.from[0]] })
+            const from = e.from.map((i) => t(rt.sim!.land.entries[i].name))
+            call(e.n === run.waves ? t('The last wave!') : t('Wave {n}!', { n: e.n }))
+            say({ text: e.n === run.waves ? t('The Lindwurm comes from the {where}', { where: from[0] }) : t('Robber knights from the {where}', { where: listOf(from) }), bad: true, at: rt.sim!.land.entries[e.from[0]] })
             return sound.gust(), sound.bell(1)
           }
           case 'full':
-            return mine ? say({ text: `The ${STORES[e.store]} is full. Build ${e.store === 'stock' ? 'another stockpile' : e.store === 'larder' ? 'another granary' : 'barracks'}, or sell something.`, bad: true }) : undefined
+            return mine ? say({ text: t(e.store === 'stock' ? 'The stockpile is full. Build another stockpile, or sell something.' : e.store === 'larder' ? 'The larder is full. Build another granary, or sell something.' : 'The armoury is full. Build barracks, or sell something.'), bad: true }) : undefined
           case 'hungry':
-            return mine ? (say({ text: 'There is nothing left to eat!', bad: true }), sound.gust()) : undefined
+            return mine ? (say({ text: t('There is nothing left to eat!'), bad: true }), sound.gust()) : undefined
           case 'leaves':
-            return mine && often('leaves', 20_000) ? say({ text: 'People are packing their bags', bad: true }) : undefined
+            return mine && often('leaves', 20_000) ? say({ text: t('People are packing their bags'), bad: true }) : undefined
           case 'noway':
-            return mine && often('noway', 3000) ? say({ text: 'There is no way to that place', bad: true }) : undefined
+            return mine && often('noway', 3000) ? say({ text: t('There is no way to that place'), bad: true }) : undefined
           case 'poor':
-            return mine ? say({ text: 'Not enough for that', bad: true }) : undefined
+            return mine ? say({ text: t('Not enough for that'), bad: true }) : undefined
           case 'mended':
-            return mine ? (say({ text: 'Everything in reach is mended' }), sound.fence()) : undefined
+            return mine ? (say({ text: t('Everything in reach is mended') }), sound.fence()) : undefined
           case 'out':
-            if (mine) return call(run.mode === 'hold' ? 'The lord has fallen' : 'Your castle has fallen'), sound.finish(5)
-            return call(`${who} is out`), sound.cheer()
+            if (mine) return call(t(run.mode === 'hold' ? 'The lord has fallen' : 'Your castle has fallen')), sound.finish(5)
+            return call(t('{name} is out', { name: who })), sound.cheer()
         }
       }
 
@@ -278,14 +280,14 @@ export function SiegeView({ room, view, run, menu, onMenu }: { room: GameRoomPro
         if (!g) return
         const { cost } = BUILDINGS[g.k]
         if (g.to) {
-          if (!sim.can(me(), cost)) return say({ text: `Not enough ${Object.keys(cost)[0]}`, bad: true })
+          if (!sim.can(me(), cost)) return say({ text: t('Not enough {good}', { good: t(Object.keys(cost)[0]) }), bad: true })
           send({ c: 'line', k: g.k, x: g.x, y: g.y, u: g.to.x, v: g.to.y })
           // The next piece starts where this one ends.
           return void (handle.scene!.ghost = { ...g, ...g.to, to: g.to })
         }
         const why = sim.why(me(), g.k, g.x, g.y)
         if (why) return say({ text: whyNot(g.k, why)!, bad: true })
-        if (!sim.can(me(), cost)) return say({ text: 'Not enough for that', bad: true })
+        if (!sim.can(me(), cost)) return say({ text: t('Not enough for that'), bad: true })
         send({ c: 'build', k: g.k, x: g.x, y: g.y })
         if (!more) setMode(null)
       }
@@ -301,7 +303,7 @@ export function SiegeView({ room, view, run, menu, onMenu }: { room: GameRoomPro
           const d = Math.hypot(x - home.x - 1, y - home.y - 1)
           if (d < best && !sim.why(me(), k, x, y)) (best = d), (at = { x, y })
         }
-        if (!at) return say({ text: 'No free rock within reach', bad: true })
+        if (!at) return say({ text: t('No free rock within reach'), bad: true })
         s.ghost = { k, ...(at as { x: number; y: number }), ok: true }
         s.go(at.x + size / 2, at.y + size / 2)
       }
@@ -479,7 +481,7 @@ export function SiegeView({ room, view, run, menu, onMenu }: { room: GameRoomPro
     if (!army.length) {
       const b = s?.houses.find((b) => b.own === slot && b.k === 'barracks')
       if (b) return pick([b.id]), jump(b.x + 1.5, b.y + 1.5)
-      return api.current.say({ text: 'No soldiers yet. Barracks make them.', bad: true })
+      return api.current.say({ text: t('No soldiers yet. Barracks make them.'), bad: true })
     }
     const again = picked.length === army.length && army.every((u) => picked.includes(u.id))
     pick(army.map((u) => u.id))
@@ -496,25 +498,25 @@ export function SiegeView({ room, view, run, menu, onMenu }: { room: GameRoomPro
 
   const buttons: Order[] = [], more: Btn[] = []
   const kennels = playing ? s!.houses.filter((b) => b.own === slot && b.k === 'kennel') : [], dogsIn = kennels.length ? Math.max(0, Math.min(...kennels.map((b) => b.till)) - s!.t) / HZ : 0
-  const mend = { key: 'mend', icon: 'build' as const, name: 'Mend all', about: 'Repairs everything no enemy stands next to.', off: null, do: () => send({ c: 'mend' }) }
+  const mend = { key: 'mend', icon: 'build' as const, name: t('Mend all'), about: t('Repairs everything no enemy stands next to.'), off: null, do: () => send({ c: 'mend' }) }
   if (playing && sim) {
     if (building) {
-      for (const k of BUILDING_IDS) if (BUILDINGS[k].tab === tab) buttons.push({ key: k, pic: k, name: BUILDINGS[k].name, about: BUILDINGS[k].about, cost: BUILDINGS[k].cost, off: null, poor: !afford(BUILDINGS[k].cost), do: () => setMode({ k: 'place', b: k }) })
+      for (const k of BUILDING_IDS) if (BUILDINGS[k].tab === tab) buttons.push({ key: k, pic: k, name: t(BUILDINGS[k].name), about: t(BUILDINGS[k].about), cost: BUILDINGS[k].cost, off: null, poor: !afford(BUILDINGS[k].cost), do: () => setMode({ k: 'place', b: k }) })
       if (tab === 'castle') more.push(mend)
     } else if (house && house.own === slot) {
-      for (const k of RECRUITS) if (UNITS[k].from === house.k) buttons.push({ key: k, pic: k, name: UNITS[k].name, about: UNITS[k].about, cost: UNITS[k].cost, off: sim.folk(slot) < 3 ? 'Nobody left' : null, poor: !afford(UNITS[k].cost!), do: () => send({ c: 'recruit', k }) })
-      if (house.k === 'barracks' || house.k === 'yard') more.push({ key: 'muster', icon: 'flag', name: 'Meeting point', about: 'Where new soldiers go.', on: mode?.k === 'muster', off: null, do: () => setMode(mode?.k === 'muster' ? null : { k: 'muster' }) })
-      if (house.k === 'market') more.push({ key: 'trade', icon: 'food', name: 'Trade', about: 'Buy and sell.', off: null, do: () => setBook('goods') })
-      if (house.k === 'keep') more.push({ key: 'people', icon: 'age', name: 'Household', about: 'Taxes and rations.', off: null, do: () => setBook('people') })
-      if (house.k === 'kennel') more.push({ key: 'dogs', icon: 'run', name: 'Let them out', about: `${KENNEL.dogs} dachshunds for ${KENNEL.out} seconds.`, off: dogsIn ? `${Math.ceil(dogsIn)} s` : null, do: () => send({ c: 'dogs' }) })
-      if (BUILDINGS[house.k].job) more.push({ key: 'rest', icon: house.open ? 'sleep' : 'ok', name: house.open ? 'Stop work' : 'Go on', about: 'People find something else to do.', on: !house.open, off: null, do: () => send({ c: 'rest', id: house.id }) })
+      for (const k of RECRUITS) if (UNITS[k].from === house.k) buttons.push({ key: k, pic: k, name: t(UNITS[k].name), about: t(UNITS[k].about), cost: UNITS[k].cost, off: sim.folk(slot) < 3 ? t('Nobody left') : null, poor: !afford(UNITS[k].cost!), do: () => send({ c: 'recruit', k }) })
+      if (house.k === 'barracks' || house.k === 'yard') more.push({ key: 'muster', icon: 'flag', name: t('Meeting point'), about: t('Where new soldiers go.'), on: mode?.k === 'muster', off: null, do: () => setMode(mode?.k === 'muster' ? null : { k: 'muster' }) })
+      if (house.k === 'market') more.push({ key: 'trade', icon: 'food', name: t('Trade'), about: t('Buy and sell.'), off: null, do: () => setBook('goods') })
+      if (house.k === 'keep') more.push({ key: 'people', icon: 'age', name: t('Household'), about: t('Taxes and rations.'), off: null, do: () => setBook('people') })
+      if (house.k === 'kennel') more.push({ key: 'dogs', icon: 'run', name: t('Let them out'), about: t('{n} dachshunds for {secs} seconds.', { n: KENNEL.dogs, secs: KENNEL.out }), off: dogsIn ? `${Math.ceil(dogsIn)} s` : null, do: () => send({ c: 'dogs' }) })
+      if (BUILDINGS[house.k].job) more.push({ key: 'rest', icon: house.open ? 'sleep' : 'ok', name: t(house.open ? 'Stop work' : 'Go on'), about: t('People find something else to do.'), on: !house.open, off: null, do: () => send({ c: 'rest', id: house.id }) })
       if (s!.houses.some((b) => b.own === slot && b.hp < BUILDINGS[b.k].hp - 1)) more.push(mend)
-      if (house.k !== 'keep') more.push({ key: 'raze', icon: 'trash', name: 'Tear down', about: 'Gives half of it back. Press twice.', off: null, twice: !LINES.includes(house.k), do: () => send({ c: 'raze', id: house.id }) })
+      if (house.k !== 'keep') more.push({ key: 'raze', icon: 'trash', name: t('Tear down'), about: t('Gives half of it back. Press twice.'), off: null, twice: !LINES.includes(house.k), do: () => send({ c: 'raze', id: house.id }) })
     } else if (mine.length) {
       const ids = mine.map((u) => u.id)
-      run.sides.forEach((x, i) => sim.foes(i, slot) && !x.horde && !s!.lords[i].out && more.push({ key: `storm${i}`, icon: 'sword', name: `Storm ${x.name}`, about: 'Through everything, to the lord.', off: null, twice: true, do: () => send({ c: 'storm', ids, own: i }) }))
-      more.push({ key: 'run', icon: 'run', name: 'Don’t fight', about: 'Just walk, whatever happens on the way.', on: running, off: null, do: () => setRunning(!running) })
-      more.push({ key: 'stop', icon: 'stop', name: 'Stop', about: 'Stay here.', off: null, do: () => send({ c: 'stop', ids }) })
+      run.sides.forEach((x, i) => sim.foes(i, slot) && !x.horde && !s!.lords[i].out && more.push({ key: `storm${i}`, icon: 'sword', name: t('Storm {name}', { name: sideName(x) }), about: t('Through everything, to the lord.'), off: null, twice: true, do: () => send({ c: 'storm', ids, own: i }) }))
+      more.push({ key: 'run', icon: 'run', name: t('Don’t fight'), about: t('Just walk, whatever happens on the way.'), on: running, off: null, do: () => setRunning(!running) })
+      more.push({ key: 'stop', icon: 'stop', name: t('Stop'), about: t('Stay here.'), off: null, do: () => send({ c: 'stop', ids }) })
     }
   }
 
@@ -546,25 +548,25 @@ export function SiegeView({ room, view, run, menu, onMenu }: { room: GameRoomPro
       <div className="bv-map" ref={box}>
         <div className="bv-frame" ref={frameEl} />
       </div>
-      {!ready && !broken && <p className="bv-wait">{sim || session.isHost ? 'Laying the first stone…' : 'Asking for the state of things…'}</p>}
-      {broken && <p className="bv-wait">This device can’t draw the land. Another browser may help.</p>}
+      {!ready && !broken && <p className="bv-wait">{t(sim || session.isHost ? 'Laying the first stone…' : 'Asking for the state of things…')}</p>}
+      {broken && <p className="bv-wait">{t('This device can’t draw the land. Another browser may help.')}</p>}
 
       <header className="bv-top">
         {p && (
           <div className="bv-purse">
-            <button className={book === 'people' ? 'on' : ''} aria-label={`Mood ${Math.round(p.mood)} of 100`} title="Household (M)" onClick={() => setBook(book === 'people' ? null : 'people')}>
+            <button className={book === 'people' ? 'on' : ''} aria-label={t('Mood {n} of 100', { n: Math.round(p.mood) })} title={`${t('Household')} (M)`} onClick={() => setBook(book === 'people' ? null : 'people')}>
               <Mood mood={p.mood} />
               <b className={p.mood < 50 ? 'low' : ''}>{Math.round(p.mood)}</b>
-              <small aria-label={drift > 0 ? 'rising' : drift < 0 ? 'falling' : 'steady'}>{drift > 0 ? '▲' : drift < 0 ? '▼' : ''}</small>
+              <small aria-label={t(drift > 0 ? 'rising' : drift < 0 ? 'falling' : 'steady')}>{drift > 0 ? '▲' : drift < 0 ? '▼' : ''}</small>
             </button>
-            <button className={folk >= sim!.beds(slot) ? 'full' : ''} aria-label={`${folk} people, ${sim!.beds(slot)} beds, ${sim!.idle(slot)} without work`} onClick={() => setBook(book === 'people' ? null : 'people')}>
+            <button className={folk >= sim!.beds(slot) ? 'full' : ''} aria-label={t('{n} people, {beds} beds, {idle} without work', { n: folk, beds: sim!.beds(slot), idle: sim!.idle(slot) })} onClick={() => setBook(book === 'people' ? null : 'people')}>
               <Picture of="folk" />
               <b>{folk}/{sim!.beds(slot)}</b>
             </button>
             {(['gold', 'food', 'wood', 'stone'] as const).map((r) => {
               const n = r === 'gold' ? p.gold : r === 'food' ? sim!.food(slot) : has(r)
               return (
-                <button key={r} data-res={r} className={book === 'goods' ? 'on' : ''} aria-label={`${Math.floor(n)} ${r}`} title="Stores (G)" onClick={() => setBook(book === 'goods' ? null : 'goods')}>
+                <button key={r} data-res={r} className={book === 'goods' ? 'on' : ''} aria-label={`${Math.floor(n)} ${t(r)}`} title={`${t('Stores')} (G)`} onClick={() => setBook(book === 'goods' ? null : 'goods')}>
                   <Picture of={r} />
                   <b className={r === 'food' && n < folk * 0.4 ? 'low' : ''}>{Math.floor(n)}</b>
                 </button>
@@ -576,31 +578,31 @@ export function SiegeView({ room, view, run, menu, onMenu }: { room: GameRoomPro
           {run.mode === 'hold' && s ? (
             next !== null ? (
               <>
-                <span>Wave {s.wave.n + 1} of {run.waves}, {s.wave.from.map((i) => sim!.land.entries[i].name).join(' + ')}</span>
+                <span>{t('Wave {n} of {all}, {where}', { n: s.wave.n + 1, all: run.waves, where: s.wave.from.map((i) => t(sim!.land.entries[i].name)).join(' + ') })}</span>
                 <time className={next < 20 ? 'late' : ''}>{clock(next * HZ)}</time>
-                {playing && next >= 8 && <button className="ft-dare" title="They come now, and pay for the time you save." onClick={() => send({ c: 'dare' })}>Now<Picture of="gold" />+{Math.round(next * DARE)}</button>}
+                {playing && next >= 8 && <button className="ft-dare" title={t('They come now, and pay for the time you save.')} onClick={() => send({ c: 'dare' })}>{t('Now')}<Picture of="gold" />+{Math.round(next * DARE)}</button>}
               </>
-            ) : <span>{robbers === 1 ? '1 robber left' : `${robbers} robbers left`}</span>
+            ) : <span>{t(robbers === 1 ? '{n} robber left' : '{n} robbers left', { n: robbers })}</span>
           ) : <time className={left !== null && left < 60 * HZ ? 'late' : ''}>{clock(left ?? s?.t ?? 0)}</time>}
         </div>
-        <button className="bv-round" aria-label="Menu" onClick={() => onMenu(true)}><Icon name="menu" /></button>
+        <button className="bv-round" aria-label={t('Menu')} onClick={() => onMenu(true)}><Icon name="menu" /></button>
       </header>
       {book === 'people' && p && <Household sim={sim!} own={slot} send={send} onClose={() => setBook(null)} />}
       {book === 'goods' && p && <Storehouse sim={sim!} own={slot} send={send} onClose={() => setBook(null)} />}
 
       <div className="bv-notes" role="status">
-        {status !== 'connected' ? <p className="bad">Connection lost. Looking for the others…</p> : waiting ? <p className="bad">Waiting for the host…</p> : g?.runtime.still && !menu ? <p>The host has stopped the clock.</p> : null}
+        {status !== 'connected' ? <p className="bad">{t('Connection lost. Looking for the others…')}</p> : waiting ? <p className="bad">{t('Waiting for the host…')}</p> : g?.runtime.still && !menu ? <p>{t('The host has stopped the clock.')}</p> : null}
         {notes.map((n) => <button key={n.id} className={n.bad ? 'bad' : ''} disabled={!n.at} onClick={() => n.at && jump(n.at.x, n.at.y)}>{n.text}</button>)}
         {!notes.length && hint && (
           <p className="hint">
             {hint}
-            <button aria-label="No more hints" onClick={() => (setHints(false), remember(false))}><Icon name="close" /></button>
+            <button aria-label={t('No more hints')} onClick={() => (setHints(false), remember(false))}><Icon name="close" /></button>
           </p>
         )}
       </div>
       {shout && <p className="bv-shout" key={shout.id}>{shout.text}</p>}
-      {p?.out && !s!.over && <p className="bv-notes low"><span>You are out. Watch how it ends, or leave through the menu.</span></p>}
-      {s?.over && <p className="bv-shout stay">{s.over.team === null || slot < 0 ? 'It is over' : run.sides[slot].team === s.over.team ? (run.mode === 'hold' ? 'The castle stands!' : 'Victory!') : 'Defeat'}</p>}
+      {p?.out && !s!.over && <p className="bv-notes low"><span>{t('You are out. Watch how it ends, or leave through the menu.')}</span></p>}
+      {s?.over && <p className="bv-shout stay">{t(s.over.team === null || slot < 0 ? 'It is over' : run.sides[slot].team === s.over.team ? (run.mode === 'hold' ? 'The castle stands!' : 'Victory!') : 'Defeat')}</p>}
 
       <div className="bv-foot" ref={foot}>
         <div className="bv-corner">
@@ -608,43 +610,43 @@ export function SiegeView({ room, view, run, menu, onMenu }: { room: GameRoomPro
         </div>
         {playing && (
           <div className="bv-quick">
-            <button className="bv-round" aria-label="Keep" title="Keep (H)" onClick={goHome}><Icon name="home" /></button>
-            {kennels.length > 0 && <button className="bv-round" aria-label="Let the dachshunds out" title="Let the dachshunds out (Q)" disabled={dogsIn > 0} onClick={() => send({ c: 'dogs' })}><Picture of="bark" />{dogsIn > 0 && <i>{Math.ceil(dogsIn)}</i>}</button>}
-            <button className={`bv-round only-touch ${framing ? 'on' : ''}`} aria-label="Draw a frame around soldiers" onClick={() => setFraming(!framing)}><Icon name="frame" /></button>
-            <button className="bv-round" aria-label="All soldiers" title="All soldiers (F)" onClick={allArmy}><Picture of="soldiers" />{army.length > 0 && <i>{army.length}</i>}</button>
-            <button className={`bv-round bv-power ft-hammer ${building ? 'on' : ''}`} aria-label="Build" title="Build (B)" onClick={openBuilding}><Icon name="build" /></button>
+            <button className="bv-round" aria-label={t('Keep')} title={`${t('Keep')} (H)`} onClick={goHome}><Icon name="home" /></button>
+            {kennels.length > 0 && <button className="bv-round" aria-label={t('Let the dachshunds out')} title={`${t('Let the dachshunds out')} (Q)`} disabled={dogsIn > 0} onClick={() => send({ c: 'dogs' })}><Picture of="bark" />{dogsIn > 0 && <i>{Math.ceil(dogsIn)}</i>}</button>}
+            <button className={`bv-round only-touch ${framing ? 'on' : ''}`} aria-label={t('Draw a frame around soldiers')} onClick={() => setFraming(!framing)}><Icon name="frame" /></button>
+            <button className="bv-round" aria-label={t('All soldiers')} title={`${t('All soldiers')} (F)`} onClick={allArmy}><Picture of="soldiers" />{army.length > 0 && <i>{army.length}</i>}</button>
+            <button className={`bv-round bv-power ft-hammer ${building ? 'on' : ''}`} aria-label={t('Build')} title={`${t('Build')} (B)`} onClick={openBuilding}><Icon name="build" /></button>
           </div>
         )}
 
         {mode ? (
           <div className="bv-panel bv-ask">
             <PlaceText sim={sim!} own={slot} mode={mode} ghost={scene?.ghost ?? null} touch={touch} />
-            {mode.k === 'place' && touch && <button className="bv-round yes" aria-label="Build here" disabled={!scene?.ghost?.ok} onClick={() => api.current.place()}><Icon name="ok" /></button>}
-            <button className="bv-round" aria-label={LINES.includes(mode.k === 'place' ? mode.b : 'keep') ? 'Done' : 'Never mind'} onClick={() => setMode(null)}><Icon name="close" /></button>
+            {mode.k === 'place' && touch && <button className="bv-round yes" aria-label={t('Build here')} disabled={!scene?.ghost?.ok} onClick={() => api.current.place()}><Icon name="ok" /></button>}
+            <button className="bv-round" aria-label={LINES.includes(mode.k === 'place' ? mode.b : 'keep') ? t('Done') : t('Never mind')} onClick={() => setMode(null)}><Icon name="close" /></button>
           </div>
         ) : building ? (
           <div className="bv-panel">
             <div className="ft-tabs" role="tablist">
-              {TABS.map((t) => <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>{TAB_NAMES[t]}</button>)}
-              <button className="bv-x" aria-label="Close" onClick={() => setBuilding(false)}><Icon name="close" /></button>
+              {TABS.map((x) => <button key={x} role="tab" aria-selected={tab === x} onClick={() => setTab(x)}>{t(TAB_NAMES[x])}</button>)}
+              <button className="bv-x" aria-label={t('Close')} onClick={() => setBuilding(false)}><Icon name="close" /></button>
             </div>
             {actions(tab)}
           </div>
         ) : house || units.length ? (
           <div className="bv-panel">
             <div className="bv-who">
-              {house ? <HouseCard sim={sim!} house={house} mine={house.own === slot} name={run.sides[house.own].name} />
+              {house ? <HouseCard sim={sim!} house={house} mine={house.own === slot} name={sideName(run.sides[house.own])} />
                 : mine.length > 1 ? (
                   <div className="bv-kinds">
                     {kinds.map((k) => (
-                      <button key={k} title={`Only ${UNITS[k].name}`} onClick={() => pick(mine.filter((u) => u.k === k).map((u) => u.id))}>
+                      <button key={k} title={t('Only {what}', { what: t(UNITS[k].name) })} onClick={() => pick(mine.filter((u) => u.k === k).map((u) => u.id))}>
                         <Pic k={k} color={color} />
                         <b>{mine.filter((u) => u.k === k).length}</b>
                       </button>
                     ))}
                   </div>
-                ) : units[0] && <UnitCard sim={sim!} unit={units[0]} name={run.sides[units[0].own].name} />}
-              <button className="bv-x" aria-label="Pick nobody" onClick={() => pick([])}><Icon name="close" /></button>
+                ) : units[0] && <UnitCard sim={sim!} unit={units[0]} name={sideName(run.sides[units[0].own])} />}
+              <button className="bv-x" aria-label={t('Pick nobody')} onClick={() => pick([])}><Icon name="close" /></button>
             </div>
             {actions('picked')}
           </div>
@@ -659,7 +661,7 @@ export function SiegeView({ room, view, run, menu, onMenu }: { room: GameRoomPro
     if (!buttons.length && !more.length) return null
     return (
       <div className="bv-buttons" key={key}>
-        {buttons.map((b, i) => <Action key={b.key} b={b} n={touch ? 0 : i + 1} pic={b.pic && <Pic k={b.pic} color={color} />} cost={b.cost && cost(b.cost)} onPoor={() => api.current.say({ text: 'Not enough for that', bad: true })} />)}
+        {buttons.map((b, i) => <Action key={b.key} b={b} n={touch ? 0 : i + 1} pic={b.pic && <Pic k={b.pic} color={color} />} cost={b.cost && cost(b.cost)} onPoor={() => api.current.say({ text: t('Not enough for that'), bad: true })} />)}
         {more.map((b, i) => <Action key={b.key} b={b} n={touch ? 0 : buttons.length + i + 1} onPoor={() => {}} />)}
       </div>
     )
@@ -668,19 +670,18 @@ export function SiegeView({ room, view, run, menu, onMenu }: { room: GameRoomPro
 
 /** What stands in the panel while choosing a spot. */
 function PlaceText({ sim, own, mode, ghost, touch }: { sim: Sim; own: number; mode: NonNullable<Mode>; ghost: Ghost | null; touch: boolean }) {
-  const Tap = touch ? 'Tap' : 'Click'
-  if (mode.k === 'muster') return <p><b>Meeting point</b> {Tap} where new soldiers should go.</p>
+  if (mode.k === 'muster') return <p>{rich(touch ? '<b>Meeting point</b> Tap where new soldiers should go.' : '<b>Meeting point</b> Click where new soldiers should go.')}</p>
   const { name, about, cost } = BUILDINGS[mode.b]
   if (LINES.includes(mode.b)) {
     const [[mat, each]] = Object.entries(cost) as [Good, number][], have = Math.floor(sim.s.lords[own].goods[ix(mat)])
     const need = ghost?.to ? cells(ghost.x, ghost.y, ghost.to.x, ghost.to.y).filter(([x, y]) => !sim.why(own, mode.b, x, y)).length * each : 0
-    return <p><b>{name}</b> {!ghost?.to ? `${Tap} where it should begin.` : need ? `${need} ${mat} needed, ${have} here.${touch ? ' Tap the end again to build.' : ' Click to build, right-click to begin elsewhere.'}` : `${Tap} where it should end.`}</p>
+    return <p><b>{t(name)}</b> {!ghost?.to ? t(touch ? 'Tap where it should begin.' : 'Click where it should begin.') : need ? t(touch ? '{n} {good} needed, {have} here. Tap the end again to build.' : '{n} {good} needed, {have} here. Click to build, right-click to begin elsewhere.', { n: need, good: t(mat), have }) : t(touch ? 'Tap where it should end.' : 'Click where it should end.')}</p>
   }
-  return <p><b>{name}</b> {(ghost && !ghost.ok && whyNot(mode.b, sim.why(own, mode.b, ghost.x, ghost.y))) || about}</p>
+  return <p><b>{t(name)}</b> {(ghost && !ghost.ok && whyNot(mode.b, sim.why(own, mode.b, ghost.x, ghost.y))) || t(about)}</p>
 }
 function Pic({ k, color }: { k: UnitId | BuildingId; color: string }) {
   const src = shotOf(`ft/${k}/${color}`)
-  return src ? <img className="bv-pic" src={src} alt="" draggable={false} /> : <span className="bv-pic none">{(UNITS[k as UnitId] ?? BUILDINGS[k as BuildingId]).name.slice(0, 1)}</span>
+  return src ? <img className="bv-pic" src={src} alt="" draggable={false} /> : <span className="bv-pic none">{t((UNITS[k as UnitId] ?? BUILDINGS[k as BuildingId]).name).slice(0, 1)}</span>
 }
 function UnitCard({ sim, unit: u, name }: { sim: Sim; unit: Unit; name: string }) {
   const d = UNITS[u.k], b = u.job ? sim.building(u.job) : undefined
@@ -688,25 +689,25 @@ function UnitCard({ sim, unit: u, name }: { sim: Sim; unit: Unit; name: string }
     <div className="bv-card">
       <i className="ft-dot" style={{ background: COLORS[u.own] }} />
       <div>
-        <b>{d.name}</b>
+        <b>{t(d.name)}</b>
         <Health hp={u.hp} max={d.hp} />
-        <small>{u.k !== 'folk' ? (sim.run.sides[u.own].horde ? `${name}. ${d.about}` : d.about) : b ? `Works for the ${BUILDINGS[b.k].name.toLowerCase()}${u.cn ? `, carrying ${GOODS[u.cn - 1]}` : ''}.` : 'Sits by the fire and waits for work.'}</small>
+        <small>{u.k !== 'folk' ? (sim.run.sides[u.own].horde ? `${name}. ${t(d.about)}` : t(d.about)) : b ? t(u.cn ? 'Works for the {place}, carrying {good}.' : 'Works for the {place}.', { place: lang === 'en' ? BUILDINGS[b.k].name.toLowerCase() : t(BUILDINGS[b.k].name), good: u.cn ? t(GOODS[u.cn - 1]) : '' }) : t('Sits by the fire and waits for work.')}</small>
       </div>
     </div>
   )
 }
 function HouseCard({ sim, house: b, mine, name }: { sim: Sim; house: House; mine: boolean; name: string }) {
   const d = BUILDINGS[b.k], { job } = d, p = sim.s.lords[b.own], crew = job ? sim.crew(b.id) : 0, short = job?.needs && p.goods[ix(job.needs[0])] < job.needs[1] ? job.needs[0] : null
-  const room = (st: Store) => `${Math.floor(sim.holds(b.own, st))} of ${sim.room(b.own, st)} places taken in the ${STORES[st]}.`
+  const room = (st: Store) => t(st === 'stock' ? '{n} of {all} places taken in the stockpile.' : st === 'larder' ? '{n} of {all} places taken in the larder.' : '{n} of {all} places taken in the armoury.', { n: Math.floor(sim.holds(b.own, st)), all: sim.room(b.own, st) }), about = t(d.about), here = () => t('{n} up here.', { n: up })
   const up = d.top ? sim.s.units.filter((u) => u.l && sim.used[sim.ways.tile(u.x, u.y)] === b.id).length : 0
-  const text = !mine ? name : !b.open ? 'Closed.' : job ? `${crew} of ${job.hands} at work.${!crew ? ' Nobody is free.' : short ? ` Waiting for ${short}.` : ''} ${d.about}`
-    : b.k === 'stockpile' ? room('stock') : b.k === 'granary' ? room('larder') : b.k === 'barracks' ? `${room('arms')} ${sim.idle(b.own)} people without work.`
-      : b.k === 'gate' ? `${up} up here. ${p.goods[ix('beer')] >= 1 ? 'Beer soup is ready.' : 'No beer, no soup.'}` : d.top ? `${up} up here. ${d.about}` : d.about
+  const text = !mine ? name : !b.open ? t('Closed.') : job ? `${t('{n} of {all} at work.', { n: crew, all: job.hands })}${!crew ? ` ${t('Nobody is free.')}` : short ? ` ${t('Waiting for {good}.', { good: t(short) })}` : ''} ${about}`
+    : b.k === 'stockpile' ? room('stock') : b.k === 'granary' ? room('larder') : b.k === 'barracks' ? `${room('arms')} ${t('{n} people without work.', { n: sim.idle(b.own) })}`
+      : b.k === 'gate' ? `${here()} ${t(p.goods[ix('beer')] >= 1 ? 'Beer soup is ready.' : 'No beer, no soup.')}` : d.top ? `${here()} ${about}` : about
   return (
     <div className="bv-card">
       <i className="ft-dot" style={{ background: COLORS[b.own] }} />
       <div>
-        <b>{d.name}</b>
+        <b>{t(d.name)}</b>
         <Health hp={b.hp} max={d.hp} />
         <small>{text}</small>
       </div>
@@ -754,31 +755,31 @@ function SiegeMenu({ room, view, run, hints, setHints, game, playing, onClose, o
   return (
     <div className="sheet-backdrop" onClick={onClose}>
       <div className="sheet bv-sheet" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
-        <h3>Room {room.code}</h3>
+        <h3>{t('Room {code}', { code: room.code })}</h3>
         <ul className="bv-sides">
           {run.sides.map((x, i) => (
             <li key={i} className={game?.runtime.sim?.s.lords[i].out ? 'out' : ''}>
               <i style={{ background: COLORS[i] }} />
-              <b>{x.name}</b>
-              <span>{hold ? names(x.ids) : new Set(run.sides.map((s) => s.team)).size < run.sides.length ? `team ${x.team + 1}` : ''}</span>
+              <b>{sideName(x)}</b>
+              <span>{hold ? names(x.ids) : new Set(run.sides.map((s) => s.team)).size < run.sides.length ? t('team {n}', { n: x.team + 1 }) : ''}</span>
             </li>
           ))}
         </ul>
-        <button className="btn primary" onClick={onClose}>Back to the castle</button>
-        {host && view.players.filter((p) => p.connected).length > 1 && <button className="btn" onClick={() => (game?.runtime.setStill(!still), onClose())}>{still ? 'Start the clock again' : 'Stop the clock for everybody'}</button>}
-        {host && <Sure label={hold ? 'Call it off' : 'End the feud and count points'} onSure={() => (game?.runtime.stop(), onClose())} />}
-        {!host && !hold && playing && <Sure label="Give up" onSure={() => (onResign(), onClose())} />}
+        <button className="btn primary" onClick={onClose}>{t('Back to the castle')}</button>
+        {host && view.players.filter((p) => p.connected).length > 1 && <button className="btn" onClick={() => (game?.runtime.setStill(!still), onClose())}>{t(still ? 'Start the clock again' : 'Stop the clock for everybody')}</button>}
+        {host && <Sure label={t(hold ? 'Call it off' : 'End the feud and count points')} onSure={() => (game?.runtime.stop(), onClose())} />}
+        {!host && !hold && playing && <Sure label={t('Give up')} onSure={() => (onResign(), onClose())} />}
         <label className="bv-check">
           <input type="checkbox" checked={hints} onChange={(e) => setHints(e.target.checked)} />
-          Tell me what to do next
+          {t('Tell me what to do next')}
         </label>
         <details>
-          <summary>How to play</summary>
+          <summary>{t('How to play')}</summary>
           <Rules />
         </details>
         <Volume />
-        <button className="btn ghost" onClick={room.onLeave}>{host ? 'Close the room for everyone' : 'Leave the room'}</button>
-        {!host && <p>{hold ? 'The others hold the castle without you.' : 'A steward looks after your castle.'} Come back with the same code.</p>}
+        <button className="btn ghost" onClick={room.onLeave}>{t(host ? 'Close the room for everyone' : 'Leave the room')}</button>
+        {!host && <p>{t(hold ? 'The others hold the castle without you. Come back with the same code.' : 'A steward looks after your castle. Come back with the same code.')}</p>}
       </div>
     </div>
   )

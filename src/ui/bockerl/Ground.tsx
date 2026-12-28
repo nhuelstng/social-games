@@ -1,6 +1,7 @@
 // The printed sheet under the game: hills and peaks as the old map makers drew them, one
 // little heap or summit per point, so the ground one sees is the ground one pays for.
 import { memo } from 'react'
+import { t } from '../../lang'
 import { COLS, EDGES, groundAt, RISE, RIVERS, ROWS, spot, TOWNS } from '../../game/bockerl/land'
 import { INK } from './art'
 
@@ -62,7 +63,7 @@ const river = (path: readonly { x: number; y: number }[]) => {
 const WATER = RIVERS.map((r) => ({ name: r.name, d: river(r.path) }))
 const DOTS = [...new Set(EDGES.flatMap((e) => [e.a, e.b]))].map(pt).map((p) => `M${f(p.x)} ${f(p.y)}h.01`).join('')
 /** Where a river has a name on it: point, turn. */
-const NAMES = [
+export const NAMES = [
   ['Danube', 8.15, 3.72, 42], ['Isar', 6.75, 6.62, -52], ['Inn', 8.62, 8.02, -40], ['Lech', 3.72, 7.72, -84], ['Salzach', 10.06, 8.15, 72],
 ] as const
 
@@ -93,10 +94,10 @@ export const Ground = memo(function Ground() {
       <path d={land.dark} fill="#cbb58a" />
       <path d={land.hatch} stroke="#8a6d41" strokeWidth=".9" />
       <path d={land.rock} fill="none" stroke="#6d5330" strokeWidth="1.400" strokeLinejoin="round" />
-      {NAMES.map(([t, a, b, turn]) => (
-        <text key={t} className="bk-river" transform={`translate(${a * U} ${b * RISE * U}) rotate(${turn})`}>{t}</text>
+      {NAMES.map(([name, a, b, turn]) => (
+        <text key={name} className="bk-river" transform={`translate(${a * U} ${b * RISE * U}) rotate(${turn})`}>{t(name)}</text>
       ))}
-      <text className="bk-country" x={11.75 * U} y={1.75 * RISE * U}>Bohemia</text>
+      <text className="bk-country" x={11.75 * U} y={1.75 * RISE * U}>{t('Bohemia')}</text>
       <path d={DOTS} stroke={INK} strokeWidth="4.200" strokeLinecap="round" opacity=".42" />
       <g fill="none" stroke={INK}>
         <rect x={x} y={y} width={w} height={h} strokeWidth="2.500" />

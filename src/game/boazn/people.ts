@@ -157,4 +157,8 @@ export const STRANGERS: Person[] = [
 ]
 const ALL = new Map([...REGULARS, ...STRANGERS].map((p) => [p.id, p]))
 export const person = (id: string): Person => ALL.get(id) ?? STRANGERS[0]
+/** What fits under a face. */
+export const short = (id: string) => person(id).name.replace(/^(Father|Frau Dr\.|The night|The|A runaway|A) /, '').replace(/^./, (c) => c.toUpperCase())
+/** The name inside a sentence: other languages put an article there ("da Sepp"). */
+export const within = (name: string) => `${name}##in a sentence`
 export const isRegular = (id: string) => REGULARS.some((p) => p.id === id)

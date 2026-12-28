@@ -1,6 +1,9 @@
 import { useRef, useState } from 'react'
+import { t } from '../lang'
+import { rich } from '../lang/rich'
 import { linkTo } from '../app/route'
 import { CODE_LENGTH, normalizeCode, savedName } from '../app/store'
+import { LanguagePick } from '../lang/Speaks'
 import { MAX_NAME } from '../game/imposter'
 import { Scenery } from './art'
 import type { GameInfo } from './games'
@@ -60,28 +63,29 @@ export function Home({ invitedCode, game, onCreate, onJoin, onBack }: Props) {
         <Scenery moon="top" />
       )}
       <div className="content">
+        <LanguagePick className="corner" />
         <button className="link back-link" onClick={onBack}>
-          ← All games
+          ← {t('All games')}
         </button>
-        <h1 className="title">{game?.name ?? 'Join a game'}</h1>
+        <h1 className="title">{game?.name ?? t('Join a game')}</h1>
         {invitedCode ? (
           <p className="lede">
-            You're invited to room <b className="inline-code">{invitedCode}</b>. Enter your name to join.
+            {rich('You’re invited to room {code}. Enter your name to join.', { code: <b className="inline-code">{invitedCode}</b> })}
           </p>
         ) : (
-          <p className="lede">{game?.lede}</p>
+          <p className="lede">{game && t(game.lede)}</p>
         )}
         {game && (
           <div className="home-links">
             <button className="link" aria-haspopup="dialog" onClick={() => setRules(true)}>
-              How to play
+              {t('How to play')}
             </button>
             {!invitedCode && <ShareGame game={game} />}
           </div>
         )}
 
         <label className="field">
-          <span className="label">Your name</span>
+          <span className="label">{t('Your name')}</span>
           <input
             ref={nameRef}
             className={`paper-input ${nudge === 'name' ? 'nudge' : ''}`}
@@ -89,32 +93,32 @@ export function Home({ invitedCode, game, onCreate, onJoin, onBack }: Props) {
             maxLength={MAX_NAME}
             autoComplete="nickname"
             enterKeyHint="go"
-            placeholder="e.g. Mara"
+            placeholder={t('e.g. Mara')}
             onChange={(e) => (setName(e.target.value), setNudge(null))}
             onKeyDown={(e) => e.key === 'Enter' && (invitedCode ? join() : create())}
           />
         </label>
         {nudge && (
           <p className="form-error" role="alert">
-            {nudge === 'name' ? 'Enter your name first.' : 'Enter the 4-letter room code.'}
+            {t(nudge === 'name' ? 'Enter your name first.' : 'Enter the 4-letter room code.')}
           </p>
         )}
 
         {invitedCode ? (
           <>
             <button className="btn primary" onClick={join}>
-              Join room {invitedCode}
+              {t('Join room {code}', { code: invitedCode })}
             </button>
             <button className="btn ghost" onClick={create}>
-              Create my own room instead
+              {t('Create my own room instead')}
             </button>
           </>
         ) : (
           <>
             <button className="btn primary" onClick={create}>
-              Create a room
+              {t('Create a room')}
             </button>
-            <p className="label join-label">Joining a friend's room? Enter their code.</p>
+            <p className="label join-label">{t('Joining a friend’s room? Enter their code.')}</p>
             <div className="join-row">
               <input
                 ref={codeRef}
@@ -127,12 +131,12 @@ export function Home({ invitedCode, game, onCreate, onJoin, onBack }: Props) {
                 autoCorrect="off"
                 spellCheck={false}
                 enterKeyHint="go"
-                aria-label="Room code"
+                aria-label={t('Room code')}
                 onChange={(e) => (setCode(normalizeCode(e.target.value)), setNudge(null))}
                 onKeyDown={(e) => e.key === 'Enter' && join()}
               />
               <button className="btn secondary" onClick={join}>
-                Join
+                {t('Join')}
               </button>
             </div>
           </>
@@ -149,10 +153,10 @@ export function Home({ invitedCode, game, onCreate, onJoin, onBack }: Props) {
 
 /** A link to this game's page, for people who are to look at it or open their own room. */
 function ShareGame({ game }: { game: GameInfo }) {
-  const [share, copied] = useShare({ title: game.name, text: `${game.name}: ${game.desc}`, url: linkTo({ code: null, game: game.id }) })
+  const [share, copied] = useShare({ title: game.name, text: `${game.name}: ${t(game.desc)}`, url: linkTo({ code: null, game: game.id }) })
   return (
     <button className="link" onClick={share}>
-      <span aria-live="polite">{copied ? 'Link copied' : 'Share this game'}</span>
+      <span aria-live="polite">{t(copied ? 'Link copied' : 'Share this game')}</span>
     </button>
   )
 }

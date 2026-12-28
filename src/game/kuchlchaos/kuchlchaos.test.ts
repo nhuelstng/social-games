@@ -518,6 +518,19 @@ describe('a run', () => {
     expect(k.s.settings.pace).toBe('wiesn')
   })
 
+  it('the kitchen shouts in what the host picks, until it opens', () => {
+    const k = kitchen(2)
+    expect(k.s.settings.speech).toBe(null)
+    k.send('p1', { type: 'settings', settings: { speech: 'de' } })
+    expect(k.s.settings.speech).toBe(null)
+    k.send('p0', { type: 'settings', settings: { speech: 'bar' } })
+    k.send('p0', { type: 'settings', settings: { speech: 'nl' as 'de' } })
+    expect(k.s.settings).toEqual({ pace: 'regular', speech: 'bar' })
+    k.open()
+    k.send('p0', { type: 'settings', settings: { speech: 'en' } })
+    expect(k.view('p1').settings.speech).toBe('bar')
+  })
+
   it('stays small enough to be sent to everybody with every touch', () => {
     const k = kitchen(8)
     k.open()

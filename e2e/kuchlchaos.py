@@ -5,7 +5,9 @@ phone reloads in the middle of it, then every kind of happening is put on the ho
 table once and dealt with. With WEBRTC=1 the happenings are skipped (they need the
 host to reload, and finding each other again takes a while there).
   SHOTS=<dir> W= H= WEBRTC=1, see party.py
+  KITCHEN=de|bar  what the whole kitchen shouts in, to see its orders and names in the pictures
 """
+import os
 import time
 
 from party import WEBRTC, Table
@@ -124,6 +126,9 @@ with Table("Kuchlchaos", NAMES) as t:
     t.shot(mara, "03-lobby-guest")
     # The first run of the evening is a gentle one, the machine that plays it is slow.
     t.host.get_by_role("radio", name="Sunday lunch").click()
+    if speech := os.environ.get("KITCHEN"):
+        t.host.evaluate("(speech) => window.__sg.send({ type: 'settings', settings: { speech } })", speech)
+        t.until(mara, f"v.settings.speech === '{speech}'")
     t.host.get_by_role("button", name="Open the kitchen").click()
     t.until(mara, "v.run?.phase === 'break'")
     t.shot(mara, "04-first-break")

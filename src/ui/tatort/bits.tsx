@@ -1,20 +1,21 @@
 // Pieces that turn up on several screens: beer mats, faces with names, the clock.
 import { type ReactNode, useEffect, useState, useSyncExternalStore } from 'react'
+import { t } from '../../lang'
 import type { Laid, MatchView } from '../../game/tatort/game'
 import type { Cat, Clue } from '../../game/tatort/logic'
 import { formatClock } from '../hooks'
 import { Face } from './faces'
 import { DeedIcon, PlaceIcon, QuarrelIcon, ThingIcon, TraitIcon } from './icons'
 import { type Book, marksOf } from './notes'
-import { excuse, fact, personOf, placeOf, quarrelOf, story, thingOf, upper } from './say'
+import { at, excuse, fact, personOf, placeOf, quarrelOf, story, thingOf, upper } from './say'
 
-export const CAT_NAME: Record<Cat, string> = { s: 'Who', p: 'Where', t: 'With what', q: 'Why' }
-export const nameIn = (m: MatchView, seat: number) => m.seats[seat]?.name ?? 'Someone'
+export const catName = (c: Cat) => t(c === 's' ? 'Who' : c === 'p' ? 'Where' : c === 't' ? 'With what' : 'Why')
+export const nameIn = (m: MatchView, seat: number) => m.seats[seat]?.name ?? t('Someone')
 export const spots = (m: MatchView) => m.cast.map((_, i) => i)
 
 /** What an entry of one of the four lists is called. */
 export function label(m: MatchView, cat: Cat, x: number): string {
-  return cat === 's' ? personOf(m, x).name : cat === 'p' ? upper(placeOf(m, x).name) : cat === 't' ? upper(thingOf(m, x).name) : quarrelOf(m, x).short
+  return cat === 's' ? personOf(m, x).name : cat === 'p' ? upper(t(placeOf(m, x).name)) : cat === 't' ? upper(t(thingOf(m, x).name)) : t(quarrelOf(m, x).short)
 }
 
 export function Icon({ m, cat, x, size = 36 }: { m: MatchView; cat: Cat; x: number; size?: number }) {
@@ -62,7 +63,7 @@ export function Mat({ m, card, book, from, children }: { m: MatchView; card: Lai
           {children}
           {book && (
             <button className="tt-small" disabled={noted} onClick={() => book.note(`m${card.id}`, marksOf(card.c, m.cast))}>
-              {noted ? 'In your notebook' : 'Note it'}
+              {t(noted ? 'In your notebook' : 'Note it')}
             </button>
           )}
         </div>
@@ -86,12 +87,12 @@ export function Alibi({ m, seat, book }: { m: MatchView; seat: number; book?: Bo
           <b>{personOf(m, seat).name}</b> <span className="tt-who">{nameIn(m, seat)}</span>
         </p>
         <p className="tt-speech">
-          “I was {placeOf(m, said).at}. {excuse(m, seat, said)}”
+          {t('“I was {at}. {excuse}”', { at: at(m, said), excuse: excuse(m, seat, said) })}
         </p>
-        {clash && <p className="tt-clash">Two people say this. Only one can have been there.</p>}
+        {clash && <p className="tt-clash">{t('Two people say this. Only one can have been there.')}</p>}
         {book && seat !== m.seat && (
           <button className="tt-small" disabled={noted} onClick={() => book.note(id, { [`s${seat}p${said}`]: 2 })}>
-            {noted ? 'In your notebook' : 'I believe it, note it'}
+            {t(noted ? 'In your notebook' : 'I believe it, note it')}
           </button>
         )}
       </div>
@@ -104,7 +105,7 @@ export function Clock({ endsAt, now }: { endsAt: number | null; now: number }) {
   if (!endsAt) return null
   const left = endsAt - now
   return (
-    <span className={`tt-clock ${left < 20_000 ? 'urgent' : ''}`} role="timer" aria-label={`${Math.max(0, Math.ceil(left / 1000))} seconds left`}>
+    <span className={`tt-clock ${left < 20_000 ? 'urgent' : ''}`} role="timer" aria-label={t('{n} seconds left', { n: Math.max(0, Math.ceil(left / 1000)) })}>
       <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden>
         <path fill="currentColor" d="M10 1 h4 v3 h-4z" />
         <circle cx="12" cy="14" r="8.5" fill="none" stroke="currentColor" strokeWidth="2.4" />
@@ -120,8 +121,8 @@ export function Careful({ label, sure, onYes, className = 'btn ghost small' }: {
   const [asking, setAsking] = useState(false)
   useEffect(() => {
     if (!asking) return
-    const t = setTimeout(() => setAsking(false), 5000)
-    return () => clearTimeout(t)
+    const timer = setTimeout(() => setAsking(false), 5000)
+    return () => clearTimeout(timer)
   }, [asking])
   return asking ? (
     <button className="btn secondary small" onClick={() => (setAsking(false), onYes())}>
@@ -140,11 +141,11 @@ export function Suspects({ m, onOpen, done }: { m: MatchView; onOpen: (s: number
     <ul className="tt-people" style={{ '--n': m.cast.length } as React.CSSProperties}>
       {spots(m).map((s) => (
         <li key={s}>
-          <button onClick={() => onOpen(s)} aria-label={`${personOf(m, s).full}, played by ${m.seats[s]?.name ?? 'nobody'}`}>
+          <button onClick={() => onOpen(s)} aria-label={m.seats[s] ? t('{who}, played by {name}', { who: t(personOf(m, s).full), name: m.seats[s].name }) : t('{who}, played by nobody', { who: t(personOf(m, s).full) })}>
             <Face who={m.cast[s]} size={64} className={m.seats[s] && !m.seats[s].left ? '' : 'away'} />
             {done?.includes(s) && <i className="tt-tick">✓</i>}
             <b>{personOf(m, s).name}</b>
-            <span>{m.seats[s] ? (s === m.seat ? 'you' : m.seats[s].gone ? 'gone' : m.seats[s].name) : 'not here'}</span>
+            <span>{m.seats[s] ? (s === m.seat ? t('you') : m.seats[s].gone ? t('gone') : m.seats[s].name) : t('not here')}</span>
           </button>
         </li>
       ))}

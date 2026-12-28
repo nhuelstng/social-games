@@ -193,13 +193,21 @@ export const ctlOf = (key: string): Ctl => BY_KEY.get(key)!
 /** Has a setting that stays, as opposed to something that is just done. */
 export const isSet = (c: Ctl) => c.steps.length > 0
 
-/** The slip's text around the wanted setting, so the screen can print that part big. */
-export function phrase(c: Ctl, want: number): [string, string, string] {
-  if (typeof c.say !== 'string') return [c.say[want] ?? '', '', '']
-  const [before, after = ''] = c.say.split('{}')
-  return [before, isSet(c) ? (c.steps[want] ?? '') : '', after]
+/**
+ * What a translation is looked up by (src/lang): "Hold" is one thing to do with a breath and
+ * another with a hand, so settings and verbs carry the name of their control. Numbers don't.
+ */
+export const stepText = (c: { name: string; steps: string[] }, i: number) => (/^\d/.test(c.steps[i] ?? '') ? c.steps[i] : `${c.steps[i] ?? ''}##${c.name}`)
+export const capText = (c: Ctl) => `${c.cap}##${c.name}`
+const english = (text: string) => text.replace(/##.*/, '')
+
+/** The slip's text around the wanted setting, so the screen can print that part big. `tr` puts the pieces into another language. */
+export function phrase(c: Ctl, want: number, tr: (text: string) => string = english): [string, string, string] {
+  if (typeof c.say !== 'string') return [tr(c.say[want] ?? c.say[0]), '', '']
+  const [before, after = ''] = tr(c.say).split('{}')
+  return [before, isSet(c) && c.steps[want] !== undefined ? tr(stepText(c, want)) : '', after]
 }
-export const phraseText = (c: Ctl, want: number) => phrase(c, want).join('')
+export const phraseText = (c: Ctl, want: number, tr?: (text: string) => string) => phrase(c, want, tr).join('')
 
 // ---------- telling them apart by ear ----------
 

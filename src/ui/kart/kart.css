@@ -1463,3 +1463,26 @@ body:has(.kt-screen) {
 .kt-option:disabled {
   opacity: 0.5;
 }
+
+/* ---------- language, in the menu ---------- */
+
+.kt-lang {
+  gap: 0;
+  border: 2px solid rgba(18, 48, 92, 0.35);
+}
+.kt-lang button {
+  flex: 1;
+  border-radius: 0;
+  font: 700 17px var(--text);
+  opacity: 1;
+}
+.kt-lang [aria-checked='true'] {
+  background: var(--cobalt);
+  color: var(--lime);
+  text-decoration: none;
+}
+/* 8th, but 8. */
+.kt-place .low {
+  align-self: flex-end;
+  line-height: 0.9;
+}

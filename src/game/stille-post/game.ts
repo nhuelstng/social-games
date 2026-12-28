@@ -141,6 +141,8 @@ export interface Task {
   done: boolean
   /** What to draw. */
   text?: string
+  /** The postman wrote it, so it is one of ours, and everybody reads it in their own language. */
+  auto?: true
   /** What to describe. Only in a parcel. */
   ink?: string
   /** The host has a draft of mine, in case this phone lost it. */
@@ -401,7 +403,7 @@ function view(s: StilleState, me: PlayerId): Omit<StilleView, keyof PartyView> {
       task: seat < 0 ? null : {
         kind: kindOf(step),
         done: !!mine?.done,
-        ...(got?.text !== undefined && { text: got.text }),
+        ...(got?.text !== undefined && { text: got.text, ...(got.auto && { auto: got.auto }) }),
         ...(parcel && got?.ink !== undefined && { ink: got.ink }),
         saved: !!(mine?.ink ?? mine?.text),
         ...(draft && { draft }),

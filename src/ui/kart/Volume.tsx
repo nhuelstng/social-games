@@ -1,5 +1,6 @@
 // Sound settings of this device. Everybody sets their own; nothing of it travels.
 import { useSyncExternalStore } from 'react'
+import { t } from '../../lang'
 import { PieceSelect } from '../music/PieceSelect'
 import { type Bus, OOMPAH, sound } from './audio'
 
@@ -8,6 +9,8 @@ export function useSound() {
   useSyncExternalStore(sound.subscribe, () => sound.changes)
   return { muted: sound.muted, piece: sound.piece, engine: sound.engine, volume: sound.volume }
 }
+
+export const OOMPAH_NAME = 'Oompah, as always'
 
 export function Volume() {
   const { muted, piece, engine, volume } = useSound()
@@ -22,30 +25,30 @@ export function Volume() {
           max={100}
           step={5}
           value={v}
-          aria-valuetext={v ? `${v} percent` : 'off'}
+          aria-valuetext={v ? t('{n} percent', { n: v }) : t('off')}
           style={{ '--v': `${v}%` } as React.CSSProperties}
           onChange={(e) => (sound.unlock(), sound.setVolume(b, Number(e.target.value) / 100))}
         />
-        <output>{v ? `${v} %` : 'off'}</output>
+        <output>{v ? `${v} %` : t('off')}</output>
       </label>
     )
   }
   return (
     <fieldset className="kt-sound">
-      <legend>Sound on this device</legend>
-      {row('music', 'Music')}
+      <legend>{t('Sound on this device')}</legend>
+      {row('music', t('Music'))}
       <label className="kt-vol kt-piece">
-        <span>Piece</span>
-        <PieceSelect value={piece} first={[OOMPAH, 'Oompah, as always']} onPick={(p) => (sound.unlock(), sound.setPiece(p))} />
+        <span>{t('Piece')}</span>
+        <PieceSelect value={piece} first={[OOMPAH, OOMPAH_NAME]} onPick={(p) => (sound.unlock(), sound.setPiece(p))} />
       </label>
-      {row('fx', 'Effects')}
+      {row('fx', t('Effects'))}
       <label className="kt-check">
         <input type="checkbox" role="switch" checked={engine} onChange={() => sound.setEngine(!engine)} />
-        Engine sound
+        {t('Engine sound')}
       </label>
       {muted && (
         <button className="kt-btn quiet" onClick={() => (sound.unlock(), sound.setMuted(false))}>
-          Everything is muted. Turn it back on
+          {t('Everything is muted. Turn it back on')}
         </button>
       )}
     </fieldset>

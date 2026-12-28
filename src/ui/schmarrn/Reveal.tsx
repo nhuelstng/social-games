@@ -1,6 +1,7 @@
 // Piece by piece: who took it, then who cooked it, and at last the truth.
 // The host's clock says which beat it is; here are only the lids and the shouting.
 import type { MatchView } from '../../game/schmarrn/game'
+import { t } from '../../lang'
 import { isHost } from '../party/kit'
 import { Cloche, type Mood, Zenzi } from './art'
 import { listed, Names, Plums, Question } from './bits'
@@ -16,30 +17,30 @@ export function Reveal({ view, m, send }: Screen & { m: MatchView }) {
 
   const mood: Mood = m.drumroll ? 'sly' : known === 'house' ? 'laugh' : truth ? (piece!.taken.length ? 'smile' : 'laugh') : known ? 'wow' : 'smile'
   const says = m.drumroll
-    ? 'Quiet, please. And the truth is…'
+    ? t('Quiet, please. And the truth is…')
     : !known
       ? took
-        ? 'You took this one. Did it taste good?'
+        ? t('You took this one. Did it taste good?')
         : mine
-          ? 'I know whose this is. Not a word.'
-          : `${listed(view, piece!.taken)} took this one.`.replace(/^./, (c) => c.toUpperCase())
+          ? t('I know whose this is. Not a word.')
+          : t('{who} took this one.', { who: listed(view, piece!.taken).replace(/^./, (c) => c.toUpperCase()) })
       : truth
         ? piece!.taken.length
           ? took
-            ? 'You found it. Here, have some plums.'
-            : 'And somebody even found it!'
-          : 'Not one of you. I cook for people who swallow anything.'
+            ? t('You found it. Here, have some plums.')
+            : t('And somebody even found it!')
+          : t('Not one of you. I cook for people who swallow anything.')
         : known === 'house'
           ? took
-            ? 'Ha! That one was mine. I will have a plum back.'
-            : 'Ha! That one was mine.'
+            ? t('Ha! That one was mine. I will have a plum back.')
+            : t('Ha! That one was mine.')
           : mine
-            ? 'They swallowed it! Look innocent.'
+            ? t('They swallowed it! Look innocent.')
             : piece!.by.length > 1
-              ? 'Two cooks, the same lie. That is a bit worrying.'
+              ? t('Two cooks, the same lie. That is a bit worrying.')
               : took
-                ? 'Swallowed whole. My condolences.'
-                : 'Nicely cooked.'
+                ? t('Swallowed whole. My condolences.')
+                : t('Nicely cooked.')
 
   return (
     <div className="content sm-show">
@@ -49,31 +50,31 @@ export function Reveal({ view, m, send }: Screen & { m: MatchView }) {
         <div className="sm-plate" />
         {piece && (
           <p key={`p${piece.index}`} className={`sm-piece big s${piece.index % 5}`}>
-            <span>{m.options[piece.index]}</span>
+            <span lang={m.lang}>{m.options[piece.index]}</span>
           </p>
         )}
         {/* the lid comes down with every new piece and lifts at once, or rattles until the truth is out */}
         <Cloche key={m.drumroll || truth ? 'lid' : `lid${piece!.index}`} className={`sm-cloche ${m.drumroll ? 'rattle' : 'lift'}`} />
         {known && !truth && (
-          <p className="sm-stamp">Schmarrn!</p>
+          <p className="sm-stamp">{t('Schmarrn!')}</p>
         )}
-        {truth && <p className="sm-stamp true">True!</p>}
+        {truth && <p className="sm-stamp true">{t('True!')}</p>}
       </div>
 
       <div className="sm-facts">
         {piece && (
           <div className="sm-fact" key={`t${piece.index}`}>
-            <span className="label">{truth ? 'Found by' : 'Swallowed by'}</span>
+            <span className="label">{t(truth ? 'Found by' : 'Swallowed by')}</span>
             <div className="sm-names">
-              {piece.taken.length ? <Names view={view} ids={piece.taken} /> : <span className="sm-nobody">nobody at all</span>}
+              {piece.taken.length ? <Names view={view} ids={piece.taken} /> : <span className="sm-nobody">{t('nobody at all')}</span>}
               {truth && piece.taken.length > 0 && <Plums n={m.double ? 6 : 3} />}
             </div>
           </div>
         )}
         {known && !truth && (
           <div className="sm-fact pop" key={`c${piece!.index}`}>
-            <span className="label">Cooked by</span>
-            <div className="sm-names">{known === 'house' ? <span className="sm-name zenzi">Zenzi herself</span> : <Names view={view} ids={piece!.by} plums={piece!.earned} />}</div>
+            <span className="label">{t('Cooked by')}</span>
+            <div className="sm-names">{known === 'house' ? <span className="sm-name zenzi">{t('Zenzi herself')}</span> : <Names view={view} ids={piece!.by} plums={piece!.earned} />}</div>
           </div>
         )}
       </div>
@@ -86,15 +87,17 @@ export function Reveal({ view, m, send }: Screen & { m: MatchView }) {
       </div>
 
       {before.length > 0 && (
-        <ul className="sm-leftovers" aria-label="Lies so far">
+        <ul className="sm-leftovers" aria-label={t('Lies so far')}>
           {before.map((x) => (
-            <li key={x.index}>{m.options[x.index]}</li>
+            <li key={x.index} lang={m.lang}>
+              {m.options[x.index]}
+            </li>
           ))}
         </ul>
       )}
       {isHost(view) && (
         <button className="link sm-careful" onClick={() => send({ type: 'skip' })}>
-          Faster
+          {t('Faster')}
         </button>
       )}
     </div>

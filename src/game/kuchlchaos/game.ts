@@ -22,12 +22,14 @@
 import { defineParty, onlineIds, pick, shuffle, type Env, type PlayerId } from '../party/party'
 import { CONTROLS, confusable, ctlOf, isSet, type Ctl } from './controls'
 import type {
+  KcSettings, Speech,
   Award, AwardKey, Best, Control, Echo, Happening, KcIntent, KcState, KcView, Kind, Order, Pace, Run, RunView, Seat, SlipEnd, Stats,
 } from './types'
 
 export const MIN = 2
 export const MAX = 8
 export const PACES: Pace[] = ['gentle', 'regular', 'wiesn']
+const SPEECH: Speech[] = ['en', 'de', 'bar']
 
 const BREAK_MS = 25_000
 const FIRST_BREAK_MS = 30_000
@@ -450,16 +452,18 @@ export const game = defineParty<KcState, KcView, KcIntent>({
   id: 'kuchlchaos',
   min: MIN,
   max: MAX,
-  create: () => ({ settings: { pace: 'regular' }, best: { gentle: null, regular: null, wiesn: null }, runs: 0, run: null }),
+  create: () => ({ settings: { pace: 'regular', speech: null }, best: { gentle: null, regular: null, wiesn: null }, runs: 0, run: null }),
 
   intent(s, by, i, env) {
     const host = by === s.hostId
     const r = s.run
     switch (i.type) {
       case 'settings': {
-        const pace = i.settings?.pace
-        if (!host || (r && r.phase !== 'report') || !PACES.includes(pace) || pace === s.settings.pace) return s
-        return { ...s, settings: { pace } }
+        if (!host || (r && r.phase !== 'report')) return s
+        const x = (typeof i.settings === 'object' && i.settings) || {}, o: KcSettings = { ...s.settings }
+        if (PACES.includes(x.pace!)) o.pace = x.pace!
+        if (SPEECH.includes(x.speech!)) o.speech = x.speech!
+        return o.pace === s.settings.pace && o.speech === s.settings.speech ? s : { ...s, settings: o }
       }
       case 'start':
         return host && (!r || r.phase === 'report') && onlineIds(s).length >= MIN ? start(s, env) : s

@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from 'react'
 import { kindOf, PAGE_FREE, pageKey, type LinkView, type RoundView, type StilleIntent, type StilleView } from '../../game/stille-post/game'
 import type { PlayerId } from '../../game/party/party'
 import type { Session } from '../../net/session'
+import { t } from '../../lang'
+import { rich } from '../../lang/rich'
 import { nameOf } from '../party/kit'
 import { useSettled } from '../party/settled'
 import { Edelweiss, Horn, INK, PRIZE_ART, Postmark, REACTION_NAMES, REACTIONS, type Reaction, ReactionArt, seatColour, Stamp } from './art'
@@ -11,7 +13,7 @@ import { Drawing } from './Board'
 import { type LetterLink, letterImage } from './letter'
 import { glideTo, toTop } from './scroll'
 import { play, setSound, soundOn } from './sound'
-import { PRIZES, STEADY, VERB } from './words'
+import { DID, I_DID, PRIZES, said, STEADY } from './words'
 
 interface Props {
   view: StilleView
@@ -22,7 +24,7 @@ interface Props {
 }
 
 const seatNo = (r: RoundView, id: PlayerId) => r.seats.findIndex((s) => s.id === id)
-export const seatName = (v: StilleView, r: RoundView, id: PlayerId) => v.players.find((p) => p.id === id)?.name ?? r.seats.find((s) => s.id === id)?.name ?? 'Someone'
+export const seatName = (v: StilleView, r: RoundView, id: PlayerId) => v.players.find((p) => p.id === id)?.name ?? r.seats.find((s) => s.id === id)?.name ?? t('Someone')
 
 export function Reveal({ view, round, now, bag, send, session }: Props & { session: Session }) {
   const show = round.show!
@@ -34,7 +36,6 @@ export function Reveal({ view, round, now, bag, send, session }: Props & { sessi
   const free = now - show.at >= PAGE_FREE
   const may = mine || host || !ownerHere || free
   const owner = seatName(view, round, show.owner)
-  const name = (id: PlayerId) => (id === view.me ? 'You' : seatName(view, round, id))
   useResend(links.some((l, k) => l.drawn && !bag.ink(linkKey(round.n, chain, k))), send)
 
   // Only what comes while we watch is played; after a reload the pages are just there.
@@ -60,21 +61,21 @@ export function Reveal({ view, round, now, bag, send, session }: Props & { sessi
     // if it got lost on the way, let them press again
     setTimeout(() => sent.current === at && (sent.current = ''), 1500)
   }
-  const nextName = show.next && (show.next === view.me ? 'you' : seatName(view, round, show.next))
+  const nextMe = show.next === view.me, nextName = { name: show.next ? seatName(view, round, show.next) : '' }
   const given = links.reduce((n, l) => n + l.likes, 0)
   const last = chain + 1 === round.seats.length
   const label = shown === 0
-    ? mine ? 'Open your letter' : `Open ${owner}'s letter`
+    ? t(mine ? 'Open your letter' : "Open {owner}'s letter", { owner })
     : open
-      ? last ? 'On to the prize-giving' : `Next letter: ${seatName(view, round, round.seats[chain + 1].id)}`
-      : kindOf(shown) === 'draw' ? `What did ${nextName} draw?` : `What did ${nextName} see?`
+      ? last ? t('On to the prize-giving') : t('Next letter: {name}', { name: seatName(view, round, round.seats[chain + 1].id) })
+      : kindOf(shown) === 'draw' ? t(nextMe ? 'What did you draw?' : 'What did {name} draw?', nextName) : t(nextMe ? 'What did you see?' : 'What did {name} see?', nextName)
 
   return (
     <>
       <div className={`content sp-reveal ${shown ? '' : 'closed'}`}>
         <div className="sp-side">
           <div className="sp-head">
-            <h2>{mine ? 'Your letter' : `${owner}'s letter`}</h2>
+            <h2>{t(mine ? 'Your letter' : "{owner}'s letter", { owner })}</h2>
             <Sound />
           </div>
           <ol className="sp-route" aria-hidden>
@@ -82,8 +83,8 @@ export function Reveal({ view, round, now, bag, send, session }: Props & { sessi
               <li key={k} className={k < shown ? 'on' : ''} style={k < shown ? { background: seatColour(seatNo(round, links[k].by)) } : undefined} />
             ))}
           </ol>
-          {shown > 0 && !open && mine && <p className="sp-tip">You turn the pages. Take your time.</p>}
-          {open && <p className="sp-tip">The best part gets your edelweiss.</p>}
+          {shown > 0 && !open && mine && <p className="sp-tip">{t('You turn the pages. Take your time.')}</p>}
+          {open && <p className="sp-tip">{t('The best part gets your edelweiss.')}</p>}
         </div>
         {shown === 0 ? (
           <div className="sp-sealed" key={chain}>
@@ -93,9 +94,9 @@ export function Reveal({ view, round, now, bag, send, session }: Props & { sessi
               </Stamp>
               <Postmark>{chain + 1}</Postmark>
               <b>{owner}</b>
-              <small>once round the table and back</small>
+              <small>{t('once round the table and back')}</small>
             </div>
-            <p className="sp-tip">{mine ? 'It is back. Shall we see what they made of it?' : ownerHere ? `${owner} opens it. Look up, listen, no peeking.` : `${owner} is offline. Anybody may open it.`}</p>
+            <p className="sp-tip">{t(mine ? 'It is back. Shall we see what they made of it?' : ownerHere ? '{owner} opens it. Look up, listen, no peeking.' : '{owner} is offline. Anybody may open it.', { owner })}</p>
           </div>
         ) : (
           <div className="sp-scroll" key={chain}>
@@ -104,7 +105,8 @@ export function Reveal({ view, round, now, bag, send, session }: Props & { sessi
                 key={k}
                 link={l}
                 step={k}
-                who={name(l.by)}
+                who={seatName(view, round, l.by)}
+                me={l.by === view.me}
                 initial={[...seatName(view, round, l.by)][0]}
                 colour={seatColour(seatNo(round, l.by))}
                 ink={bag.ink(linkKey(round.n, chain, k))}
@@ -122,14 +124,14 @@ export function Reveal({ view, round, now, bag, send, session }: Props & { sessi
         <Reactions session={session} me={view.me} view={view} round={round} />
         {may ? (
           <button className={`btn ${mine || !ownerHere || (host && !mine && free) ? 'primary' : 'secondary'} sp-next`} disabled={busy} onClick={next}>
-            {busy ? 'Watch it being drawn…' : label}
+            {busy ? t('Watch it being drawn…') : label}
           </button>
         ) : (
-          <p className="waiting">{open ? `${owner} goes on when everybody is done.` : shown ? `${owner} turns the page…` : `Waiting for ${owner}…`}</p>
+          <p className="waiting">{t(open ? '{owner} goes on when everybody is done.' : shown ? '{owner} turns the page…' : 'Waiting for {owner}…', { owner })}</p>
         )}
         {open && (
           <div className="sp-after">
-            <span>{links.some((l) => l.liked) ? `${given} of ${view.players.filter((p) => p.connected).length} edelweiss given` : 'Tap the edelweiss on the best part'}</span>
+            <span>{links.some((l) => l.liked) ? t('{n} of {all} edelweiss given', { n: given, all: view.players.filter((p) => p.connected).length }) : t('Tap the edelweiss on the best part')}</span>
             <Keep owner={owner} links={toLetter(view, round, links, (k) => bag.ink(linkKey(round.n, chain, k)))} className="btn ghost small" />
           </div>
         )}
@@ -138,10 +140,11 @@ export function Reveal({ view, round, now, bag, send, session }: Props & { sessi
   )
 }
 
-function LinkRow({ link, step, who, initial, colour, ink, fresh, playing, onDrawn, like }: {
+function LinkRow({ link, step, who, me, initial, colour, ink, fresh, playing, onDrawn, like }: {
   link: LinkView
   step: number
   who: string
+  me: boolean
   initial: string
   colour: string
   ink: string | undefined
@@ -155,22 +158,24 @@ function LinkRow({ link, step, who, initial, colour, ink, fresh, playing, onDraw
       <div>
         <header>
           <i style={{ background: colour }}>{initial}</i>
-          <span>{link.auto ? <>The postman stood in for <b>{who === 'You' ? 'you' : who}</b></> : <><b>{who}</b> {VERB[kindOf(step)]}</>}</span>
+          <span>{link.auto
+            ? rich(me ? 'The postman stood in for <b>you</b>' : 'The postman stood in for {name}', { name: <b>{who}</b> })
+            : rich(me ? I_DID[kindOf(step)] : DID[kindOf(step)], { name: <b>{who}</b> })}</span>
           {like ? (
-            <button className="sp-like" aria-pressed={link.liked} aria-label={`Edelweiss for ${who}, ${link.likes} so far`} onClick={like}>
+            <button className="sp-like" aria-pressed={link.liked} aria-label={t('Edelweiss for {name}, {n} so far', { name: who, n: link.likes })} onClick={like}>
               <Edelweiss />
               {link.likes > 0 && <b>{link.likes}</b>}
             </button>
           ) : (
             link.likes > 0 && (
-              <span className="sp-like" aria-label={`${link.likes} edelweiss`}>
+              <span className="sp-like" aria-label={t('{n} edelweiss', { n: link.likes })}>
                 <Edelweiss />
                 <b>{link.likes}</b>
               </span>
             )
           )}
         </header>
-        {link.drawn ? <Drawing ink={ink} play={playing} onDone={onDrawn} label={`Drawing by ${who}`} /> : <p className="sp-quote">{link.text}</p>}
+        {link.drawn ? <Drawing ink={ink} play={playing} onDone={onDrawn} label={t(me ? 'Drawing by you' : 'Drawing by {name}', { name: who })} /> : <p className="sp-quote">{said(link)}</p>}
       </div>
     </section>
   )
@@ -180,7 +185,7 @@ function Sound() {
   const [on, setOn] = useState(soundOn)
   return (
     <button className="link sp-sound" aria-pressed={on} onClick={() => (setSound(!on), setOn(!on))}>
-      Sound {on ? 'on' : 'off'}
+      {t(on ? 'Sound on' : 'Sound off')}
     </button>
   )
 }
@@ -206,7 +211,7 @@ function Reactions({ session, me, view, round }: { session: Session; me: PlayerI
   const names = useRef(view)
   names.current = view
   const launch = (kind: Reaction, by: PlayerId) => {
-    const f: Flying = { id: ++flights, kind, name: by === me ? 'You' : seatName(names.current, round, by), x: 6 + Math.random() * 76, tilt: Math.random() * 40 - 20 }
+    const f: Flying = { id: ++flights, kind, name: by === me ? t('You') : seatName(names.current, round, by), x: 6 + Math.random() * 76, tilt: Math.random() * 40 - 20 }
     setFlying((all) => [...all.slice(-23), f])
     setTimeout(() => setFlying((all) => all.filter((x) => x !== f)), 2600)
   }
@@ -223,10 +228,10 @@ function Reactions({ session, me, view, round }: { session: Session; me: PlayerI
         return
       }
       // nobody gets to flood the table
-      const t = Date.now()
-      const recent = (last.get(from) ?? []).filter((x) => t - x < 1000)
+      const at = Date.now()
+      const recent = (last.get(from) ?? []).filter((x) => at - x < 1000)
       if (recent.length >= 6) return
-      last.set(from, [...recent, t])
+      last.set(from, [...recent, at])
       session.rt.event({ sp: r.sp, by: from })
       fly.current(r.sp, from)
     })
@@ -241,9 +246,9 @@ function Reactions({ session, me, view, round }: { session: Session; me: PlayerI
   }
   return (
     <>
-      <div className="sp-reacts" aria-label="Reactions">
+      <div className="sp-reacts" aria-label={t('Reactions')}>
         {REACTIONS.map((k) => (
-          <button key={k} aria-label={REACTION_NAMES[k]} onClick={() => react(k)}>
+          <button key={k} aria-label={t(REACTION_NAMES[k])} onClick={() => react(k)}>
             <ReactionArt kind={k} />
           </button>
         ))}
@@ -263,11 +268,11 @@ function Reactions({ session, me, view, round }: { session: Session; me: PlayerI
 // ---------- keeping a letter ----------
 
 function toLetter(view: StilleView, round: RoundView, links: LinkView[], ink: (k: number) => string | undefined): LetterLink[] {
-  return links.map((l, k) => ({ name: seatName(view, round, l.by), kind: kindOf(k), text: l.text, ink: ink(k), auto: l.auto, likes: l.likes }))
+  return links.map((l, k) => ({ name: seatName(view, round, l.by), kind: kindOf(k), text: said(l), ink: ink(k), auto: l.auto, likes: l.likes }))
 }
 
 /** Makes the picture first and shows it, so that sharing starts from a fresh tap, as phones demand. */
-export function Keep({ owner, links, className, label = 'Save this letter', onOpen }: { owner: string; links: LetterLink[]; className: string; label?: string; onOpen?: () => void }) {
+export function Keep({ owner, links, className, label = t('Save this letter'), onOpen }: { owner: string; links: LetterLink[]; className: string; label?: string; onOpen?: () => void }) {
   const [open, setOpen] = useState(false)
   const [picture, setPicture] = useState<{ url: string; file: File } | null>(null)
   const ready = links.every((l) => l.text !== undefined || l.ink !== undefined)
@@ -297,21 +302,21 @@ export function Keep({ owner, links, className, label = 'Save this letter', onOp
       </button>
       {open && (
         <div className="sheet-backdrop" onClick={() => setOpen(false)}>
-          <div className="sheet sp-keep" role="dialog" aria-modal="true" aria-label={`${owner}'s letter as a picture`} onClick={(e) => e.stopPropagation()}>
-            <h3>{owner}'s letter</h3>
-            <div className="sp-keep-view">{picture ? <img src={picture.url} alt={`The whole letter from ${owner}`} /> : <p>Gluing the pages together…</p>}</div>
+          <div className="sheet sp-keep" role="dialog" aria-modal="true" aria-label={t("{owner}'s letter as a picture", { owner })} onClick={(e) => e.stopPropagation()}>
+            <h3>{t("{owner}'s letter", { owner })}</h3>
+            <div className="sp-keep-view">{picture ? <img src={picture.url} alt={t('The whole letter from {name}', { name: owner })} /> : <p>{t('Gluing the pages together…')}</p>}</div>
             {canShare && (
               <button className="btn primary" onClick={share}>
-                Share the picture
+                {t('Share the picture')}
               </button>
             )}
             {picture && (
               <a className={`btn ${canShare ? 'secondary' : 'primary'}`} href={picture.url} download={picture.file.name}>
-                Download
+                {t('Download')}
               </a>
             )}
             <button className="btn ghost small" onClick={() => setOpen(false)}>
-              Close
+              {t('Close')}
             </button>
           </div>
         </div>
@@ -344,19 +349,19 @@ export function Prizes({ view, round, bag, send }: Omit<Props, 'now'>) {
       <div className="content sp-prizes">
         <div className="sp-ask">
           <div>
-            <h2>Prize-giving</h2>
-            <p>The post office thanks its staff.</p>
+            <h2>{t('Prize-giving')}</h2>
+            <p>{t('The post office thanks its staff.')}</p>
           </div>
           <Horn size={72} body={INK} />
         </div>
         {top && (
           <figure className="sp-best">
-            <Stamp>{top.link.drawn ? <Drawing ink={ink(top.c, top.k)} label="The favourite drawing" /> : <span className="sp-quote">{top.link.text}</span>}</Stamp>
-            <Postmark top="SPECIAL ISSUE">
+            <Stamp>{top.link.drawn ? <Drawing ink={ink(top.c, top.k)} label={t('The favourite drawing')} /> : <span className="sp-quote">{said(top.link)}</span>}</Stamp>
+            <Postmark top={t('SPECIAL ISSUE')}>
               <Edelweiss />
             </Postmark>
             <figcaption>
-              The special issue: {seatName(view, round, top.link.by)}'s {top.link.drawn ? 'drawing' : 'sentence'} got {top.link.likes} edelweiss.
+              {t(top.link.drawn ? "The special issue: {name}'s drawing got {n} edelweiss." : "The special issue: {name}'s sentence got {n} edelweiss.", { name: seatName(view, round, top.link.by), n: top.link.likes })}
             </figcaption>
           </figure>
         )}
@@ -373,7 +378,7 @@ export function Prizes({ view, round, bag, send }: Omit<Props, 'now'>) {
               </Stamp>
               <div>
                 <b>{seatName(view, round, a.to)}</b>
-                <span className="sp-title">{prize.title}</span>
+                <span className="sp-title">{t(prize.title)}</span>
                 <small>{prize.why(a.n)}</small>
               </div>
             </li>
@@ -381,12 +386,12 @@ export function Prizes({ view, round, bag, send }: Omit<Props, 'now'>) {
           })}
         </ul>
         <section className="sp-letters">
-          <p className="label">Letters to keep</p>
+          <p className="label">{t('Letters to keep')}</p>
           {letters.map((x, c) => (
             <Keep
               key={c}
               className="sp-idea"
-              label={`${seatName(view, round, x.owner)}: ${x.links[0].text}`}
+              label={`${seatName(view, round, x.owner)}: ${said(x.links[0])}`}
               owner={seatName(view, round, x.owner)}
               links={toLetter(view, round, x.links, (k) => ink(c, k))}
               onOpen={() => setWant(c)}
@@ -398,14 +403,14 @@ export function Prizes({ view, round, bag, send }: Omit<Props, 'now'>) {
         {host ? (
           <>
             <button className="btn primary" disabled={!settled} onClick={() => send({ type: 'start' })}>
-              Another round
+              {t('Another round')}
             </button>
             <button className="btn ghost small" disabled={!settled} onClick={() => send({ type: 'lobby' })}>
-              Back to the lobby
+              {t('Back to the lobby')}
             </button>
           </>
         ) : (
-          <p className="waiting">Waiting for {nameOf(view, view.hostId)} to start the next round…</p>
+          <p className="waiting">{t('Waiting for {name} to start the next round…', { name: nameOf(view, view.hostId) })}</p>
         )}
       </div>
     </>

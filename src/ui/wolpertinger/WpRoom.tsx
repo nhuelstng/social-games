@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react'
 import type { Intent, RoundView, View } from '../../game/wolpertinger/game'
+import { t } from '../../lang'
 import { PartyRoom, type PartyScreen } from '../party/PartyRoom'
 import type { GameRoomProps } from '../Room'
 import { Beast } from './art'
@@ -33,18 +34,18 @@ function moodOf(v: View | null): Mood {
 }
 
 /** Whoever the news is about, and whether it has been told yet. */
-function newsOf(r: RoundView, t: number): { id: string | null; told: boolean } {
+function newsOf(r: RoundView, at: number): { id: string | null; told: boolean } {
   const n = r.news
   if (!n || (r.phase !== 'morning' && r.phase !== 'verdict' && r.phase !== 'bang')) return { id: null, told: true }
-  if (n.k === 'night') return { id: n.dead ?? n.tracks, told: t >= TELL.morning }
-  return n.k === 'vote' ? { id: n.out, told: t >= TELL.name } : { id: n.target, told: t >= TELL.bang }
+  if (n.k === 'night') return { id: n.dead ?? n.tracks, told: at >= TELL.morning }
+  return n.k === 'vote' ? { id: n.out, told: at >= TELL.name } : { id: n.target, told: at >= TELL.bang }
 }
 
-function housesOf(v: View, t: number): House[] {
+function housesOf(v: View, at: number): House[] {
   const r = v.round
   const online = (id: string) => v.players.some((p) => p.id === id && p.connected)
   if (!r) return v.players.map((p) => ({ id: p.id, name: p.name, state: p.connected ? 'lit' : 'dark' }))
-  const news = newsOf(r, t)
+  const news = newsOf(r, at)
   return r.ids.map((id) => {
     const waits = id === news.id && !news.told
     return {
@@ -57,8 +58,8 @@ function housesOf(v: View, t: number): House[] {
 }
 
 /** Every phone could ring the bell, but only those that were asked to do. */
-function useSounds(r: RoundView | null, t: number) {
-  const told = !!r && newsOf(r, t).told
+function useSounds(r: RoundView | null, at: number) {
+  const told = !!r && newsOf(r, at).told
   const key = r ? `${r.n} ${r.night} ${r.phase} ${told}` : ''
   const last = useRef(key)
   useEffect(() => {
@@ -81,19 +82,19 @@ function useSounds(r: RoundView | null, t: number) {
 
 const place = (r: RoundView | null) => {
   if (!r) return null
-  if (r.phase === 'reveal' || r.phase === 'end') return `game ${r.n}`
-  return `${r.phase === 'night' || r.phase === 'morning' ? 'night' : 'day'} ${r.night}`
+  if (r.phase === 'reveal' || r.phase === 'end') return t('game {n}', { n: r.n })
+  return t(r.phase === 'night' || r.phase === 'morning' ? 'night {n}' : 'day {n}', { n: r.night })
 }
 
 function Stage(p: PartyScreen<View, Intent>) {
   const { view, now } = p
   const r = view.round
-  const t = r ? (now - r.since) / 1000 : 0
+  const at = r ? (now - r.since) / 1000 : 0
   // The picture only changes when one of its parts does, not with every tick of the clock.
-  const houses = JSON.stringify(housesOf(view, t))
+  const houses = JSON.stringify(housesOf(view, at))
   const list = useMemo(() => JSON.parse(houses) as House[], [houses])
   const clock = r?.phase === 'night' && r.endsAt ? Math.min(1, Math.round(((now - r.since) / (r.endsAt - r.since)) * 24) / 24) : 0
-  useSounds(r, t)
+  useSounds(r, at)
   // Every phase starts at the top; the long list of the last one may have been scrolled.
   const page = r ? `${r.n} ${r.night} ${r.phase}` : ''
   useEffect(() => {
@@ -102,12 +103,12 @@ function Stage(p: PartyScreen<View, Intent>) {
   return (
     <>
       <Scene mood={moodOf(view)} houses={list} clock={clock} beast={r?.phase === 'night' || (r?.phase === 'end' && r.ending!.winner === 'wolpi')} />
-      <Screen {...p} t={t} />
+      <Screen {...p} at={at} />
     </>
   )
 }
 
-function Screen(p: PartyScreen<View, Intent> & { t: number }) {
+function Screen(p: PartyScreen<View, Intent> & { at: number }) {
   const r = p.view.round
   if (!r) return <Lobby {...p} />
   const q = { ...p, r }

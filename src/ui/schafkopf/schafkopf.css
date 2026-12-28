@@ -1204,3 +1204,7 @@
     --hw: 60px;
   }
 }
+.sk-lobby .sk-lang {
+  justify-content: center;
+  margin-top: 10px;
+}

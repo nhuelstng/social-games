@@ -1,6 +1,7 @@
 // "Who plays on this screen": tabs for the drivers sharing this device, their
 // names, and what each of them steers with.
 import { useState } from 'react'
+import { t } from '../../lang'
 import { MAX_RACERS } from '../../game/kart/kart'
 import { type KartIntent, type KartView, MAX_SEATS, ownerOf, seatId, seatOf } from '../../game/kart/types'
 import { sound } from './audio'
@@ -29,7 +30,7 @@ export function Seats({ view, send, seat, onSeat, bindings, onBind }: Props) {
   return (
     <div className={`kt-seats ${several ? 'o3' : 'o7'}`}>
       {several && (
-        <div className="kt-tabs" role="tablist" aria-label="Drivers on this screen">
+        <div className="kt-tabs" role="tablist" aria-label={t('Drivers on this screen')}>
           {seats.map((n) => (
             <button key={n} role="tab" aria-selected={n === seat} onClick={() => onSeat(n)}>
               {nameOf(n)}
@@ -42,7 +43,7 @@ export function Seats({ view, send, seat, onSeat, bindings, onBind }: Props) {
           <NameField key={seat} name={nameOf(seat)} on={(name) => send({ type: 'seat', n: seat, name })} />
           <button
             className="kt-kick"
-            aria-label={`Remove ${nameOf(seat)}`}
+            aria-label={t('Remove {name}', { name: nameOf(seat) })}
             onClick={() => {
               onSeat(0)
               onBind(seat, null)
@@ -56,7 +57,7 @@ export function Seats({ view, send, seat, onSeat, bindings, onBind }: Props) {
       {several && <HandsList view={view} seats={seats} bindings={bindings} onBind={onBind} />}
       {free !== undefined && room && (
         <button className="kt-add" onClick={() => setAdding(true)}>
-          + Add a driver on this screen
+          + {t('Add a driver on this screen')}
         </button>
       )}
       {adding && free !== undefined && (
@@ -68,7 +69,7 @@ export function Seats({ view, send, seat, onSeat, bindings, onBind }: Props) {
           onPick={(b) => {
             sound.unlock()
             onBind(free, b)
-            send({ type: 'seat', n: free, name: `Driver ${free + 1}` })
+            send({ type: 'seat', n: free, name: t('Driver {n}', { n: free + 1 }) })
             sound.hop()
             onSeat(free)
             setAdding(false)
@@ -84,7 +85,7 @@ function NameField({ name, on }: { name: string; on: (name: string) => void }) {
   const done = () => (text.trim() && text.trim() !== name ? on(text) : setText(name))
   return (
     <label className="kt-field">
-      <small>Name</small>
+      <small>{t('Name')}</small>
       <input value={text} maxLength={16} autoComplete="off" onFocus={(e) => e.target.select()} onChange={(e) => setText(e.target.value)} onBlur={done} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
     </label>
   )

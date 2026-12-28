@@ -1,6 +1,8 @@
 // The end: night falls over the map, and one line after the other lights up, the poorest
 // first. The last one belongs to the railway king.
 import { useMemo, useState } from 'react'
+import { t } from '../../lang'
+import { rich } from '../../lang/rich'
 import type { BkIntent, BkView, TableView } from '../../game/bockerl/game'
 import { lineWorth, net, prizeOf, ranking, townsOf } from '../../game/bockerl/rules'
 import { isHost, nameOf } from '../party/kit'
@@ -10,22 +12,23 @@ import { Board, type Shown } from './Board'
 import { SHEET } from './Ground'
 import { openTowns, shuttles } from './PlanDesk'
 import { Trains } from './Trains'
+import { marks } from './words'
 
 const DUSK = 1400, EACH = 3000, CROWN = 4200
 
-export function Finale({ view, t, now, offset, send }: { view: BkView; t: TableView; now: number; offset: number; send: (i: BkIntent) => void }) {
-  const order = useMemo(() => [...ranking(t)].reverse(), [t.round]), n = order.length
+export function Finale({ view, tb, now, offset, send }: { view: BkView; tb: TableView; now: number; offset: number; send: (i: BkIntent) => void }) {
+  const order = useMemo(() => [...ranking(tb)].reverse(), [tb.round]), n = order.length
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches
   const [skipped, setSkipped] = useState(still)
-  const at = skipped ? Infinity : now - t.since - DUSK, end = (n - 1) * EACH + CROWN
+  const at = skipped ? Infinity : now - tb.since - DUSK, end = (n - 1) * EACH + CROWN
   const turn = Math.min(n - 1, Math.floor(at / EACH)), over = at >= end, who = turn >= 0 ? order[turn] : null
   const crowned = turn === n - 1
-  const towns = useMemo(() => new Set(who ? townsOf(net(t, who.seat)) : []), [who?.seat])
-  const sections = useMemo((): Shown[] => Object.entries(t.lines).map(([e, line]) => ({ e: Number(e), line, look: who && line.o.includes(who.seat) ? 'lit' : 'dim' })), [who?.seat])
-  const open = useMemo(() => openTowns(t), [t.round])
-  const rides = useMemo(() => shuttles(t, t.since).filter((r) => (over ? true : r.seat === who?.seat)).map((r) => (crowned && r.seat === who?.seat ? { ...r, king: true, size: 1.7 } : r)), [who?.seat, crowned, over])
+  const towns = useMemo(() => new Set(who ? townsOf(net(tb, who.seat)) : []), [who?.seat])
+  const sections = useMemo((): Shown[] => Object.entries(tb.lines).map(([e, line]) => ({ e: Number(e), line, look: who && line.o.includes(who.seat) ? 'lit' : 'dim' })), [who?.seat])
+  const open = useMemo(() => openTowns(tb), [tb.round])
+  const rides = useMemo(() => shuttles(tb, tb.since).filter((r) => (over ? true : r.seat === who?.seat)).map((r) => (crowned && r.seat === who?.seat ? { ...r, king: true, size: 1.7 } : r)), [who?.seat, crowned, over])
   const count = who ? Math.round(who.worth * Math.min(1, (at - turn * EACH) / 1300)) : 0
-  const name = (seat: number) => (seat === t.me ? 'You' : t.chairs[seat].name)
+  const name = (seat: number) => (seat === tb.me ? t('You') : tb.chairs[seat].name)
 
   return (
     <div className="bk-desk bk-finale">
@@ -35,17 +38,17 @@ export function Finale({ view, t, now, offset, send }: { view: BkView; t: TableV
         trains={<Trains key={`${turn}${over}`} rides={rides} offset={offset} />}
       />
       <div className="bk-panel bk-end-panel">
-        {over ? <End view={view} t={t} send={send} /> : (
+        {over ? <End view={view} tb={tb} send={send} /> : (
           <>
-            {!who ? <p className="bk-say">Night falls over {1879 + t.years}. Let us see what you have built.</p> : (
+            {!who ? <p className="bk-say">{t('Night falls over {year}. Let us see what you have built.', { year: 1879 + tb.years })}</p> : (
               <div className={`bk-lightup ${crowned ? 'king' : ''}`} key={turn}>
                 <Token colour={COLOURS[who.seat]} />
-                <p>{crowned ? <>The railway king: <b>{name(who.seat)}</b></> : <b>{name(who.seat)}</b>}</p>
+                <p>{crowned ? rich('The railway king: <b>{name}</b>', { name: name(who.seat) }) : <b>{name(who.seat)}</b>}</p>
                 <strong>{count}</strong>
-                <small>{who.money} M in the till, {towns.size} {towns.size === 1 ? 'town' : 'towns'} for {lineWorth(t, who.seat)} M, express lines for {prizeOf(t, who.seat)} M</small>
+                <small>{t(towns.size === 1 ? '{money} M in the till, {n} town for {line} M, express lines for {express} M' : '{money} M in the till, {n} towns for {line} M, express lines for {express} M', { money: who.money, n: towns.size, line: lineWorth(tb, who.seat), express: prizeOf(tb, who.seat) })}</small>
               </div>
             )}
-            <button className="btn ghost small" onClick={() => setSkipped(true)}>Straight to the result</button>
+            <button className="btn ghost small" onClick={() => setSkipped(true)}>{t('Straight to the result')}</button>
           </>
         )}
       </div>
@@ -53,21 +56,24 @@ export function Finale({ view, t, now, offset, send }: { view: BkView; t: TableV
   )
 }
 
-function End({ view, t, send }: { view: BkView; t: TableView; send: (i: BkIntent) => void }) {
-  const settled = useSettled(), list = ranking(t), top = list[0].seat
+function End({ view, tb, send }: { view: BkView; tb: TableView; send: (i: BkIntent) => void }) {
+  const settled = useSettled(), list = ranking(tb), top = list[0].seat
   return (
     <>
-      <h2>{top === t.me ? 'You are the railway king' : `${t.chairs[top].name} is the railway king`}</h2>
+      <h2>{t(top === tb.me ? 'You are the railway king' : '{name} is the railway king', { name: tb.chairs[top].name })}</h2>
       <ul className="slips scores bk-result">
         {list.map(({ seat, worth, money }) => {
-          const c = t.chairs[seat], n = townsOf(net(t, seat)).length
+          const c = tb.chairs[seat], n = townsOf(net(tb, seat)).length
           return (
             <li key={seat} className="slip">
               <Token colour={COLOURS[seat]} />
               <span className="name">
                 {c.name}
-                {seat === t.me && <span className="you"> (you)</span>}
-                <small>{money} M, {n} {n === 1 ? 'town' : 'towns'}, {t.seats[seat].done} {t.seats[seat].done === 1 ? 'order' : 'orders'}, express {prizeOf(t, seat)}{'\u00a0'}M{c.id && view.wins[c.id] > 1 ? `, king ${view.wins[c.id]} times` : ''}</small>
+                {seat === tb.me && <span className="you"> ({t('you')})</span>}
+                <small>{[
+                  `${money} M`, t(n === 1 ? '{n} town' : '{n} towns', { n }), t(tb.seats[seat].done === 1 ? '{n} order' : '{n} orders', { n: tb.seats[seat].done }),
+                  t('express {marks}', { marks: marks(prizeOf(tb, seat)) }), c.id && view.wins[c.id] > 1 && t('king {n} times', { n: view.wins[c.id] }),
+                ].filter(Boolean).join(', ')}</small>
               </span>
               <span className="pts">{worth}</span>
             </li>
@@ -76,10 +82,10 @@ function End({ view, t, send }: { view: BkView; t: TableView; send: (i: BkIntent
       </ul>
       {isHost(view) ? (
         <div className="bk-buttons">
-          <button className="btn primary" disabled={!settled} onClick={() => send({ type: 'start' })}>Another game</button>
-          <button className="btn ghost small" disabled={!settled} onClick={() => send({ type: 'lobby' })}>Lobby</button>
+          <button className="btn primary" disabled={!settled} onClick={() => send({ type: 'start' })}>{t('Another game')}</button>
+          <button className="btn ghost small" disabled={!settled} onClick={() => send({ type: 'lobby' })}>{t('Lobby##button')}</button>
         </div>
-      ) : <p className="waiting">Waiting for {nameOf(view, view.hostId)}…</p>}
+      ) : <p className="waiting">{t('Waiting for {name}…', { name: nameOf(view, view.hostId) })}</p>}
     </>
   )
 }

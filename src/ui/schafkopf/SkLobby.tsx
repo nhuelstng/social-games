@@ -1,5 +1,7 @@
 import { SEATS, TARIFFS } from '../../game/schafkopf/schafkopf'
 import type { SkIntent, SkSettings, SkView } from '../../game/schafkopf/types'
+import { t } from '../../lang'
+import { LanguagePick } from '../../lang/Speaks'
 import { Token } from '../art'
 import { Share } from '../Lobby'
 
@@ -19,29 +21,29 @@ export function SkLobby({ view, send }: { view: SkView; send: (i: SkIntent) => v
     <div className="sk-lobby">
       <div className="sk-lobby-cols">
         <div>
-          <p className="label">Friends join with this code</p>
-          <div className="room-code" aria-label={`Room code ${view.code.split('').join(' ')}`}>
+          <p className="label">{t('Friends join with this code')}</p>
+          <div className="room-code" aria-label={t('Room code {code}', { code: view.code.split('').join(' ') })}>
             {view.code}
           </div>
           <Share code={view.code} game="schafkopf" />
 
-          <p className="label sk-seats-label">Seats, in playing order</p>
+          <p className="label sk-seats-label">{t('Seats, in playing order')}</p>
           <ol className="slips sk-seats">
             {view.players.map((p, i) => (
               <li key={p.id} className={`slip ${p.connected ? '' : 'offline'}`}>
                 <Token index={i} />
                 <span className="name">
                   {p.name}
-                  {p.id === view.me && <span className="you"> (you)</span>}
+                  {p.id === view.me && <span className="you"> ({t('you')})</span>}
                 </span>
-                <span className="meta">{p.id === view.hostId ? 'host' : !p.connected ? 'offline' : ''}</span>
+                <span className="meta">{p.id === view.hostId ? t('host') : !p.connected ? t('offline') : ''}</span>
                 {isHost && view.players.length > 1 && (
                   <span className="sk-seat-move">
-                    <button aria-label={`Move ${p.name} up`} disabled={i === 0} onClick={() => move(i, -1)}>
+                    <button aria-label={t('Move {name} up', { name: p.name })} disabled={i === 0} onClick={() => move(i, -1)}>
                       ↑
                     </button>
                     <button
-                      aria-label={`Move ${p.name} down`}
+                      aria-label={t('Move {name} down', { name: p.name })}
                       disabled={i === view.players.length - 1}
                       onClick={() => move(i, 1)}
                     >
@@ -50,7 +52,7 @@ export function SkLobby({ view, send }: { view: SkView; send: (i: SkIntent) => v
                   </span>
                 )}
                 {isHost && p.id !== view.me && (
-                  <button className="kick" aria-label={`Remove ${p.name}`} onClick={() => send({ type: 'kick', target: p.id })}>
+                  <button className="kick" aria-label={t('Remove {name}', { name: p.name })} onClick={() => send({ type: 'kick', target: p.id })}>
                     ×
                   </button>
                 )}
@@ -58,31 +60,34 @@ export function SkLobby({ view, send }: { view: SkView; send: (i: SkIntent) => v
             ))}
             {Array.from({ length: Math.max(0, missing) }, (_, i) => (
               <li key={`empty${i}`} className="slip empty">
-                free seat
+                {t('free seat')}
               </li>
             ))}
           </ol>
         </div>
 
-        <HouseRules view={view} send={send} editable={isHost} />
+        <div>
+          <HouseRules view={view} send={send} editable={isHost} />
+          <LanguagePick className="sk-lang" />
+        </div>
       </div>
 
       <div className="actions sk-actions">
         {isHost ? (
           <button className="btn primary" disabled={missing > 0 || offline > 0} onClick={() => send({ type: 'start' })}>
             {missing > 0
-              ? `Waiting for ${missing} more player${missing > 1 ? 's' : ''}`
+              ? missing > 1 ? t('Waiting for {n} more players', { n: missing }) : t('Waiting for 1 more player')
               : offline > 0
-                ? 'Someone is offline'
+                ? t('Someone is offline')
                 : view.handsPlayed
-                  ? 'Deal the next game'
-                  : 'Deal the cards'}
+                  ? t('Deal the next game')
+                  : t('Deal the cards')}
           </button>
         ) : (
           <p className="waiting">
             {missing > 0
-              ? `Waiting for ${missing} more player${missing > 1 ? 's' : ''}…`
-              : `Waiting for ${host?.name ?? 'the host'} to deal…`}
+              ? missing > 1 ? t('Waiting for {n} more players…', { n: missing }) : t('Waiting for 1 more player…')
+              : host ? t('Waiting for {name} to deal…', { name: host.name }) : t('Waiting for the host to deal…')}
           </p>
         )}
       </div>
@@ -114,23 +119,23 @@ function HouseRules({ view, send, editable }: { view: SkView; send: (i: SkIntent
   )
   return (
     <section className="settings sk-house">
-      <h3>House rules{editable ? '' : ' at this table'}</h3>
+      <h3>{t(editable ? 'House rules' : 'House rules at this table')}</h3>
       {choice<SkSettings['nobodyPlays']>(
-        'When nobody plays',
+        t('When nobody plays'),
         s.nobodyPlays,
         [
-          ['redeal', 'Throw in and redeal'],
-          ['ramsch', 'Play a Ramsch'],
+          ['redeal', t('Throw in and redeal')],
+          ['ramsch', t('Play a Ramsch')],
         ],
         (v) => set({ nobodyPlays: v }),
       )}
-      {choice<boolean>('Knocking (Klopfen)', s.klopfen, [[true, 'On'], [false, 'Off']], (v) => set({ klopfen: v }))}
-      {choice<boolean>('Kontra and Re', s.kontra, [[true, 'On'], [false, 'Off']], (v) => set({ kontra: v }))}
-      {choice<boolean>('Geier and Farbwenz', s.extraGames, [[false, 'Not played'], [true, 'Allowed']], (v) => set({ extraGames: v }))}
+      {choice<boolean>(t('Knocking (Klopfen)'), s.klopfen, [[true, t('On')], [false, t('Off')]], (v) => set({ klopfen: v }))}
+      {choice<boolean>(t('Kontra and Re'), s.kontra, [[true, t('On')], [false, t('Off')]], (v) => set({ kontra: v }))}
+      {choice<boolean>(t('Geier and Farbwenz'), s.extraGames, [[false, t('Not played')], [true, t('Allowed')]], (v) => set({ extraGames: v }))}
       {choice(
-        'Tariff (Sauspiel / Solo)',
+        t('Tariff (Sauspiel / Solo)'),
         s.tariff,
-        TARIFFS.map((t) => [t, `${t.base} / ${t.solo}`] as [SkSettings['tariff'], string]),
+        TARIFFS.map((x) => [x, `${x.base} / ${x.solo}`] as [SkSettings['tariff'], string]),
         (v) => set({ tariff: v }),
         (a, b) => a.base === b.base && a.solo === b.solo,
       )}

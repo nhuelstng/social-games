@@ -1,3 +1,5 @@
+import { listOf, t } from '../../lang'
+import { rich } from '../../lang/rich'
 import type { SeatIntent } from '../../game/party/party'
 import { type Chair, FACES, TARGETS, type WattenIntent, type WattenView } from '../../game/watten/game'
 import { Choice, isHost, nameOf, PartyLobby } from '../party/kit'
@@ -22,14 +24,14 @@ export default function WattenRoom(props: GameRoomProps) {
       backdrop={(v) =>
         !playing(v) && <div className="wt-sky" aria-hidden><Leaves /><Garland /></div>
       }
-      where={(v) => v.table && (v.table.over !== null ? 'the end' : `deal ${v.table.no}`)}
+      where={(v) => v.table && (v.table.over !== null ? t('the end') : t('deal {n}', { n: v.table.no }))}
       art={<Company className="wt-searching" />}
       rules={<Rules />}
     >
       {(s) => {
-        const t = s.view.table
-        if (!t) return <Lobby {...s} />
-        return t.over !== null ? <End key={t.n} {...s} /> : <Table key={t.n} {...s} t={t} />
+        const tb = s.view.table
+        if (!tb) return <Lobby {...s} />
+        return tb.over !== null ? <End key={tb.n} {...s} /> : <Table key={tb.n} {...s} tb={tb} />
       }}
     </PartyRoom>
   )
@@ -39,19 +41,19 @@ function Lobby({ view, send }: Screen) {
   const host = isHost(view), set = (settings: Partial<WattenView['settings']>) => send({ type: 'settings', settings })
   const people = view.players.length
   return (
-    <PartyLobby view={view} min={1} send={send} start="Deal the cards">
-      <p className="label">Who plays with whom</p>
+    <PartyLobby view={view} min={1} send={send} start={t('Deal the cards')}>
+      <p className="label">{t('Who plays with whom')}</p>
       <Places view={view} send={send} />
       <p className="wt-hint">
-        Partners sit opposite each other. Tap a place to sit there{people > 1 ? ', whoever has it moves to yours' : ''}. Tap yourself for another face.
+        {t(people > 1 ? 'Partners sit opposite each other. Tap a place to sit there, whoever has it moves to yours. Tap yourself for another face.' : 'Partners sit opposite each other. Tap a place to sit there. Tap yourself for another face.')}
       </p>
-      <Choice label="A match goes to" value={view.settings.target} disabled={!host} onPick={(target) => set({ target })} options={TARGETS.map((x) => [x, x === 11 ? '11 points' : '15, longer'] as const)} />
+      <Choice label={t('A match goes to')} value={view.settings.target} disabled={!host} onPick={(target) => set({ target })} options={TARGETS.map((x) => [x, t(x === 11 ? '11 points' : '15, longer')] as const)} />
       <Choice
-        label="Asking for new cards before the call"
+        label={t('Asking for new cards before the call')}
         value={view.settings.fresh}
         disabled={!host}
         onPick={(fresh) => set({ fresh })}
-        options={[[false, 'no'], [true, 'allowed (Schönere)']] as const}
+        options={[[false, t('no')], [true, t('allowed (Schönere)')]] as const}
       />
     </PartyLobby>
   )
@@ -71,10 +73,10 @@ function Places({ view, send }: Pick<Screen, 'view' | 'send'>) {
         // You sit at the bottom, as you will during the game.
         const pos = mine < 0 ? seat : (seat - mine + 4) % 4
         return (
-          <button key={seat} className={`wt-place p${pos} t${pos % 2}`} onClick={() => (seat === mine ? next() : send({ type: 'sit', seat }))} aria-label={seat === mine ? 'You. Change your face' : `Sit down in the place of ${c.name}`}>
+          <button key={seat} className={`wt-place p${pos} t${pos % 2}`} onClick={() => (seat === mine ? next() : send({ type: 'sit', seat }))} aria-label={seat === mine ? t('You. Change your face') : t('Sit down in the place of {name}', { name: c.name })}>
             <Face face={c.face} size={62} />
-            <b>{seat === mine ? 'You' : c.name}</b>
-            <small>{c.id ? (pos === 2 ? 'your partner' : pos ? 'against you' : 'change face') : 'computer'}</small>
+            <b>{seat === mine ? t('You') : c.name}</b>
+            <small>{c.id ? t(pos === 2 ? 'your partner' : pos ? 'against you' : 'change face') : t('computer')}</small>
           </button>
         )
       })}
@@ -83,20 +85,20 @@ function Places({ view, send }: Pick<Screen, 'view' | 'send'>) {
 }
 
 function End({ view, send }: Screen) {
-  const t = view.table!, host = isHost(view), settled = useSettled()
-  const side = t.me === null ? null : t.me % 2, won = t.over!
-  const names = (team: number) => t.chairs.filter((_, i) => i % 2 === team)
-  const title = side === null ? `${names(won).map((c) => c.name).join(' and ')} win` : won === side ? 'The match is yours' : 'You get the Bummerl'
-  const clean = t.scores[1 - won] === 0
+  const tb = view.table!, host = isHost(view), settled = useSettled()
+  const side = tb.me === null ? null : tb.me % 2, won = tb.over!
+  const names = (team: number) => tb.chairs.filter((_, i) => i % 2 === team)
+  const title = side === null ? t('{names} win', { names: listOf(names(won).map((c) => c.name), t('Someone')) }) : t(won === side ? 'The match is yours' : 'You get the Bummerl')
+  const clean = tb.scores[1 - won] === 0
   const group = (team: number, glad: boolean) => (
     <div className={`wt-pair ${glad ? 'glad' : 'sad'}`}>
       {names(team).map((c: Chair) => (
         <figure key={c.face}>
           <Face face={c.face} mood={glad ? 'glad' : 'sad'} />
-          <figcaption>{c.id === view.me ? 'You' : c.name}</figcaption>
+          <figcaption>{c.id === view.me ? t('You') : c.name}</figcaption>
         </figure>
       ))}
-      {!glad && <span className="wt-bummerl" role="img" aria-label="the Bummerl, a black ball for the losers" />}
+      {!glad && <span className="wt-bummerl" role="img" aria-label={t('the Bummerl, a black ball for the losers')} />}
     </div>
   )
   const champs = view.players.filter((p) => view.wins[p.id])
@@ -105,25 +107,28 @@ function End({ view, send }: Screen) {
       <div className="content wt-end">
         <h2>{title}</h2>
         <p className="wt-final">
-          <b>{t.scores[won]}</b> to <b>{t.scores[1 - won]}</b>
-          {clean ? ', and not a single point for the others.' : side !== null && won !== side ? '. The Bummerl is the black ball chalked up for whoever loses.' : ' in '}
-          {!clean && (side === null || won === side) && `${t.slate.length} deals.`}
+          {rich(
+            clean ? '<b>{won}</b> to <b>{lost}</b>, and not a single point for the others.'
+            : side !== null && won !== side ? '<b>{won}</b> to <b>{lost}</b>. The Bummerl is the black ball chalked up for whoever loses.'
+            : '<b>{won}</b> to <b>{lost}</b> in {n} deals.',
+            { won: tb.scores[won], lost: tb.scores[1 - won], n: tb.slate.length },
+          )}
         </p>
         <div className="wt-stage">
           {group(won, true)}
           {group(1 - won, false)}
         </div>
-        <Slate t={t} />
-        {champs.length > 0 && <p className="wt-hint">Matches won: {champs.map((p) => `${p.name} ${view.wins[p.id]}`).join(', ')}</p>}
+        <Slate tb={tb} />
+        {champs.length > 0 && <p className="wt-hint">{t('Matches won: {list}', { list: champs.map((p) => `${p.name} ${view.wins[p.id]}`).join(', ') })}</p>}
       </div>
       <div className="actions">
         {host ? (
           <>
-            <button className="btn primary" disabled={!settled} onClick={() => send({ type: 'start' })}>Revenge</button>
-            <button className="btn ghost" disabled={!settled} onClick={() => send({ type: 'lobby' })}>Back to the lobby</button>
+            <button className="btn primary" disabled={!settled} onClick={() => send({ type: 'start' })}>{t('Revenge')}</button>
+            <button className="btn ghost" disabled={!settled} onClick={() => send({ type: 'lobby' })}>{t('Back to the lobby')}</button>
           </>
         ) : (
-          <p className="waiting">Waiting for {nameOf(view, view.hostId)}…</p>
+          <p className="waiting">{t('Waiting for {name}…', { name: nameOf(view, view.hostId) })}</p>
         )}
       </div>
     </>

@@ -2,9 +2,11 @@
 // touched. They answer at once on this phone; the host only hears the result
 // (`onUse`): a slider when it's let go, a dial when it has come to rest.
 import { type CSSProperties, type KeyboardEvent, memo, type PointerEvent, type ReactNode, useEffect, useRef, useState } from 'react'
-import { type Ctl, ctlOf } from '../../game/kuchlchaos/controls'
+import { capText, type Ctl, ctlOf, stepText } from '../../game/kuchlchaos/controls'
+import { t } from '../../lang'
 import { Pic } from './pics'
 import { buzz, play } from './sound'
+import { useTongue } from './words'
 
 const HOLD_MS = 1_200
 /** A dial or the arrow keys: this long without another step and it counts. */
@@ -14,6 +16,13 @@ interface ThingProps {
   c: Ctl
   v: number
   onUse: (v: number) => void
+}
+
+/** What is written on it, in the language of the kitchen. */
+type Words = ReturnType<typeof useWords>
+function useWords(c: Ctl) {
+  const { sung } = useTongue()
+  return { name: sung(c.name), cap: sung(capText(c)), steps: c.steps.map((_, i) => sung(stepText(c, i))) }
 }
 
 const TONES = ['#8cc4e8', '#a5d6a0', '#f7bfae', '#ffd76a'] as const
@@ -37,41 +46,43 @@ const press = (fn: () => void) => ({
 })
 
 function PushButton({ c, onUse }: ThingProps) {
+  const { name, cap } = useWords(c)
   const [down, setDown] = useState(0)
   useEffect(() => {
-    const t = setTimeout(() => setDown(0), 170)
-    return () => clearTimeout(t)
+    const timer = setTimeout(() => setDown(0), 170)
+    return () => clearTimeout(timer)
   }, [down])
   return (
     <button
       className={`kc-push ${down ? 'down' : ''}`}
-      aria-label={`${c.cap}: ${c.name}`}
+      aria-label={`${cap}: ${name}`}
       {...press(() => (setDown((n) => n + 1), play('click'), buzz(12), onUse(0)))}
     >
       <span className="dome">
         <Pic name={c.pic} />
       </span>
-      <b>{c.cap}</b>
+      <b>{cap}</b>
     </button>
   )
 }
 
 function Switch({ c, v, onUse }: ThingProps) {
+  const { name, steps } = useWords(c)
   return (
     <button
       className={`kc-switch ${v ? 'on' : ''}`}
       role="switch"
       aria-checked={v === 1}
-      aria-label={`${c.name}: ${c.steps[v]}`}
+      aria-label={`${name}: ${steps[v]}`}
       {...press(() => (play('click'), buzz(12), onUse(v ? 0 : 1)))}
     >
-      <span className="side">{c.steps[0]}</span>
+      <span className="side">{steps[0]}</span>
       <span className="slot">
         <span className="lever">
           <Pic name={c.pic} />
         </span>
       </span>
-      <span className="side">{c.steps[1]}</span>
+      <span className="side">{steps[1]}</span>
     </button>
   )
 }
@@ -115,11 +126,12 @@ function useDraft(v: number, steps: number, onUse: (v: number) => void) {
   return { shown, move, commit, rest, keys }
 }
 
-const setting = (c: Ctl, v: number) => ({
-  role: 'slider', tabIndex: 0, 'aria-label': c.name, 'aria-valuemin': 0, 'aria-valuemax': c.steps.length - 1, 'aria-valuenow': v, 'aria-valuetext': c.steps[v],
+const setting = ({ name, steps }: Words, v: number) => ({
+  role: 'slider', tabIndex: 0, 'aria-label': name, 'aria-valuemin': 0, 'aria-valuemax': steps.length - 1, 'aria-valuenow': v, 'aria-valuetext': steps[v],
 })
 
 function Slider({ c, v, onUse }: ThingProps) {
+  const words = useWords(c)
   const last = c.steps.length - 1
   const { shown, move, commit, keys } = useDraft(v, last + 1, onUse)
   const track = useRef<HTMLDivElement>(null)
@@ -130,7 +142,7 @@ function Slider({ c, v, onUse }: ThingProps) {
   return (
     <div
       className="kc-slider"
-      {...setting(c, shown)}
+      {...setting(words, shown)}
       onKeyDown={keys}
       onPointerDown={(e) => (e.currentTarget.setPointerCapture(e.pointerId), at(e))}
       onPointerMove={(e) => e.currentTarget.hasPointerCapture(e.pointerId) && at(e)}
@@ -158,11 +170,12 @@ function Slider({ c, v, onUse }: ThingProps) {
 }
 
 function Dial({ c, v, onUse }: ThingProps) {
+  const words = useWords(c)
   const n = c.steps.length
   const { shown, move, commit, rest, keys } = useDraft(v, n, onUse)
   const knob = useRef<HTMLDivElement>(null)
   const hand = useRef<{ x: number; y: number; turned: boolean } | null>(null)
-  const words = c.steps.some((x) => x.length > 2)
+  const spelt = c.steps.some((x) => x.length > 2)
   const angle = (i: number) => -130 + (260 * i) / (n - 1)
   const nearest = (e: PointerEvent) => {
     const r = knob.current!.getBoundingClientRect()
@@ -175,8 +188,8 @@ function Dial({ c, v, onUse }: ThingProps) {
   }
   return (
     <div
-      className={`kc-dial ${words ? 'words' : ''}`}
-      {...setting(c, shown)}
+      className={`kc-dial ${spelt ? 'words' : ''}`}
+      {...setting(words, shown)}
       onKeyDown={keys}
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture(e.pointerId)
@@ -195,10 +208,10 @@ function Dial({ c, v, onUse }: ThingProps) {
         if (!h) return
         if (h.turned) return commit()
         // A tap: on a setting goes there, on the knob one further.
-        const word = words && document.elementsFromPoint(e.clientX, e.clientY).find((x) => x instanceof HTMLElement && x.dataset.step)
+        const word = spelt && document.elementsFromPoint(e.clientX, e.clientY).find((x) => x instanceof HTMLElement && x.dataset.step)
         const { step, far } = nearest(e)
         if (word) return move(Number((word as HTMLElement).dataset.step)), commit()
-        if (!words && far > 1.02) return move(step), commit()
+        if (!spelt && far > 1.02) return move(step), commit()
         move((shown + 1) % n)
         rest()
       }}
@@ -209,7 +222,7 @@ function Dial({ c, v, onUse }: ThingProps) {
           <i />
         </div>
         {c.steps.map((x, i) =>
-          words ? (
+          spelt ? (
             <em key={x} className={i === shown ? 'on' : ''} style={{ '--a': `${angle(i)}deg` } as CSSProperties} />
           ) : (
             <span key={x} className={i === shown ? 'on' : ''} style={{ '--a': `${angle(i)}deg` } as CSSProperties}>
@@ -218,9 +231,9 @@ function Dial({ c, v, onUse }: ThingProps) {
           ),
         )}
       </div>
-      {words && (
+      {spelt && (
         <div className="list">
-          {c.steps.map((x, i) => (
+          {words.steps.map((x, i) => (
             <span key={x} data-step={i} className={i === shown ? 'on' : ''}>
               {x}
             </span>
@@ -232,6 +245,7 @@ function Dial({ c, v, onUse }: ThingProps) {
 }
 
 function Hold({ c, onUse }: ThingProps) {
+  const { name, cap } = useWords(c)
   const [on, setOn] = useState<'no' | 'yes' | 'done'>('no')
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const use = useRef(onUse)
@@ -252,7 +266,7 @@ function Hold({ c, onUse }: ThingProps) {
   return (
     <button
       className={`kc-hold ${on}`}
-      aria-label={`Hold down to ${c.cap.toLowerCase()}: ${c.name}`}
+      aria-label={t('Hold down to {cap}: {name}', { cap: cap.toLowerCase(), name })}
       onPointerDown={(e) => (e.currentTarget.setPointerCapture(e.pointerId), start())}
       onPointerUp={stop}
       onPointerCancel={stop}
@@ -268,13 +282,14 @@ function Hold({ c, onUse }: ThingProps) {
         </svg>
         <Pic name={c.pic} />
       </span>
-      <b>{c.cap}</b>
-      <small>hold down</small>
+      <b>{cap}</b>
+      <small>{t('hold down')}</small>
     </button>
   )
 }
 
 function Tap({ c, onUse }: ThingProps) {
+  const { name, cap } = useWords(c)
   const [n, setN] = useState(0)
   const count = useRef(0)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
@@ -291,12 +306,12 @@ function Tap({ c, onUse }: ThingProps) {
     timer.current = setTimeout(() => set(0), done ? 400 : 1_600)
   }
   return (
-    <button className="kc-tap" aria-label={`${c.cap}: ${c.name}, tap ${c.times} times`} {...press(hit)}>
+    <button className="kc-tap" aria-label={t('{cap}: {name}, tap {n} times', { cap, name, n: c.times })} {...press(hit)}>
       <span className="lump" key={n} data-n={n}>
         <Pic name={c.pic} />
       </span>
       <b>
-        {c.cap} <span className="times">×{c.times}</span>
+        {cap} <span className="times">×{c.times}</span>
       </b>
       <span className="pips">
         {Array.from({ length: c.times }, (_, i) => (
@@ -309,6 +324,7 @@ function Tap({ c, onUse }: ThingProps) {
 
 /** Swipe (left to right) and pull (downwards). */
 function Drag({ c, onUse }: ThingProps) {
+  const { name, cap } = useWords(c)
   const down = c.kind === 'pull'
   const [f, setF] = useState(0)
   const [free, setFree] = useState(true)
@@ -320,7 +336,7 @@ function Drag({ c, onUse }: ThingProps) {
   return (
     <button
       className={`kc-drag ${down ? 'pull' : 'swipe'} ${free ? 'free' : ''}`}
-      aria-label={`${c.cap}: ${c.name}`}
+      aria-label={`${cap}: ${name}`}
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture(e.pointerId)
         const r = e.currentTarget.querySelector('.way')!.getBoundingClientRect()
@@ -356,7 +372,7 @@ function Drag({ c, onUse }: ThingProps) {
           <Pic name={c.pic} />
         </span>
       </span>
-      <b>{c.cap}</b>
+      <b>{cap}</b>
     </button>
   )
 }
@@ -379,6 +395,7 @@ interface PlateProps {
 export const Plate = memo(function Plate({ id, name, v, wide, verdict, onUse }: PlateProps) {
   const c = ctlOf(name)
   const Thing = KINDS[c.kind]
+  const { tongue, sung } = useTongue()
   return (
     <section
       className={`kc-plate is-${c.kind} ${wide ? 'wide' : ''}`}
@@ -386,11 +403,11 @@ export const Plate = memo(function Plate({ id, name, v, wide, verdict, onUse }: 
       data-ctl={id}
       data-key={c.key}
     >
-      <h3>{c.name}</h3>
+      <h3 lang={tongue}>{sung(c.name)}</h3>
       <Thing c={c} v={v} onUse={(x) => onUse(id, x)} />
       {verdict && (
         <span key={verdict.n} className={`kc-verdict ${verdict.ok ? 'ok' : 'no'}`} role="status">
-          {verdict.ok ? 'Done!' : 'Nobody asked!'}
+          {t(verdict.ok ? 'Done!' : 'Nobody asked!')}
         </span>
       )}
     </section>

@@ -1,5 +1,6 @@
 // A Bierfuizl: the round cardboard mat under the glass. Every game in the menu is one,
 // printed like a brewery's, with the name around the top and who it is for around the bottom.
+import { t } from '../lang'
 import type { GameInfo } from './games'
 
 /** Someone has already had a drink on some of them: where the glass stood. */
@@ -29,7 +30,7 @@ export function Fuizl({ game: g, nth, onPlay }: { game: GameInfo; nth: number; o
             <textPath href={`#fz-top-${g.id}`} startOffset="50%">{g.name}</textPath>
           </text>
           <text className="fz-seats">
-            <textPath href={`#fz-low-${g.id}`} startOffset="50%">{seats(g.players)} players</textPath>
+            <textPath href={`#fz-low-${g.id}`} startOffset="50%">{t('{n} players', { n: seats(g.players) })}</textPath>
           </text>
           {[20.5, 179.5].map((x) => <path key={x} d={`M${x} 109l5 8-5 8-5-8z`} fill="#f7efdb" />)}
           {stain && (
@@ -41,7 +42,7 @@ export function Fuizl({ game: g, nth, onPlay }: { game: GameInfo; nth: number; o
         </svg>
         <span className="fz-art" aria-hidden dangerouslySetInnerHTML={{ __html: g.icon }} />
       </span>
-      <span className="fz-short" id={`fz-${g.id}`}>{g.short}</span>
+      <span className="fz-short" id={`fz-${g.id}`}>{t(g.short)}</span>
     </button>
   )
 }

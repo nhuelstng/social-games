@@ -1,4 +1,6 @@
 import { type PointerEvent as RPointer, type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
+import { t } from '../../lang'
+import { rich } from '../../lang/rich'
 import { type EsIntent, type EsView, type Match, seatOf, sum } from '../../game/eisstock/game'
 import { type Bang, distance, standing, TAN } from '../../game/eisstock/ice'
 import { rinkOf } from '../../game/eisstock/rinks'
@@ -143,9 +145,9 @@ export function IceView({ view, m, now, offset, send, rt, host, children }: Prop
     const back = Math.max(...g.dots.map((d) => d.y)) - g.from.y
     drop()
     if (f) letGo(f)
-    else if (back < PULL.min) setHint('Pull back first, then flick forward.')
-    else if (end.y < g.from.y + back - 30) setHint('Too slow to let go. Give it a flick.')
-    else setHint('Put back down. To let go, flick forward.')
+    else if (back < PULL.min) setHint(t('Pull back first, then flick forward.'))
+    else if (end.y < g.from.y + back - 30) setHint(t('Too slow to let go. Give it a flick.'))
+    else setHint(t('Put back down. To let go, flick forward.'))
   }
   const lift = (e: RPointer) => {
     const g = drag.current
@@ -159,7 +161,7 @@ export function IceView({ view, m, now, offset, send, rt, host, children }: Prop
     if (!canSweep || Math.hypot(d.x - g.from.x, d.y - g.from.y) > 14) return
     const p = scene.current?.pick(d.x, d.y)
     if (p && Math.abs(p.x) <= rink.half && p.y >= 2 && p.y <= rink.end) send({ type: 'sweep', n: m.turn.n, x: p.x, y: p.y })
-    else setHint('Sweep on the ice, between the edges.')
+    else setHint(t('Sweep on the ice, between the edges.'))
   }
   // Without a pointer: arrows aim, Q and E spin, space swings.
   useEffect(() => {
@@ -177,7 +179,7 @@ export function IceView({ view, m, now, offset, send, rt, host, children }: Prop
       if (e.key === 'e') k.w = Math.min(1000, k.w + 250)
       if (e.key === ' ' && !e.repeat) k.from = performance.now()
       aim.current = { a: k.a, p: k.p }
-      setHint(k.w ? `Spin ${k.w < 0 ? 'left' : 'right'}, ${Math.abs(k.w) / 10}%` : 'Hold space, and let go when the line is where you want it.')
+      setHint(k.w ? t(k.w < 0 ? 'Spin left, {n}%' : 'Spin right, {n}%', { n: Math.abs(k.w) / 10 }) : t('Hold space, and let go when the line is where you want it.'))
     }
     const let_ = (e: KeyboardEvent) => {
       const k = keys.current
@@ -212,13 +214,13 @@ export function IceView({ view, m, now, offset, send, rt, host, children }: Prop
     const slideOf = { mine: false }
     window.__es = { busy: () => run.current.busy, fps: () => fps, lay: () => run.current.things(), cost: () => s?.cost ?? null }
 
-    const loop = (t: number) => {
+    const loop = (time: number) => {
       raf = requestAnimationFrame(loop)
       const { m, offset, me } = live.current, r = run.current
       // Behind the final score a few pictures a second are plenty.
-      if (m.stage === 'over' && !r.busy && t - before < 45) return
-      const dt = Math.min(0.5, Math.max(0, (t - before) / 1000))
-      before = t
+      if (m.stage === 'over' && !r.busy && time - before < 45) return
+      const dt = Math.min(0.5, Math.max(0, (time - before) / 1000))
+      before = time
       if (dt) fps += (1 / dt - fps) * 0.05
       const bangs = r.update(dt, Date.now() + offset), things = r.things(), own = r.thrown
       if (r.moving && !wasMoving) {
@@ -249,12 +251,12 @@ export function IceView({ view, m, now, offset, send, rt, host, children }: Prop
         hush()
         const { lay } = r, stock = lay.stocks.find((x) => x.id === own!.id), st = standing(lay, m.sides), side = own!.side
         const duck = knocks.some((k) => k.k === 'hit' && (k.a === 'duck' || k.b === 'duck')), d = stock ? distance(stock, lay.daube) : null
-        const text = !stock ? 'Into the snow' : st.order[0]?.stock.id === stock.id ? `Best now: ${far(d!)}` : `${far(d!)} away`
-        say.current(duck ? `${text}. Sorry, duck.` : text)
+        const text = !stock ? t('Into the snow') : t(st.order[0]?.stock.id === stock.id ? 'Best now: {far}' : '{far} away', { far: far(d!) })
+        say.current(duck ? `${text}. ${t('Sorry, duck.')}` : text)
         const good = st.best === side && st.order[0].d < 0.9
         play(good ? 'yay' : 'ooh')
         if (good) s?.hooray()
-        if (slideOf.mine) setLast((l) => (l ? keep({ ...l, far: stock ? `${far(d!)} away` : 'into the snow' }) : l))
+        if (slideOf.mine) setLast((l) => (l ? keep({ ...l, far: stock ? t('{far} away', { far: far(d!) }) : t('into the snow') }) : l))
       }
       wasMoving = r.moving
       if (r.busy !== wasBusy) setBusy((wasBusy = r.busy))
@@ -358,13 +360,13 @@ export function IceView({ view, m, now, offset, send, rt, host, children }: Prop
       <div className={`es-touch ${myTurn ? 'mine' : canSweep ? 'sweep' : ''}`} onPointerDown={down} onPointerMove={move} onPointerUp={lift} onPointerCancel={drop} data-testid="ice" />
       <div className={`es-hud ${flat ? 'flat' : ''} ${count ? 'counting' : ''}`}>
         <Board m={m} busy={busy} />
-        <canvas ref={map} className="es-map" role="img" aria-label="The house from above" />
+        <canvas ref={map} className="es-map" role="img" aria-label={t('The house from above')} />
         <div className="es-side">
-          <button className="es-round" aria-label={quiet ? 'Sound on' : 'Sound off'} onClick={() => (setMuted(!quiet), setQuiet(!quiet))}>
+          <button className="es-round" aria-label={t(quiet ? 'Sound on' : 'Sound off')} onClick={() => (setMuted(!quiet), setQuiet(!quiet))}>
             <Horn off={quiet} />
           </button>
           {rink.wind > 0 && !count && <Wind w={busy ? (run.current.last?.wind ?? 0) : m.turn.wind} />}
-          {host && <button className="es-end" onClick={() => setEnding(true)}>End game</button>}
+          {host && <button className="es-end" onClick={() => setEnding(true)}>{t('End game')}</button>}
         </div>
         {toast?.text && !count && <p key={toast.n} className="es-toast" role="status">{toast.text}</p>}
         <div className="es-bubbles" aria-live="polite">
@@ -380,20 +382,20 @@ export function IceView({ view, m, now, offset, send, rt, host, children }: Prop
             <div className="es-say">
               <i className="es-dot" style={{ background: SIDES[(sliding ?? up).side].c }} />
               <div>
-                <h2>{sliding ? (mineRolls ? (byHand ? 'There it goes' : 'Time’s up, it slipped') : `${sliding.name}’s throw`) : up.id === view.me ? 'Your throw' : `${up.name} aims`}</h2>
-                <p>{rolling ? (me < 0 ? 'You’re watching.' : 'Let’s see.') : myTurn ? (hint || (matchMedia('(hover: hover)').matches ? 'Hold the mouse, pull back to aim, flick forward.' : 'Pull back to aim, then flick forward.'))
-                  : me < 0 ? (m.mode === 'teams' || m.seats.some((x) => !x.id) ? 'You’re in from the next end.' : 'You’re in from the next game.')
-                  : swept ? 'Swept. It runs faster there.' : hint || 'Got a broom? Tap the ice: faster there, for this throw.'}</p>
+                <h2>{sliding ? (mineRolls ? t(byHand ? 'There it goes' : 'Time’s up, it slipped') : t('{name}’s throw', { name: sliding.name })) : up.id === view.me ? t('Your throw') : t('{name} aims', { name: up.name })}</h2>
+                <p>{rolling ? t(me < 0 ? 'You’re watching.' : 'Let’s see.') : myTurn ? (hint || t(matchMedia('(hover: hover)').matches ? 'Hold the mouse, pull back to aim, flick forward.' : 'Pull back to aim, then flick forward.'))
+                  : me < 0 ? t(m.mode === 'teams' || m.seats.some((x) => !x.id) ? 'You’re in from the next end.' : 'You’re in from the next game.')
+                  : swept ? t('Swept. It runs faster there.') : hint || t('Got a broom? Tap the ice: faster there, for this throw.')}</p>
               </div>
-              {!rolling && <span className={`es-clock ${left <= 5 ? 'hurry' : ''}`} role="timer" aria-label={`${Math.max(0, left)} seconds left`}>{Math.max(0, left)}</span>}
+              {!rolling && <span className={`es-clock ${left <= 5 ? 'hurry' : ''}`} role="timer" aria-label={t('{n} seconds left', { n: Math.max(0, left) })}>{Math.max(0, left)}</span>}
             </div>
             {(myTurn || (mineRolls && byHand)) && last ? <LastFlick f={last} /> : me >= 0 && !myTurn && (
               <div className="es-shouts">
-                {SHOUTS.map((s, k) => <button key={s.text} title={s.means} onClick={() => send({ type: 'shout', k })}>{s.text}</button>)}
+                {SHOUTS.map((s, k) => <button key={s.text} title={t(s.means)} onClick={() => send({ type: 'shout', k })}>{s.text}</button>)}
               </div>
             )}
             {isHost(view) && !rolling && up.id !== null && up.id !== view.me && left < m.clock - 8 && (
-              <button className="es-skip" onClick={() => send({ type: 'skip' })}>Throw for {up.name}</button>
+              <button className="es-skip" onClick={() => send({ type: 'skip' })}>{t('Throw for {name}', { name: up.name })}</button>
             )}
           </>
         )}
@@ -401,10 +403,10 @@ export function IceView({ view, m, now, offset, send, rt, host, children }: Prop
       {ending && (
         <div className="sheet-backdrop" onClick={() => setEnding(false)}>
           <div className="sheet" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
-            <h3>End this game?</h3>
-            <p>Everybody goes back to the lobby, and the points are gone.</p>
-            <button className="btn primary" onClick={() => send({ type: 'lobby' })}>Back to the lobby</button>
-            <button className="btn ghost" onClick={() => setEnding(false)}>Play on</button>
+            <h3>{t('End this game?')}</h3>
+            <p>{t('Everybody goes back to the lobby, and the points are gone.')}</p>
+            <button className="btn primary" onClick={() => send({ type: 'lobby' })}>{t('Back to the lobby')}</button>
+            <button className="btn ghost" onClick={() => setEnding(false)}>{t('Play on')}</button>
           </div>
         </div>
       )}
@@ -439,11 +441,11 @@ function Board({ m, busy }: { m: Match; busy: boolean }) {
         <div key={i} className={`es-team ${m.stage === 'aim' && !busy && upSide === i ? 'up' : ''}`} style={{ '--c': SIDES[i].c, '--ink': SIDES[i].ink } as React.CSSProperties}>
           <span className="es-name">{sideName(m, i)}</span>
           <b>{p}</b>
-          <span className="es-left" aria-label={`${m.left[i]} Stöcke left`}>{Array.from({ length: m.each }, (_, k) => <i key={k} className={k < m.left[i] ? 'on' : ''} />)}</span>
-          {lay.best === i && m.stage !== 'count' && <span className="es-best">best</span>}
+          <span className="es-left" aria-label={t('{n} Stöcke left', { n: m.left[i] })}>{Array.from({ length: m.each }, (_, k) => <i key={k} className={k < m.left[i] ? 'on' : ''} />)}</span>
+          {lay.best === i && m.stage !== 'count' && <span className="es-best">{t('best')}</span>}
         </div>
       ))}
-      <span className="es-nth">{m.end > m.ends ? 'Tie-break' : <>End <b>{Math.min(m.end, m.ends)}/{m.ends}</b></>}</span>
+      <span className="es-nth">{m.end > m.ends ? t('Tie-break') : rich('End <b>{n}/{all}</b>', { n: m.end, all: m.ends })}</span>
     </div>
   )
 }
@@ -453,25 +455,26 @@ function Count({ m, left, view, send }: { m: Match; left: number; view: EsView; 
   const total = sum(m), level = last && total.filter((x) => x === Math.max(...total)).length > 1 && m.end === m.ends
   return (
     <div className="es-count">
-      <h2>{points[best] ? <><i className="es-dot" style={{ background: SIDES[best].c }} />{name}: {points[best]} points</> : 'Nobody in the house'}</h2>
+      <h2>{points[best] ? <><i className="es-dot" style={{ background: SIDES[best].c }} />{t('{name}: {n} points', { name, n: points[best] })}</> : t('Nobody in the house')}</h2>
       <p>
-        {points[best] ? `3 for the nearest, ${far(st.order[0].d)} away${points[best] > 3 ? `, and 2 for each other one before the next colour` : ''}.` : 'No points in this end.'}
-        {points.map((p, i) => (p === 1 && i !== best ? ` 1 for ${sideName(m, i)}.` : ''))}
-        {level && ' All square: one more end decides.'}
+        {points[best] ? t(points[best] > 3 ? '3 for the nearest, {far} away, and 2 for each other one before the next colour.' : '3 for the nearest, {far} away.', { far: far(st.order[0].d) }) : t('No points in this end.')}
+        {points.map((p, i) => (p === 1 && i !== best ? ` ${t('1 for {name}.', { name: sideName(m, i) })}` : ''))}
+        {level && ` ${t('All square: one more end decides.')}`}
       </p>
-      {isHost(view) ? <button className="btn primary small" onClick={() => send({ type: 'skip' })}>{last && !level ? 'And the winner is' : 'Next end'} ({Math.max(0, left)})</button>
-        : <p className="waiting">{last && !level ? 'The result' : 'Next end'} in {Math.max(0, left)}…</p>}
+      {isHost(view) ? <button className="btn primary small" onClick={() => send({ type: 'skip' })}>{t(last && !level ? 'And the winner is ({n})' : 'Next end ({n})', { n: Math.max(0, left) })}</button>
+        : <p className="waiting">{t(last && !level ? 'The result in {n}…' : 'Next end in {n}…', { n: Math.max(0, left) })}</p>}
     </div>
   )
 }
 
 /** What the thumb did last time and what came of it. */
 function LastFlick({ f }: { f: Flick & { far: string } }) {
-  const words = f.tempo < -0.45 ? 'gentle' : f.tempo < 0.25 ? 'calm' : f.tempo < 0.7 ? 'brisk' : 'wild', spin = Math.abs(f.spin) < 0.05 ? 'straight' : `${Math.abs(f.spin) > 0.6 ? 'a lot of' : 'some'} spin ${f.spin < 0 ? 'left' : 'right'}`
+  const words = t(f.tempo < -0.45 ? 'gentle' : f.tempo < 0.25 ? 'calm##flick' : f.tempo < 0.7 ? 'brisk' : 'wild'), lots = Math.abs(f.spin) > 0.6
+  const spin = t(Math.abs(f.spin) < 0.05 ? 'straight' : f.spin < 0 ? (lots ? 'a lot of spin left' : 'some spin left') : lots ? 'a lot of spin right' : 'some spin right')
   return (
-    <div className="es-flick" aria-label={`Your last flick: ${words}, ${spin}`}>
+    <div className="es-flick" aria-label={t('Your last flick: {how}', { how: `${words}, ${spin}` })}>
       <span className="es-gauge"><i style={{ left: `${50 + f.tempo * 46}%` }} /></span>
-      <span>{f.far ? 'Last flick' : 'Flick'}: <b>{words}</b>, {spin}{f.far && <>, <b>{f.far}</b></>}</span>
+      <span>{t(f.far ? 'Last flick' : 'Flick')}: <b>{words}</b>, {spin}{f.far && <>, <b>{f.far}</b></>}</span>
     </div>
   )
 }
@@ -484,9 +487,9 @@ function Horn({ off }: { off: boolean }) {
   )
 }
 function Wind({ w }: { w: number }) {
-  const s = Math.abs(w), words = s < 12 ? 'calm' : s < 45 ? 'breeze' : s < 78 ? 'wind' : 'storm'
+  const s = Math.abs(w), words = t(s < 12 ? 'calm##no wind' : s < 45 ? 'breeze' : s < 78 ? 'wind' : 'storm')
   return (
-    <div className="es-wind" aria-label={`Wind: ${words}${s < 12 ? '' : w < 0 ? ' to the left' : ' to the right'}`}>
+    <div className="es-wind" aria-label={t(s < 12 ? 'Wind: {how}' : w < 0 ? 'Wind: {how} to the left' : 'Wind: {how} to the right', { how: words })}>
       <svg viewBox="0 0 40 20" width="44" height="22" aria-hidden style={{ transform: `scaleX(${w < 0 ? -1 : 1})` }} fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round">
         {s < 12 ? <circle cx="20" cy="10" r="5" /> : <><path d={`M${20 - s / 6} 10H${22 + s / 8}`} /><path d={`m${17 + s / 8} 4 6 6-6 6`} /></>}
       </svg>

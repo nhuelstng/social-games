@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { t } from '../../lang'
 import type { RoundScreen } from './HockRoom'
 import { KIND } from './words'
 
@@ -12,7 +13,7 @@ export function Card({ m, r, timer, children }: RoundScreen & { timer?: ReactNod
         <span>{m.at} / {m.of}</span>
         {timer}
       </header>
-      {r.phase === 'ask' && <p className="hk-how">{k.how}</p>}
+      {r.phase === 'ask' && <p className="hk-how">{t(k.how)}</p>}
       {children}
     </article>
   )

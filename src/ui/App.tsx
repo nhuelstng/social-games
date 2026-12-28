@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { t } from '../lang'
 import { closeRoom, enterRoom, hostNewRoom } from '../app/connect'
 import { formatRoute, MENU, parseRoute, type Route } from '../app/route'
 import { saveName, savedName } from '../app/store'
@@ -47,7 +48,7 @@ export function App() {
   }, [active])
 
   useEffect(() => {
-    document.title = game ? `${game.name} · Social games` : 'Social games'
+    document.title = game ? `${game.name} · ${t('Social games')}` : t('Social games')
   }, [game])
 
   // The browser's own bars match the room: wood for the menu and Schafkopf.

@@ -1,6 +1,7 @@
 // "Check my network" on the start page: does it do for playing together, and for the
 // real-time games too? Only runs when somebody asks.
 import { useEffect, useRef, useState } from 'react'
+import { t } from '../lang'
 import { probe, type Verdict } from '../net/probe'
 import { GAMES, LIVE } from './games'
 
@@ -12,7 +13,7 @@ interface Says {
   title: string
   text: string
 }
-const SAYS: Record<Verdict, Says> = {
+export const SAYS: Record<Verdict, Says> = {
   good: { party: 'yes', live: 'yes', title: 'Ready to play together', text: 'Phones can find each other from here and connect directly.' },
   strict: {
     party: 'yes', live: 'maybe', title: 'Most games should work',
@@ -28,8 +29,8 @@ const SAYS: Record<Verdict, Says> = {
   },
   offline: { party: 'no', live: 'no', title: 'No internet', text: 'Phones need the internet to find each other, even when they lie on the same table.' },
 }
-const WORD: Record<Lamp, string> = { yes: 'should work', maybe: 'may not work', no: 'won’t work' }
-const live = GAMES.filter((g) => LIVE.includes(g.id)).map((g) => g.name).join(', ')
+export const WORD: Record<Lamp, string> = { yes: 'should work', maybe: 'may not work', no: 'won’t work' }
+const live = () => GAMES.filter((g) => LIVE.includes(g.id)).map((g) => g.name).join(', ')
 
 /** The answer stays for this visit, until the network changes. */
 let known: Verdict | null = null
@@ -61,12 +62,12 @@ export function Network() {
     setBusy(false)
   }
   const says = verdict && SAYS[verdict]
-  const sum = says && (says.live === 'yes' ? 'Network: all games should work' : says.party === 'yes' ? 'Network: most games should work' : 'Network: playing together won’t work')
+  const sum = says && t(says.live === 'yes' ? 'Network: all games should work' : says.party === 'yes' ? 'Network: most games should work' : 'Network: playing together won’t work')
   const row = (name: string, small: string, lamp: Lamp | undefined) => (
     <li>
       <i className={`lamp ${lamp ?? (busy ? 'busy' : '')}`} aria-hidden />
       <span>{name}</span>
-      <b>{lamp ? WORD[lamp] : busy ? 'checking…' : 'not checked'}</b>
+      <b>{t(lamp ? WORD[lamp] : busy ? 'checking…' : 'not checked')}</b>
       <small>{small}</small>
     </li>
   )
@@ -74,20 +75,20 @@ export function Network() {
     <>
       <button className="mn-net" data-verdict={verdict ?? ''} aria-haspopup="dialog" onClick={() => (setOpen(true), verdict || busy || void check())}>
         <i className={`lamp ${says ? says.live : busy ? 'busy' : ''}`} aria-hidden />
-        {sum ?? (busy ? 'Checking the network…' : 'Check my network')}
+        {sum ?? t(busy ? 'Checking the network…' : 'Check my network')}
       </button>
       {open && (
         <div className="sheet-backdrop" onClick={() => setOpen(false)}>
-          <div className="sheet" role="dialog" aria-modal="true" aria-label="Network check" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.key === 'Escape' && setOpen(false)}>
-            <h3 role="status">{says?.title ?? (busy ? 'Checking the network…' : 'The network has changed')}</h3>
+          <div className="sheet" role="dialog" aria-modal="true" aria-label={t('Network check')} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.key === 'Escape' && setOpen(false)}>
+            <h3 role="status">{t(says?.title ?? (busy ? 'Checking the network…' : 'The network has changed'))}</h3>
             <ul className="mn-check">
-              {row('Card and party games', 'They can take a detour if they have to.', says?.party)}
-              {row('Real-time games', `${live}. They need a direct connection.`, says?.live)}
+              {row(t('Card and party games'), t('They can take a detour if they have to.'), says?.party)}
+              {row(t('Real-time games'), t('{games}. They need a direct connection.', { games: live() }), says?.live)}
             </ul>
-            <p>{says?.text ?? (busy ? 'This takes a few seconds.' : 'Check again to see what it can do.')}</p>
-            {says && says.party === 'yes' && <p className="mn-fine">This is your side only, so let your friends check theirs too. Some guest Wi-Fis keep devices apart, and that doesn’t show here.</p>}
-            <button className="btn primary" autoFocus onClick={() => setOpen(false)}>Got it</button>
-            <button className="btn ghost" disabled={busy} onClick={() => void check()}>Check again</button>
+            <p>{t(says?.text ?? (busy ? 'This takes a few seconds.' : 'Check again to see what it can do.'))}</p>
+            {says && says.party === 'yes' && <p className="mn-fine">{t('This is your side only, so let your friends check theirs too. Some guest Wi-Fis keep devices apart, and that doesn’t show here.')}</p>}
+            <button className="btn primary" autoFocus onClick={() => setOpen(false)}>{t('Got it')}</button>
+            <button className="btn ghost" disabled={busy} onClick={() => void check()}>{t('Check again')}</button>
           </div>
         </div>
       )}

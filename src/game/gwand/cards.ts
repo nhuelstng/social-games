@@ -208,10 +208,20 @@ const KIND_TEXT: Readonly<Record<Exclude<Kind, 'guest' | 'weather'>, string>> = 
 export const drops = (at: readonly VereinId[] = []) =>
   at.length && at.every((v) => v === 'franken') ? 'counts only half' : at.includes('franken') ? 'drops to 1, Franken only to half' : 'drops to 1'
 
-/** What a card does, in plain words. `at`: the clubs at this table. */
-export function doing(c: CardDef, at?: readonly VereinId[]): string {
-  if (c.kind === 'weather') return `Everybody ${['at', 'on', 'with'][c.rows[0]]} the ${ROWS[c.rows[0]]} ${drops(at)}, on both sides, for this round.`
-  if (c.kind !== 'guest') return KIND_TEXT[c.kind]
-  const what = c.ability ? ABILITY[c.ability].text : ''
-  return c.star ? `Prominenz: no weather, no Prosit, no Watschn touches them.${what && ` ${what}`}` : what
+/** Where a row is, by row. */
+export const THE = ['at the Stammtisch', 'on the Tanzboden', 'with the Musi']
+/** Everything a card can say about itself, for the translations. */
+export const DOES = [
+  ...THE, 'counts only half', 'drops to 1, Franken only to half', 'drops to 1', 'Everybody {place} {drops}, on both sides, for this round.',
+  'Prominenz: no weather, no Prosit, no Watschn touches them.', ...Object.values(KIND_TEXT), ...Object.values(ABILITY).flatMap((a) => [a.name, a.text]),
+]
+type Say = (text: string, vars?: Record<string, string>) => string
+const english: Say = (text, vars = {}) => text.replace(/\{(\w+)\}/g, (_, k) => vars[k])
+
+/** What a card does, in plain words. `at`: the clubs at this table. `say` puts it into another language. */
+export function doing(c: CardDef, at?: readonly VereinId[], say: Say = english): string {
+  if (c.kind === 'weather') return say('Everybody {place} {drops}, on both sides, for this round.', { place: say(THE[c.rows[0]]), drops: say(drops(at)) })
+  if (c.kind !== 'guest') return say(KIND_TEXT[c.kind])
+  const what = c.ability ? say(ABILITY[c.ability].text) : ''
+  return c.star ? `${say('Prominenz: no weather, no Prosit, no Watschn touches them.')}${what && ` ${what}`}` : what
 }

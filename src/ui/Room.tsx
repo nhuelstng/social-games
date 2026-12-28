@@ -1,5 +1,7 @@
 import { lazy, type ReactNode, Suspense, useEffect, useState } from 'react'
+import { t } from '../lang'
 import { canReachSignaling, connectionDetails } from '../app/connect'
+import { Speaks } from '../lang/Speaks'
 import type { GameId } from '../game/registry'
 import type { Intent, PlayerView } from '../game/types'
 import type { Session, Snapshot } from '../net/session'
@@ -23,8 +25,16 @@ interface Props {
   onLeave: () => void
 }
 
-export function Room({ code, game, session, onLeave }: Props) {
-  const snap = useSnapshot(session)
+export function Room(props: Props) {
+  const snap = useSnapshot(props.session)
+  return (
+    <Speaks game={snap.view?.game ?? props.game}>
+      <GameRoom {...props} snap={snap} />
+    </Speaks>
+  )
+}
+
+function GameRoom({ code, game, session, snap, onLeave }: Props & { snap: Snapshot }) {
   // The view says which game the host runs; before it arrives, trust the link.
   const g = snap.view?.game ?? game
   if (g === 'schafkopf') return <SkRoom code={code} session={session} snap={snap} onLeave={onLeave} />
@@ -32,7 +42,7 @@ export function Room({ code, game, session, onLeave }: Props) {
   const slow = snap.detour && (g === 'kart' || g === 'wiesn') && <NoFastLane />
   if (g === 'kart')
     return (
-      <Suspense fallback={<main className="kt-loading-room">Bringing out the cows…</main>}>
+      <Suspense fallback={<main className="kt-loading-room">{t('Bringing out the cows…')}</main>}>
         <KartRoom code={code} session={session} snap={snap} onLeave={onLeave} />
         {slow}
       </Suspense>
@@ -65,9 +75,9 @@ function CopyDetails({ status, detour }: { status: string; detour?: boolean }) {
   return (
     <>
       <button className="link copy-details" onClick={copy}>
-        <span aria-live="polite">{copied ? 'Copied' : 'Copy connection details'}</span>
+        <span aria-live="polite">{t(copied ? 'Copied' : 'Copy connection details')}</span>
       </button>
-      {text && <textarea className="details-text" aria-label="Connection details" readOnly rows={6} value={text} onFocus={(e) => e.target.select()} />}
+      {text && <textarea className="details-text" aria-label={t('Connection details')} readOnly rows={6} value={text} onFocus={(e) => e.target.select()} />}
     </>
   )
 }
@@ -75,8 +85,7 @@ function CopyDetails({ status, detour }: { status: string; detour?: boolean }) {
 function NoFastLane() {
   return (
     <div className="no-fast-lane" role="alert">
-      No direct connection to the host, and this game needs one. Turn off any VPN, or connect both devices to the same
-      phone hotspot. The card and party games work without.{' '}
+      {t('No direct connection to the host, and this game needs one. Turn off any VPN, or connect both devices to the same phone hotspot. The card and party games work without.')}{' '}
       <CopyDetails status="connected" detour />
     </div>
   )
@@ -106,20 +115,20 @@ function ImposterRoom({ code, session, snap, onLeave }: GameRoomProps) {
       <header className="topbar">
         {round && (
           <span className="where">
-            <span className="code-chip" aria-label={`Room code ${code}`}>
+            <span className="code-chip" aria-label={t('Room code {code}', { code })}>
               {code}
             </span>{' '}
-            round {round.n}
+            {t('round {n}', { n: round.n })}
           </span>
         )}
         <Status status={status} />
         <span className="zg-bar-actions">
           <Music game="imposter" />
           <button className="link" onClick={() => setSheet('rules')}>
-            Rules
+            {t('Rules')}
           </button>
           <button className="link" onClick={() => setSheet('leave')}>
-            Leave
+            {t('Leave')}
           </button>
         </span>
       </header>
@@ -148,15 +157,15 @@ export function LeaveSheet({ code, isHost, onLeave, onStay }: { code: string; is
   return (
     <div className="sheet-backdrop" onClick={onStay}>
       <div className="sheet" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
-        <h3>Leave room {code}?</h3>
+        <h3>{t('Leave room {code}?', { code })}</h3>
         <p>
-          {isHost ? 'You are the host. If you leave, the game ends for everyone.' : 'You can come back with the same code.'}
+          {t(isHost ? 'You are the host. If you leave, the game ends for everyone.' : 'You can come back with the same code.')}
         </p>
         <button className="btn primary" onClick={onLeave}>
-          {isHost ? 'Close the room' : 'Leave the room'}
+          {t(isHost ? 'Close the room' : 'Leave the room')}
         </button>
         <button className="btn ghost" onClick={onStay}>
-          Stay
+          {t('Stay')}
         </button>
       </div>
     </div>
@@ -179,7 +188,7 @@ export function Status({ status }: { status: string }) {
             : 'Connecting…'
   return problem ? (
     <span className="status" role="status">
-      {problem}
+      {t(problem)}
     </span>
   ) : null
 }
@@ -207,14 +216,14 @@ export function Connecting({
     return (
       <div className="content center">
         {art}
-        <h2>{status === 'full' ? 'This room is full' : 'The room was closed'}</h2>
+        <h2>{t(status === 'full' ? 'This room is full' : 'The room was closed')}</h2>
         <p className="lede">
           {status === 'full'
-            ? `Room ${code} already has the maximum number of players.`
-            : 'The host closed the room. Thanks for playing.'}
+            ? t('Room {code} already has the maximum number of players.', { code })
+            : t('The host closed the room. Thanks for playing.')}
         </p>
         <button className="btn primary" onClick={onLeave}>
-          Back
+          {t('Back')}
         </button>
       </div>
     )
@@ -222,23 +231,21 @@ export function Connecting({
   return (
     <div className="content center">
       <div className="searching">{art}</div>
-      <h2>Finding room {code}…</h2>
+      <h2>{t('Finding room {code}…', { code })}</h2>
       {slow && blocked ? (
         <p className="lede">
-          This phone can't reach the online service that connects phones to each other. Check that you're online. Some
-          public or work Wi‑Fi networks block it, so mobile data may work better.
+          {t('This phone can’t reach the online service that connects phones to each other. Check that you’re online. Some public or work Wi-Fi networks block it, so mobile data may work better.')}
         </p>
       ) : slow ? (
         <p className="lede">
-          Still searching. Check the code and make sure the host has the game open on their screen, not in the
-          background.
+          {t('Still searching. Check the code and make sure the host has the game open on their screen, not in the background.')}
         </p>
       ) : (
-        <p className="lede">Connecting to the other phones.</p>
+        <p className="lede">{t('Connecting to the other phones.')}</p>
       )}
       {slow && (
         <button className="btn ghost" onClick={onLeave}>
-          Try another code
+          {t('Try another code')}
         </button>
       )}
       {slow && <CopyDetails status={status} />}

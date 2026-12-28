@@ -1,11 +1,12 @@
 // What it was, why, who gets the plums; and at the end the bill.
-import type { Award, MatchView } from '../../game/schmarrn/game'
+import type { Award, MatchView, Shown } from '../../game/schmarrn/game'
+import { t } from '../../lang'
 import { Token } from '../art'
 import { isHost, nameOf, seatOf } from '../party/kit'
 import { useSettled } from '../party/settled'
 import { Plum, Zenzi } from './art'
 import { Careful, listed, Plums, Question } from './bits'
-import { seen } from './memory'
+import { light } from './decks'
 import { Sugar } from './Reveal'
 import type { Screen } from './SchmarrnRoom'
 
@@ -16,6 +17,11 @@ export function Score({ view, m, send }: Props) {
   const lies = a.options.filter((o) => o.kind !== 'truth').sort((x, y) => y.taken.length - x.taken.length)
   const ranking = [...m.ids].sort((x, y) => (m.scores[y] ?? 0) - (m.scores[x] ?? 0))
   const last = m.n === m.of
+  const origin = (o: Shown) => {
+    const cooks = listed(view, o.by), eaters = listed(view, o.taken)
+    if (o.kind === 'house') return o.taken.length ? t('by Zenzi, swallowed by {eaters}', { eaters }) : t('by Zenzi')
+    return o.taken.length ? t('by {cooks}, swallowed by {eaters}', { cooks, eaters }) : t('by {cooks}', { cooks })
+  }
   return (
     <>
       <div className="content sm-two">
@@ -23,28 +29,28 @@ export function Score({ view, m, send }: Props) {
           <Question m={m} fill={a.a} />
           <div className="sm-help">
             <Zenzi size={84} mood="wink" />
-            <p className="sm-says">{a.why}</p>
+            <p className="sm-says" lang={m.lang}>
+              {a.why}
+            </p>
           </div>
-          <h3 className="sm-h sm-late">What else was in the pan</h3>
+          <h3 className="sm-h sm-late">{t('What else was in the pan')}</h3>
           <ul className="sm-menu sm-late">
             {lies.map((o) => (
               <li key={o.index}>
-                <b>{m.options[o.index]}</b>
-                <span>
-                  {o.kind === 'house' ? 'by Zenzi' : `by ${listed(view, o.by)}`}
-                  {o.taken.length > 0 && `, swallowed by ${listed(view, o.taken)}`}
-                </span>
+                <b lang={m.lang}>{m.options[o.index]}</b>
+                <span>{origin(o)}</span>
               </li>
             ))}
           </ul>
         </div>
         <div className="sm-side">
-          <h3 className="sm-h">Plums{m.double && ', counted double'}</h3>
+          <h3 className="sm-h">{t(m.double ? 'Plums, counted double' : 'Plums')}</h3>
           <ol className="sm-scores">
             {ranking.map((id) => (
               <li key={id} className={id === view.me ? 'me' : ''}>
                 <Token index={seatOf(view, id)} />
-                <span className="name">{id === view.me ? `${nameOf(view, id)} (you)` : nameOf(view, id)}</span>
+                <span className="name">{nameOf(view, id)}
+                  {id === view.me && ` (${t('you')})`}</span>
                 <Gain n={a.gains[id] ?? 0} />
                 <b className="pts">{m.scores[id] ?? 0}</b>
               </li>
@@ -56,26 +62,26 @@ export function Score({ view, m, send }: Props) {
         {isHost(view) ? (
           <>
             <button className="btn primary" onClick={() => send({ type: 'next' })}>
-              {last ? 'The bill, please' : m.n + 1 === m.of ? 'Last question, counts double' : 'Next question'}
+              {t(last ? 'The bill, please' : m.n + 1 === m.of ? 'Last question, counts double' : 'Next question')}
             </button>
-            {!last && <Careful label="End the game" sure="Yes, back to the lobby" onYes={() => send({ type: 'lobby' })} />}
+            {!last && <Careful label={t('End the game')} sure={t('Yes, back to the lobby')} onYes={() => send({ type: 'lobby' })} />}
           </>
         ) : (
-          <p className="waiting">{last ? `${nameOf(view, view.hostId)} asks for the bill…` : `${nameOf(view, view.hostId)} brings the next question…`}</p>
+          <p className="waiting">{t(last ? '{name} asks for the bill…' : '{name} brings the next question…', { name: nameOf(view, view.hostId) })}</p>
         )}
       </div>
     </>
   )
 }
 
-const Gain = ({ n }: { n: number }) => (n ? <Plums n={n} /> : <span className="sm-zero">nothing</span>)
+const Gain = ({ n }: { n: number }) => (n ? <Plums n={n} /> : <span className="sm-zero">{t('nothing')}</span>)
 
-const HEART: Record<Award['id'], { title: string; why: (n: number) => string }> = {
-  liar: { title: 'Best liar', why: (n) => `fooled ${n}` },
-  nose: { title: 'Fine nose', why: (n) => `${n}× the truth` },
-  gullible: { title: 'Good eater', why: (n) => `swallowed ${n} ${n === 1 ? 'lie' : 'lies'}` },
-  zenzi: { title: "Zenzi's pet", why: (n) => `fell for her ${n}×` },
-  honest: { title: 'Too honest', why: (n) => `wrote the truth ${n}×` },
+const HEART: Record<Award['id'], { title: () => string; why: (n: number) => string }> = {
+  liar: { title: () => t('Best liar'), why: (n) => t('fooled {n}', { n }) },
+  nose: { title: () => t('Fine nose'), why: (n) => t('{n}× the truth', { n }) },
+  gullible: { title: () => t('Good eater'), why: (n) => t(n === 1 ? 'swallowed {n} lie' : 'swallowed {n} lies', { n }) },
+  zenzi: { title: () => t("Zenzi's pet"), why: (n) => t('fell for her {n}×', { n }) },
+  honest: { title: () => t('Too honest'), why: (n) => t('wrote the truth {n}×', { n }) },
 }
 
 export function Podium({ view, m, send }: Props) {
@@ -90,7 +96,7 @@ export function Podium({ view, m, send }: Props) {
       <div className="content sm-two sm-bill">
         <Sugar n={60} />
         <div className="sm-side">
-          <p className="label center">Tonight's top {winners.length > 1 ? 'liars' : 'liar'}</p>
+          <p className="label center">{t(winners.length > 1 ? "Tonight's top liars" : "Tonight's top liar")}</p>
           <h2 className="sm-winner">{winners.map((id) => nameOf(view, id)).join(' & ')}</h2>
           <ol className="sm-podium">
             {[1, 0, 2].map((i) =>
@@ -114,7 +120,8 @@ export function Podium({ view, m, send }: Props) {
                 <li key={id} className={id === view.me ? 'me' : ''}>
                   <span className="place">{place(id)}.</span>
                   <Token index={seatOf(view, id)} />
-                  <span className="name">{id === view.me ? `${nameOf(view, id)} (you)` : nameOf(view, id)}</span>
+                  <span className="name">{nameOf(view, id)}
+                  {id === view.me && ` (${t('you')})`}</span>
                   <b className="pts">{m.scores[id] ?? 0}</b>
                 </li>
               ))}
@@ -124,22 +131,24 @@ export function Podium({ view, m, send }: Props) {
         <div className="sm-side">
           {best && (
             <div className="sm-best">
-              <p className="label">Lie of the evening</p>
+              <p className="label">{t('Lie of the evening')}</p>
               <p className="sm-piece s2 still">
-                <span>{best.text}</span>
+                <span lang={m.lang}>{best.text}</span>
               </p>
               <p>
-                {`by ${listed(view, best.by)}, swallowed by ${best.fooled} ${best.fooled === 1 ? 'person' : 'people'}, for “${best.q.replace(/___\.?/, '…')}”`}
+                {t(best.fooled === 1 ? 'by {cooks}, swallowed by {n} person, for “{question}”' : 'by {cooks}, swallowed by {n} people, for “{question}”', {
+                  cooks: listed(view, best.by), n: best.fooled, question: best.q.replace(/___\.?/, '…'),
+                })}
               </p>
             </div>
           )}
           {awards.length > 0 && (
-            <ul className="sm-hearts" aria-label="Awards">
+            <ul className="sm-hearts" aria-label={t('Awards')}>
               {awards.map((x, i) => (
                 <li key={x.id} style={{ animationDelay: `${1.4 + i * 0.25}s` }}>
                   <div className="heart">
                     <Heart />
-                    <span className="t">{HEART[x.id].title}</span>
+                    <span className="t">{HEART[x.id].title()}</span>
                   </div>
                   <b>{x.ids.map((id) => nameOf(view, id)).join(' & ')}</b>
                   <span>{HEART[x.id].why(x.n)}</span>
@@ -152,15 +161,15 @@ export function Podium({ view, m, send }: Props) {
       <div className="actions">
         {isHost(view) ? (
           <>
-            <button className="btn primary" disabled={!settled} onClick={() => send({ type: 'start', seen: seen() })}>
-              Another pan
+            <button className="btn primary" disabled={!settled} onClick={() => void light(view.settings, send)}>
+              {t('Another pan')}
             </button>
             <button className="btn ghost small" disabled={!settled} onClick={() => send({ type: 'lobby' })}>
-              Back to the lobby
+              {t('Back to the lobby')}
             </button>
           </>
         ) : (
-          <p className="waiting">{nameOf(view, view.hostId)} decides whether there are seconds…</p>
+          <p className="waiting">{t('{name} decides whether there are seconds…', { name: nameOf(view, view.hostId) })}</p>
         )}
       </div>
     </>

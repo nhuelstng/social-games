@@ -1,24 +1,27 @@
 // How games and results are put into words on screen.
 import { SUIT_NAME } from '../../game/schafkopf/cards'
 import type { Contract } from '../../game/schafkopf/types'
+import { t } from '../../lang'
+
+const suitOf = (c: Contract) => t(SUIT_NAME[c.suit!])
+const maybeTout = (c: Contract, game: string) => (c.tout ? t('{game} Tout', { game }) : game)
 
 export function contractName(c: Contract): string {
-  const tout = c.tout ? ' Tout' : ''
   switch (c.kind) {
     case 'sauspiel':
-      return `Sauspiel on the ${SUIT_NAME[c.suit!]}-Sau`
+      return t('Sauspiel on the {suit}-Sau', { suit: suitOf(c) })
     case 'wenz':
-      return `Wenz${tout}`
+      return maybeTout(c, t('Wenz'))
     case 'geier':
-      return `Geier${tout}`
+      return maybeTout(c, t('Geier'))
     case 'farbwenz':
-      return `${SUIT_NAME[c.suit!]}-Wenz${tout}`
+      return maybeTout(c, t('{suit}-Wenz', { suit: suitOf(c) }))
     case 'solo':
-      return `${SUIT_NAME[c.suit!]}-Solo${tout}`
+      return maybeTout(c, t('{suit}-Solo', { suit: suitOf(c) }))
     case 'sie':
-      return 'Sie'
+      return t('Sie')
     case 'ramsch':
-      return 'Ramsch'
+      return t('Ramsch')
   }
 }
 
@@ -26,11 +29,7 @@ export function contractName(c: Contract): string {
 export function contractShort(c: Contract): string {
   switch (c.kind) {
     case 'sauspiel':
-      return `Sauspiel ${SUIT_NAME[c.suit!]}`
-    case 'farbwenz':
-      return `${SUIT_NAME[c.suit!]}-Wenz${c.tout ? ' Tout' : ''}`
-    case 'solo':
-      return `${SUIT_NAME[c.suit!]}-Solo${c.tout ? ' Tout' : ''}`
+      return t('Sauspiel {suit}', { suit: suitOf(c) })
     default:
       return contractName(c)
   }

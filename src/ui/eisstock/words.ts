@@ -1,3 +1,4 @@
+import { num, t } from '../../lang'
 import type { Level } from '../../game/eisstock/bot'
 import type { Match, Settings } from '../../game/eisstock/game'
 
@@ -24,6 +25,6 @@ export const SHOUTS = [
 ] as const
 
 /** What a side is called: a team by its colour, a single player by name. */
-export const sideName = (m: Match, side: number) => (m.mode === 'teams' ? SIDES[side].name : (m.seats.find((s) => s.side === side)?.name ?? SIDES[side].name))
+export const sideName = (m: Match, side: number) => (m.mode === 'teams' ? t(SIDES[side].name) : (m.seats.find((s) => s.side === side)?.name ?? t(SIDES[side].name)))
 /** 87 cm, 1.24 m */
-export const far = (metres: number) => (metres < 1 ? `${Math.round(metres * 100)} cm` : `${metres.toFixed(2)} m`)
+export const far = (metres: number) => (metres < 1 ? `${Math.round(metres * 100)} cm` : `${num(metres, 2)} m`)

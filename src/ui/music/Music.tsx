@@ -1,5 +1,6 @@
 // The note in the top bar. One tap turns the music on and shows what there is to choose.
 import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from 'react'
+import { t } from '../../lang'
 import { roomMusic } from './room'
 import './music.css'
 
@@ -31,7 +32,7 @@ function Note({ game }: { game: string }) {
   }, [game])
   return (
     <>
-      <button className={`link mu-note ${on ? 'on' : ''}`} aria-label={on ? 'Music is on' : 'Turn music on'} aria-haspopup="dialog" onClick={() => (on || roomMusic.setOn(true), setOpen(true))}>
+      <button className={`link mu-note ${on ? 'on' : ''}`} aria-label={t(on ? 'Music is on' : 'Turn music on')} aria-haspopup="dialog" onClick={() => (on || roomMusic.setOn(true), setOpen(true))}>
         <svg viewBox="0 0 24 24" aria-hidden>
           <path d="M9 18V5.5l10-2V16" />
           <ellipse cx="6.4" cy="18" rx="2.9" ry="2.3" />

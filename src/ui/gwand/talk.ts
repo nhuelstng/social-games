@@ -1,79 +1,90 @@
 // What the screens say about the table: who did what, and what a move would do.
-import { card, drops, ROWS, type Row, VEREIN } from '../../game/gwand/cards'
+import { card, type CardDef, doing, drops, ROWS, type Row, THE, VEREIN, type VereinId } from '../../game/gwand/cards'
 import { type TableView, WIRT } from '../../game/gwand/game'
 import { type Duel, type Happening, type Move, move, other, type Seat, total } from '../../game/gwand/rules'
 import type { PartyView } from '../../game/party/party'
+import { listOf, t } from '../../lang'
 import { nameOf } from '../party/kit'
 
-export const whoIs = (v: PartyView, id: string | null) => (id === null ? WIRT : nameOf(v, id))
-export const nameAt = (v: PartyView, t: TableView, s: Seat) => whoIs(v, t.who[s])
+export const whoIs = (v: PartyView, id: string | null) => (id === null ? t(WIRT) : nameOf(v, id))
+export const nameAt = (v: PartyView, x: TableView, s: Seat) => whoIs(v, x.who[s])
 
+/** "2 × Tubist and Der Kini" */
 const names = (ids: string[]) => {
   const n = new Map<string, number>()
   for (const c of ids) n.set(c, (n.get(c) ?? 0) + 1)
-  const list = [...n].map(([c, k]) => (k > 1 ? `${k} × ${card(c).name}` : card(c).name))
-  return list.length > 1 ? `${list.slice(0, -1).join(', ')} and ${list.at(-1)}` : (list[0] ?? '')
+  return listOf([...n].map(([c, k]) => (k > 1 ? `${k} × ${t(card(c).name)}` : t(card(c).name))))
 }
-const the = (r: Row) => `${['at', 'on', 'with'][r]} the ${ROWS[r]}`
-const at = (r: Row, whose: string) => `${['at', 'on', 'with'][r]} ${whose} ${ROWS[r]}`
+/** Whose row it is, by row. */
+export const YOUR = ['at your Stammtisch', 'on your Tanzboden', 'with your Musi']
+export const OWN = ['at their own Stammtisch', 'on their own Tanzboden', 'with their own Musi']
+export const SOMEBODYS = ["at {name}'s Stammtisch", "on {name}'s Tanzboden", "with {name}'s Musi"]
+
+export const opens = (v: PartyView, x: TableView) => (x.seat === x.first ? t('You open.') : t('{name} opens.', { name: nameAt(v, x, x.first) }))
+/** "The Mayor" on a button. */
+export const titleOf = (id: VereinId) => VEREIN[id].leader.name.replace('The ', '')
+
+/** What a card does, in the language of this phone. */
+export const does = (c: CardDef, at?: readonly VereinId[]) => doing(c, at, t)
 
 /** "Mara plays Preiß" and what came of it. */
-export function tell(v: PartyView, t: TableView, h: Happening): { head: string; more: string } {
-  const you = t.seat === h.by
-  const who = you ? 'You' : nameAt(v, t, h.by)
-  const s = you ? '' : 's'
-  const whose = (seat: Seat) => (seat === t.seat ? 'your' : seat === h.by ? 'their own' : `${nameAt(v, t, seat)}'s`)
-  const verb = (word: string) => `${who} ${word}${s}`
-  if (h.what === 'pass') return { head: you ? 'You pass' : `${who} passes`, more: 'Done for this round.' }
+export function tell(v: PartyView, x: TableView, h: Happening): { head: string; more: string } {
+  const you = x.seat === h.by, name = nameAt(v, x, h.by)
+  const place = (r: Row, seat: Seat) => (seat === x.seat ? t(YOUR[r]) : seat === h.by ? t(OWN[r]) : t(SOMEBODYS[r], { name: nameAt(v, x, seat) }))
+  if (h.what === 'pass') return { head: you ? t('You pass') : t('{name} passes', { name }), more: t('Done for this round.') }
   const more: string[] = []
-  const hit = drops(t.sides.map((x) => x.verein))
   const c = h.c ? card(h.c) : null
+  const back = () => more.push(t(you ? '{card} is back in your hand.' : '{card} is back in their hand.', { card: t(card(h.other!.c).name) }))
+  const everybody = (r: Row) => ({ place: t(THE[r]), drops: t(drops(x.sides.map((s) => s.verein))) })
   if (h.what === 'leader') {
-    const { leader } = VEREIN[t.sides[h.by].verein]
-    if (h.row !== undefined) more.push(`Ein Prosit ${at(h.row, whose(h.by))}: the row counts double.`)
-    if (h.other) more.push(`${card(h.other.c).name} is back in ${you ? 'your' : 'their'} hand.`)
-    if (c) more.push(c.kind === 'clear' ? 'The sky is clear again.' : `${c.name}: everybody ${the(c.rows[0])} ${hit}.`)
-    if (h.drew !== undefined) more.push(`${verb('draw')} a card.`)
-    return { head: `${verb('call')} ${leader.name}`, more: more.join(' ') }
+    const leader = t(VEREIN[x.sides[h.by].verein].leader.name)
+    if (h.row !== undefined) more.push(t('Ein Prosit {place}: the row counts double.', { place: place(h.row, h.by) }))
+    if (h.other) back()
+    if (c) more.push(c.kind === 'clear' ? t('The sky is clear again.') : t('{card}: everybody {place} {drops}.', { card: t(c.name), ...everybody(c.rows[0]) }))
+    if (h.drew !== undefined) more.push(you ? t('You draw a card.') : t('{name} draws a card.', { name }))
+    return { head: you ? t('You call {leader}', { leader }) : t('{name} calls {leader}', { name, leader }), more: more.join(' ') }
   }
   if (!c) return { head: '', more: '' }
+  const home = () => t('Sends {names} home.', { names: names(h.hit!.map((x) => x.c)) })
   if (c.kind === 'guest') {
-    if (c.ability === 'spy') more.push(`Sits down ${at(h.row!, whose(h.side!))}.`)
-    if (h.other) more.push(`Brings back ${card(h.other.c).name}.`)
-    if (h.along) more.push(`Brings ${h.along} more along.`)
-    if (h.drew !== undefined) more.push(`${verb('draw')} ${h.drew === 1 ? 'one card' : `${h.drew} cards`}.`)
-    if (h.hit?.length) more.push(`Sends ${names(h.hit.map((x) => x.c))} home.`)
-    if (!more.length) more.push(`Sits down ${the(h.row!)}.`)
-  } else if (c.kind === 'weather') more.push(`Everybody ${the(c.rows[0])} ${hit}.`)
-  else if (c.kind === 'clear') more.push('The bad weather is over.')
-  else if (c.kind === 'prosit') more.push(`${whose(h.by) === 'your' ? 'Your' : whose(h.by) === 'their own' ? 'Their' : whose(h.by)} ${ROWS[h.row!]} counts double.`)
-  else if (c.kind === 'watschn') more.push(h.hit?.length ? `Sends ${names(h.hit.map((x) => x.c))} home.` : 'Hits nobody.')
-  else if (h.other) more.push(c.kind === 'roast' ? `${card(h.other.c).name} is worth only 1 now.` : `${card(h.other.c).name} is back in ${you ? 'your' : 'their'} hand.`)
-  return { head: `${verb('play')} ${c.name}`, more: more.join(' ') }
+    if (c.ability === 'spy') more.push(t('Sits down {place}.', { place: place(h.row!, h.side!) }))
+    if (h.other) more.push(t('Brings back {card}.', { card: t(card(h.other.c).name) }))
+    if (h.along) more.push(t('Brings {n} more along.', { n: h.along }))
+    if (h.drew !== undefined)
+      more.push(you ? t(h.drew === 1 ? 'You draw one card.' : 'You draw {n} cards.', { n: h.drew }) : t(h.drew === 1 ? '{name} draws one card.' : '{name} draws {n} cards.', { name, n: h.drew }))
+    if (h.hit?.length) more.push(home())
+    if (!more.length) more.push(t('Sits down {place}.', { place: t(THE[h.row!]) }))
+  } else if (c.kind === 'weather') more.push(t('Everybody {place} {drops}.', everybody(c.rows[0])))
+  else if (c.kind === 'clear') more.push(t('The bad weather is over.'))
+  else if (c.kind === 'prosit') more.push(t(you ? 'Your {row} counts double.' : 'Their {row} counts double.', { row: t(ROWS[h.row!]) }))
+  else if (c.kind === 'watschn') more.push(h.hit?.length ? home() : t('Hits nobody.'))
+  else if (h.other && c.kind === 'roast') more.push(t('{card} is worth only 1 now.', { card: t(card(h.other.c).name) }))
+  else if (h.other) back()
+  return { head: you ? t('You play {card}', { card: t(c.name) }) : t('{name} plays {card}', { name, card: t(c.name) }), more: more.join(' ') }
 }
 
 /**
  * Tries a move on a copy of the table. The decks are unknown here, so a
  * procession may turn out bigger (`more`).
  */
-export function preview(t: TableView, m: Move): { mine: number; theirs: number; gone: string[]; more: boolean } | null {
-  const me = t.seat
+export function preview(x: TableView, m: Move): { mine: number; theirs: number; gone: string[]; more: boolean } | null {
+  const me = x.seat
   if (me === null) return null
   const d = {
-    ...t,
+    ...x,
     turn: me,
-    sides: t.sides.map((s, i) => ({ ...s, deck: [], hand: i === me ? t.hand : [{ k: 0, c: 'himmel' }], passed: false })),
+    sides: x.sides.map((s, i) => ({ ...s, deck: [], hand: i === me ? x.hand : [{ k: 0, c: 'himmel' }], passed: false })),
   } as unknown as Duel
   // Someone whose hand is empty afterwards would pass by themselves, and the round would be counted.
-  const x = move(d, me, m, { now: 0, rng: () => 0 })
-  if (x === d) return null
-  const diff = (s: Seat) => total(x.sides[s], x.weather) - total(d.sides[s], d.weather)
-  const c = m.type === 'play' ? t.hand.find((h) => h.k === m.k) : undefined
+  const after = move(d, me, m, { now: 0, rng: () => 0 })
+  if (after === d) return null
+  const diff = (s: Seat) => total(after.sides[s], after.weather) - total(d.sides[s], d.weather)
+  const c = m.type === 'play' ? x.hand.find((h) => h.k === m.k) : undefined
   return {
     mine: diff(me),
     theirs: diff(other(me)),
-    gone: (x.log.at(-1)?.hit ?? []).map((h) => h.c),
-    more: !!c && card(c.c).ability === 'muster' && t.sides[me].deckLeft > 0,
+    gone: (after.log.at(-1)?.hit ?? []).map((h) => h.c),
+    more: !!c && card(c.c).ability === 'muster' && x.sides[me].deckLeft > 0,
   }
 }
 export { names as listNames }

@@ -1,4 +1,5 @@
 // Draws a running night. Reads the NightRuntime, never writes to it.
+import { t } from '../../lang'
 import type { NightRuntime } from '../../game/maibaum/night'
 import { toPole } from '../../game/maibaum/move'
 import { beam, CONE } from '../../game/maibaum/sim'
@@ -488,17 +489,17 @@ export class NightScene {
     const { rt } = this, me = rt.me, here = rt.here
     if (!me || !here || w.stolen) return
     const { def } = rt.village, list: { x: number; y: number; label: string; kind: 'pole' | 'road' | 'lamp' }[] = [], d = (p: Spot) => Math.hypot(p.x - here.x, p.y - here.y)
-    if (w.side === THIEF && w.pole.up) for (const e of [...def.exits].sort((a, b) => d(a) - d(b)).slice(0, 3)) list.push({ x: e.x, y: e.y, label: e.name, kind: 'road' })
-    if (me.doing !== 'hold' && w.pole.know !== 'gone') list.push({ x: rt.pole.x, y: rt.pole.y, label: w.side === THIEF || w.pole.know !== 'last' ? 'Maypole' : 'Seen here', kind: 'pole' })
+    if (w.side === THIEF && w.pole.up) for (const e of [...def.exits].sort((a, b) => d(a) - d(b)).slice(0, 3)) list.push({ x: e.x, y: e.y, label: t(e.name), kind: 'road' })
+    if (me.doing !== 'hold' && w.pole.know !== 'gone') list.push({ x: rt.pole.x, y: rt.pole.y, label: w.side === THIEF || w.pole.know !== 'last' ? t('Maypole') : t('Seen here'), kind: 'pole' })
     if (w.side === WATCH && me.oil < 0.35) {
       const l = def.lamps.map(([x, y]) => ({ x, y })).sort((a, b) => d(a) - d(b))[0]
-      list.push({ ...l, label: 'Light', kind: 'lamp' })
+      list.push({ ...l, label: t('Light##lamp'), kind: 'lamp' })
     }
     g.save()
     g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0)
     const spots: { x: number; y: number }[] = []
     for (const m of list) {
-      const [x, y] = this.project(m), t = this.top + 78, b = this.h - this.bottom - 24, cx = Math.max(34, Math.min(this.w - 34, x)), cy = Math.max(t, Math.min(b, y))
+      const [x, y] = this.project(m), up = this.top + 78, b = this.h - this.bottom - 24, cx = Math.max(34, Math.min(this.w - 34, x)), cy = Math.max(up, Math.min(b, y))
       if (Math.hypot(cx - x, cy - y) < 12) continue
       // Two roads in one corner of the screen: the nearer one is enough.
       if (m.kind === 'road' && spots.some((o) => Math.abs(o.x - cx) < 96 && Math.abs(o.y - cy) < 44)) continue

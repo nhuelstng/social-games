@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { listOf, t } from '../../lang'
+import { rich } from '../../lang/rich'
 import { judged, LOOKS, type PlIntent, type PlView, reportOf, slapsOf, TOP } from '../../game/plattln/game'
 import { LEVELS, type Level, sheet, type Song, songOf, SONGS } from '../../game/plattln/songs'
 import type { SeatIntent } from '../../game/party/party'
@@ -48,8 +50,8 @@ export default function PlattlnRoom(props: GameRoomProps) {
   )
 }
 
-const LEVEL: Record<Level, string> = { easy: 'Gmiatlich (easy)', normal: 'Zünftig (normal)', hard: 'Narrisch (hard)' }
-const LEVEL_TIP: Record<Level, string> = {
+export const LEVEL: Record<Level, string> = { easy: 'Gmiatlich (easy)', normal: 'Zünftig (normal)', hard: 'Narrisch (hard)' }
+export const LEVEL_TIP: Record<Level, string> = {
   easy: 'Two big pads, left and right.',
   normal: 'Four pads: shoe, thigh, thigh, shoe.',
   hard: 'Four pads, and hardly a moment without a slap.',
@@ -58,16 +60,16 @@ const LEVEL_TIP: Record<Level, string> = {
 /** How it counts, and how fast. */
 function beat(s: Song) {
   const { bars, ms } = sheet(s.id), perMinute = (bars.length * 60_000) / ms
-  return `${[...new Set(bars.map((b) => `${b.slots / 2}/4`))].join(' and ')}, ${perMinute < 51 ? 'slow' : perMinute < 59 ? 'brisk' : 'fast'}`
+  return `${listOf([...new Set(bars.map((b) => `${b.slots / 2}/4`))])}, ${t(perMinute < 51 ? 'slow' : perMinute < 59 ? 'brisk' : 'fast')}`
 }
 function SongPick({ view, send }: Pick<Screen, 'view' | 'send'>) {
   const host = isHost(view)
   const song = songOf(view.settings.song)
   return (
     <>
-      <p className="label">Song</p>
-      <p className="pl-about" aria-live="polite">{song.about}</p>
-      <ul className="pl-songs" role="radiogroup" aria-label="Song">
+      <p className="label">{t('Song')}</p>
+      <p className="pl-about" aria-live="polite">{t(song.about)}</p>
+      <ul className="pl-songs" role="radiogroup" aria-label={t('Song')}>
         {SONGS.map((x) => (
           <li key={x.id}>
             <button role="radio" aria-checked={song === x} aria-label={x.name} disabled={!host} onClick={() => send({ type: 'settings', settings: { song: x.id } })}>
@@ -84,8 +86,8 @@ function MyLevel({ view, send }: Pick<Screen, 'view' | 'send'>) {
   const mine = view.levels[view.me] ?? 'easy'
   return (
     <>
-      <Choice label="How hard for you" value={mine} onPick={(level) => send({ type: 'level', level })} options={LEVELS.map((l) => [l, LEVEL[l]] as const)} />
-      <p className="pl-hint">{LEVEL_TIP[mine]} Top score {TOP[mine]}.</p>
+      <Choice label={t('How hard for you')} value={mine} onPick={(level) => send({ type: 'level', level })} options={LEVELS.map((l) => [l, t(LEVEL[l])] as const)} />
+      <p className="pl-hint">{t(LEVEL_TIP[mine])} {t('Top score {n}.', { n: TOP[mine] })}</p>
     </>
   )
 }
@@ -93,8 +95,8 @@ function MySound() {
   const [s, set] = useState(getSound)
   return (
     <>
-      <Choice label="This device plays" value={s} options={SOUNDS} onPick={(x) => (setSound(x), set(x))} />
-      <p className="pl-hint">All in one room? Then let one device play the band.</p>
+      <Choice label={t('This device plays')} value={s} options={SOUNDS.map(([id, name]) => [id, t(name)] as const)} onPick={(x) => (setSound(x), set(x))} />
+      <p className="pl-hint">{t('All in one room? Then let one device play the band.')}</p>
     </>
   )
 }
@@ -102,16 +104,16 @@ function MySound() {
 function Lobby({ view, send }: Screen) {
   const host = isHost(view), look = lookOf(view, view.me)
   return (
-    <PartyLobby view={view} min={1} send={send} start="Strike up the band">
+    <PartyLobby view={view} min={1} send={send} start={t('Strike up the band')}>
       <div className="pl-me">
         <Dancer i={colourOf(view, view.me)} look={look} size={132} />
         <div>
-          <Choice label="You wear" value={look} options={LOOKS.map((l) => [l, l === 'hosn' ? 'Lederhosen' : 'Dirndl'] as const)} onPick={(l) => send({ type: 'look', look: l })} />
+          <Choice label={t('You wear')} value={look} options={LOOKS.map((l) => [l, t(l === 'hosn' ? 'Lederhosen' : 'Dirndl')] as const)} onPick={(l) => send({ type: 'look', look: l })} />
         </div>
       </div>
       <MyLevel view={view} send={send} />
       <SongPick view={view} send={send} />
-      <Choice label="Dancers from the Verein" value={view.settings.bots} disabled={!host} onPick={(bots) => send({ type: 'settings', settings: { bots } })} options={[[0, 'none'], [1, '1'], [2, '2'], [3, '3']] as const} />
+      <Choice label={t('Dancers from the Verein')} value={view.settings.bots} disabled={!host} onPick={(bots) => send({ type: 'settings', settings: { bots } })} options={[[0, t('none')], [1, '1'], [2, '2'], [3, '3']] as const} />
       <MySound />
     </PartyLobby>
   )
@@ -127,7 +129,7 @@ function Result({ view, send }: Screen) {
   return (
     <>
       <div className="content pl-result">
-        <h2>{list[0]?.points ? `${nameIn(view, list[0].id)} ${list[0].id === view.me ? '(you) ' : ''}danced best` : 'Nobody danced'}</h2>
+        <h2>{list[0]?.points ? t('{name} danced best', { name: `${nameIn(view, list[0].id)}${list[0].id === view.me ? ` (${t('you')})` : ''}` }) : t('Nobody danced')}</h2>
         <div className="pl-podium" aria-hidden>
           {podium.map((l, i) => l && (
             <figure key={l.id} className={`p${[2, 1, 3][i]}`}>
@@ -141,11 +143,11 @@ function Result({ view, send }: Screen) {
             <li key={l.id} className="slip">
               <span className="name">
                 {nameIn(view, l.id)}
-                {l.id === view.me && <span className="you"> (you)</span>}
+                {l.id === view.me && <span className="you"> ({t('you')})</span>}
               </span>
               <span className="meta">
-                {d.levels[l.id]}
-                {l.bonus > 0 && `, +${l.bonus} for a mean figure`}
+                {t(d.levels[l.id])}
+                {l.bonus > 0 && `, ${t('+{n} for a mean figure', { n: l.bonus })}`}
               </span>
               <span className="pts">{l.points}</span>
             </li>
@@ -153,13 +155,15 @@ function Result({ view, send }: Screen) {
         </ul>
         {r && (
           <p className="pl-count">
-            Your slaps: <b>{r.hits[0]}</b> spot on, <b>{r.hits[1]}</b> good, <b>{r.hits[2]}</b> close, <b>{total - judged(r) + r.hits[3]}</b> missed
-            {r.stray > 0 && <>, <b>{r.stray}</b> that nobody asked for</>}. Longest run: <b>{r.best}</b>.
+            {rich(r.stray > 0
+              ? 'Your slaps: <b>{spot}</b> spot on, <b>{good}</b> good, <b>{close}</b> close, <b>{missed}</b> missed, <b>{stray}</b> that nobody asked for. Longest run: <b>{best}</b>.'
+              : 'Your slaps: <b>{spot}</b> spot on, <b>{good}</b> good, <b>{close}</b> close, <b>{missed}</b> missed. Longest run: <b>{best}</b>.',
+            { spot: r.hits[0], good: r.hits[1], close: r.hits[2], missed: total - judged(r) + r.hits[3], stray: r.stray, best: r.best })}
           </p>
         )}
         {evening.length > 1 && view.tally[evening[0].id].songs > 1 && (
           <>
-            <p className="label">The evening so far</p>
+            <p className="label">{t('The evening so far')}</p>
             <p className="pl-evening">{evening.map((p) => `${p.name} ${view.tally[p.id].points}`).join(' · ')}</p>
           </>
         )}
@@ -172,11 +176,11 @@ function Result({ view, send }: Screen) {
       <div className="actions">
         {host ? (
           <>
-            <button className="btn primary" disabled={!settled} onClick={() => send({ type: 'start' })}>Next dance</button>
-            <button className="btn ghost" disabled={!settled} onClick={() => send({ type: 'lobby' })}>Back to the lobby</button>
+            <button className="btn primary" disabled={!settled} onClick={() => send({ type: 'start' })}>{t('Next dance')}</button>
+            <button className="btn ghost" disabled={!settled} onClick={() => send({ type: 'lobby' })}>{t('Back to the lobby')}</button>
           </>
         ) : (
-          <p className="waiting">Waiting for {nameOf(view, view.hostId)} to pick the next song…</p>
+          <p className="waiting">{t('Waiting for {name} to pick the next song…', { name: nameOf(view, view.hostId) })}</p>
         )}
       </div>
     </>

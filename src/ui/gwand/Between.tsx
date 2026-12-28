@@ -1,50 +1,51 @@
 // Before and after a duel: exchanging cards, and the moment the trousers fall.
 import { useState } from 'react'
-import { doing, card, VEREIN, VEREINE, type VereinId } from '../../game/gwand/cards'
+import { card, VEREIN, VEREINE, type VereinId } from '../../game/gwand/cards'
 import type { TableView } from '../../game/gwand/game'
 import { other, type Seat, winnerOf } from '../../game/gwand/rules'
+import { t } from '../../lang'
 import { isHost, nameOf } from '../party/kit'
 import { useSettled } from '../party/settled'
 import { Button, CLOTH, Crest, Gentleman } from './art'
 import { CardSheet, DeckSheet, Strip, Where } from './bits'
 import type { Screen } from './GwRoom'
-import { nameAt, whoIs } from './talk'
+import { does, nameAt, opens, whoIs } from './talk'
 
-type Props = Screen & { t: TableView }
+type Props = Screen & { tb: TableView }
 
-export function Swap({ view, t, now, send }: Props) {
-  const seat = t.seat!
-  const me = t.sides[seat]
-  const they = nameAt(view, t, other(seat))
+export function Swap({ view, tb, now, send }: Props) {
+  const seat = tb.seat!
+  const me = tb.sides[seat]
+  const they = nameAt(view, tb, other(seat))
   const [k, setK] = useState<number | null>(null)
-  const held = t.hand.find((h) => h.k === k)
-  const left = t.endsAt ? Math.max(0, Math.ceil((t.endsAt - now) / 1000)) : null
+  const held = tb.hand.find((h) => h.k === k)
+  const left = tb.endsAt ? Math.max(0, Math.ceil((tb.endsAt - now) / 1000)) : null
   return (
     <div className="gw-swap">
       <header>
         <Crest id={me.verein} size={38} />
-        <h2>{me.busy ? 'Your ten cards' : 'Ready'}</h2>
+        <h2>{t(me.busy ? 'Your ten cards' : 'Ready')}</h2>
         <span className="gw-vs">
-          against {they}, {VEREIN[t.sides[other(seat)].verein].name}
+          {t('against {name}, {club}', { name: they, club: t(VEREIN[tb.sides[other(seat)].verein].name) })}
         </span>
       </header>
       <p className="lede">
         {!me.busy
-          ? `${they} is still sorting cards.`
+          ? t('{name} is still sorting cards.', { name: they })
           : me.swaps
-            ? `They have to last for the whole game. You may exchange ${me.swaps === 1 ? 'one' : me.swaps === 2 ? 'two' : 'three'}. ${t.first === seat ? 'You open.' : `${they} opens.`}`
-            : 'That was your last exchange.'}
+            ? `${t(me.swaps === 1 ? 'They have to last for the whole game. You may exchange one.' : me.swaps === 2 ? 'They have to last for the whole game. You may exchange two.' : 'They have to last for the whole game. You may exchange three.')} ${opens(view, tb)}`
+            : t('That was your last exchange.')}
       </p>
-      <Strip className="grid" cards={t.hand} on={held?.k ?? null} onPick={(h) => setK(h.k === k ? null : h.k)} />
+      <Strip className="grid" cards={tb.hand} on={held?.k ?? null} onPick={(h) => setK(h.k === k ? null : h.k)} />
       <div className="gw-about">
         {held ? (
           <div>
-            <h3>{card(held.c).name}</h3>
+            <h3>{t(card(held.c).name)}</h3>
             <Where c={held.c} />
-            <p>{doing(card(held.c), t.sides.map((s) => s.verein)) || card(held.c).line}</p>
+            <p>{does(card(held.c), tb.sides.map((s) => s.verein)) || t(card(held.c).line)}</p>
           </div>
         ) : (
-          <p className="gw-hint">Tap a card to see what it does.</p>
+          <p className="gw-hint">{t('Tap a card to see what it does.')}</p>
         )}
       </div>
       <div className="actions">
@@ -52,15 +53,15 @@ export function Swap({ view, t, now, send }: Props) {
           <>
             {me.swaps > 0 && (
               <button className="btn secondary" disabled={!held} onClick={() => held && (setK(null), send({ type: 'swap', k: held.k }))}>
-                {held ? `Exchange ${card(held.c).name}` : 'Exchange a card'}
+                {held ? t('Exchange {card}', { card: t(card(held.c).name) }) : t('Exchange a card')}
               </button>
             )}
             <button className="btn primary" onClick={() => send({ type: 'keep' })}>
-              Keep these{left !== null && left <= 30 ? ` (${left})` : ''}
+              {t('Keep these')}{left !== null && left <= 30 ? ` (${left})` : ''}
             </button>
           </>
         ) : (
-          <p className="waiting">Waiting for {they}…</p>
+          <p className="waiting">{t('Waiting for {name}…', { name: they })}</p>
         )}
       </div>
     </div>
@@ -75,29 +76,29 @@ export function ClubPick({ view, send }: Pick<Screen, 'view' | 'send'>) {
   const shown = mine && VEREIN[mine]
   return (
     <>
-      <div className="gw-clubs" role="radiogroup" aria-label="Your club">
+      <div className="gw-clubs" role="radiogroup" aria-label={t('Your club')}>
         {VEREINE.map((v) => (
           <button key={v} role="radio" aria-checked={v === mine} className={v === mine ? 'on' : ''} onClick={() => send({ type: 'club', club: v })}>
             <Crest id={v} size={46} />
-            <b>{VEREIN[v].name}</b>
+            <b>{t(VEREIN[v].name)}</b>
           </button>
         ))}
       </div>
       {shown ? (
         <div className="gw-club">
-          <p>{shown.style}</p>
+          <p>{t(shown.style)}</p>
           <p>
-            <b>Always:</b> {shown.power}
+            <b>{t('Always:')}</b> {t(shown.power)}
           </p>
           <p>
-            <b>{shown.leader.name}, once:</b> {shown.leader.does}
+            <b>{t('{leader}, once:', { leader: t(shown.leader.name) })}</b> {t(shown.leader.does)}
           </p>
           <button className="btn small secondary" onClick={() => setDeck(mine)}>
-            See the cards
+            {t('See the cards')}
           </button>
         </div>
       ) : (
-        <p className="gw-club">Pick one, or let the draw decide.</p>
+        <p className="gw-club">{t('Pick one, or let the draw decide.')}</p>
       )}
       {deck && <DeckSheet id={deck} onClose={() => setDeck(null)} onCard={setC} />}
       {c && <CardSheet c={c} onClose={() => setC(null)} />}
@@ -105,78 +106,78 @@ export function ClubPick({ view, send }: Pick<Screen, 'view' | 'send'>) {
   )
 }
 
-export function Over({ view, t, send }: Props) {
+export function Over({ view, tb, send }: Props) {
   const settled = useSettled()
   const host = isHost(view)
-  const w = winnerOf(t)
-  const low: Seat = t.seat ?? 0
+  const w = winnerOf(tb)
+  const low: Seat = tb.seat ?? 0
   const pair = [low, other(low)] as const
-  const you = t.seat !== null
-  const name = (s: Seat) => (s === t.seat ? 'You' : nameAt(view, t, s))
+  const you = tb.seat !== null
+  const name = (s: Seat) => (s === tb.seat ? t('You') : nameAt(view, tb, s))
   const running = view.tables.filter((x) => !x.over)
   const many = view.tables.length > 1 || view.players.length > 2
-  const mine = view.mine !== null && view.mine !== t.id
+  const mine = view.mine !== null && view.mine !== tb.id
   return (
     <>
       <div className="content gw-end">
-        <h2>{w === null ? 'Nobody has any trousers left' : w === t.seat ? 'You win, trousers and all' : you ? 'You lose. There they go' : `${name(w)} wins`}</h2>
+        <h2>{w === null ? t('Nobody has any trousers left') : w === tb.seat ? t('You win, trousers and all') : you ? t('You lose. There they go') : t('{name} wins', { name: name(w) })}</h2>
         <p className="lede">
           {w === null
-            ? 'A draw. The brass band looks at the ceiling.'
-            : w === t.seat
-              ? `${name(other(w))} ${t.who[other(w)] === null ? 'will need a longer apron.' : 'will need a minute.'}`
+            ? t('A draw. The brass band looks at the ceiling.')
+            : w === tb.seat
+              ? t(tb.who[other(w)] === null ? '{name} will need a longer apron.' : '{name} will need a minute.', { name: name(other(w)) })
               : you
-                ? `${name(w)} won ${t.rounds.filter((r) => r.winner === w).length} rounds. Nobody will mention it. Everybody saw it.`
-                : `${name(other(w))} will need a minute.`}
+                ? t('{name} won {n} rounds. Nobody will mention it. Everybody saw it.', { name: name(w), n: tb.rounds.filter((r) => r.winner === w).length })
+                : t('{name} will need a minute.', { name: name(other(w)) })}
         </p>
         <div className="gw-stage">
           {pair.map((s) => (
             <figure key={s}>
-              <Gentleman cloth={CLOTH[t.sides[s].verein]} down={t.sides[s].buttons <= 0} />
+              <Gentleman cloth={CLOTH[tb.sides[s].verein]} down={tb.sides[s].buttons <= 0} />
               <figcaption>
                 <b>{name(s)}</b>
-                <span>{VEREIN[t.sides[s].verein].name}</span>
+                <span>{t(VEREIN[tb.sides[s].verein].name)}</span>
               </figcaption>
             </figure>
           ))}
         </div>
-        <ul className="gw-rounds" aria-label="Rounds">
-          {t.rounds.map((r, i) => (
+        <ul className="gw-rounds" aria-label={t('Rounds')}>
+          {tb.rounds.map((r, i) => (
             <li key={i}>
               <b className={r.winner === low ? 'won' : ''}>{r.totals[low]}</b>
-              <span>Round {i + 1}</span>
+              <span>{t('Round {n}', { n: i + 1 })}</span>
               <b className={r.winner === other(low) ? 'won' : ''}>{r.totals[other(low)]}</b>
             </li>
           ))}
         </ul>
-        {many && <Tables view={view} send={send} here={t.id} />}
+        {many && <Tables view={view} send={send} here={tb.id} />}
         {(many || view.heat > 1) && <Standings view={view} />}
         <section className="settings">
-          <p className="label">Your club for the next duel</p>
+          <p className="label">{t('Your club for the next duel')}</p>
           <ClubPick view={view} send={send} />
         </section>
       </div>
       <div className="actions">
         {mine && (
           <button className="btn secondary" onClick={() => send({ type: 'watch', table: view.mine! })}>
-            Back to my duel
+            {t('Back to my duel')}
           </button>
         )}
         {running.length ? (
           <p className="waiting">
-            {running.length === 1 ? 'One table is' : `${running.length} tables are`} still playing…
+            {t(running.length === 1 ? 'One table is still playing…' : '{n} tables are still playing…', { n: running.length })}
           </p>
         ) : host ? (
           <>
             <button className="btn primary" disabled={!settled} onClick={() => send({ type: 'next' })}>
-              {many ? 'Next duels, new pairs' : 'Another duel'}
+              {t(many ? 'Next duels, new pairs' : 'Another duel')}
             </button>
             <button className="btn ghost" disabled={!settled} onClick={() => send({ type: 'lobby' })}>
-              Back to the lobby
+              {t('Back to the lobby')}
             </button>
           </>
         ) : (
-          <p className="waiting">Waiting for {nameOf(view, view.hostId)}…</p>
+          <p className="waiting">{t('Waiting for {name}…', { name: nameOf(view, view.hostId) })}</p>
         )}
       </div>
     </>
@@ -188,7 +189,7 @@ export function Tables({ view, send, here }: Pick<Screen, 'view' | 'send'> & { h
   if (view.tables.length < 2) return null
   return (
     <section>
-      <p className="label">All tables</p>
+      <p className="label">{t('All tables')}</p>
       <ul className="gw-tables">
         {view.tables.map((x) => (
           <li key={x.id} className={x.id === here ? 'here' : ''}>
@@ -201,7 +202,7 @@ export function Tables({ view, send, here }: Pick<Screen, 'view' | 'send'> & { h
                   <Button on={x.buttons[s] > 1} />
                 </span>
               ))}
-              <em>{x.id === here ? 'here' : x.over ? 'see the end' : 'watch'}</em>
+              <em>{t(x.id === here ? 'here' : x.over ? 'see the end' : 'watch')}</em>
             </button>
           </li>
         ))}
@@ -215,16 +216,16 @@ function Standings({ view }: { view: Screen['view'] }) {
   const list = [...view.players].sort((a, b) => of(b.id).won - of(a.id).won || of(a.id).played - of(b.id).played)
   return (
     <section>
-      <p className="label">The evening so far</p>
+      <p className="label">{t('The evening so far')}</p>
       <ul className="slips scores">
         {list.map((p) => (
           <li key={p.id} className={`slip ${p.connected ? '' : 'offline'}`}>
             <span className="name">
               {p.name}
-              {p.id === view.me && <span className="you"> (you)</span>}
+              {p.id === view.me && <span className="you"> ({t('you')})</span>}
             </span>
             <span className="meta">
-              {of(p.id).played} {of(p.id).played === 1 ? 'duel' : 'duels'}
+              {t(of(p.id).played === 1 ? '{n} duel' : '{n} duels', { n: of(p.id).played })}
             </span>
             <span className="pts">{of(p.id).won}</span>
           </li>

@@ -1,4 +1,5 @@
 // Glasses, furniture and the street outside.
+import { t } from '../../lang'
 import type { ReactNode } from 'react'
 import type { Gear, Item, Lure, Occasion, Trick } from '../../game/boazn/types'
 import { Face } from './faces'
@@ -45,12 +46,16 @@ export const Sign = ({ name }: { name: keyof typeof SIGNS }) => (
   </svg>
 )
 
+/** The pages of the day. */
+export type Tab = 'shelf' | 'board' | 'gear' | 'tricks' | 'people'
+export const TABS: [Tab, string][] = [['shelf', 'Shelf'], ['board', 'Board'], ['gear', 'Fittings'], ['tricks', 'Tricks'], ['people', 'Regulars']]
+export const WINDOW = ['The neighbour is asleep', 'Her light is on', 'She is at the window', 'She has the phone in her hand!']
 /** The window across the street. What she does tells how long this can go on. */
 export function Neighbour({ heat }: { heat: number }) {
   const stage = heat < 12 ? 0 : heat < 42 ? 1 : heat < 72 ? 2 : 3
-  const words = ['The neighbour is asleep', 'Her light is on', 'She is at the window', 'She has the phone in her hand!']
+  const word = t(WINDOW[stage])
   return (
-    <span className={`bz-window s${stage}`} role="img" aria-label={words[stage]} title={words[stage]}>
+    <span className={`bz-window s${stage}`} role="img" aria-label={word} title={word}>
       <svg viewBox="0 0 48 44" aria-hidden>
         <rect x="1" y="1" width="46" height="42" rx="2" fill="#8a7a66" />
         <rect x="5" y="5" width="38" height="34" fill={stage ? '#f5cf73' : '#1b2430'} />

@@ -1,5 +1,7 @@
-import type { Award, Glass } from '../../game/hock/game'
+import type { Award, Glass, HockView } from '../../game/hock/game'
 import type { Kind } from '../../game/hock/cards'
+import { listOf, num, t } from '../../lang'
+import { nameOf } from '../party/kit'
 
 export const GLASS: Record<Glass, string> = { helles: 'Helles', weissbier: 'Weißbier', radler: 'Radler', wein: 'Wine', spezi: 'Spezi', wasser: 'Water' }
 
@@ -17,18 +19,16 @@ export const KIND: Record<Kind, { name: string; how: string; color: string }> = 
   wasser: { name: 'A Glasl Wasser', how: 'Everybody has a glass of water. No strokes for this one.', color: '#1f6b87' },
 }
 
-const s = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
-export const sips = (n: number) => (n === 1 ? 'one sip' : n === 2 ? 'two sips' : `${n} sips`)
-
 export const AWARD: Record<Award['id'], { title: string; two?: boolean; why: (n: number) => string }> = {
-  alike: { title: 'Spezln for life', why: (n) => `gave the same answer ${n}% of the time` },
-  apart: { title: 'Fire and water', why: (n) => (n ? `agreed only ${n}% of the time. Sit them together.` : 'did not agree once. Sit them together.') },
-  knows: { title: 'Sees through everybody', why: (n) => `was right about the others ${s(n, 'time')}` },
-  liar: { title: 'Honest face, big stories', why: (n) => `fooled ${n === 1 ? 'one person' : `${n} people`}` },
-  talk: { title: 'Talk of the table', why: (n) => `had ${s(n, 'finger')} pointed their way` },
-  fast: { title: 'Quickest Prost', why: (n) => `lifted the glass after ${(n / 1000).toFixed(2)} s` },
-  dry: { title: 'Got off lightly', why: (n) => (n ? `only ${s(n, 'stroke')} on the Fuizl` : 'not one stroke on the Fuizl') },
+  alike: { title: 'Spezln for life', why: (n) => t('gave the same answer {n}% of the time', { n }) },
+  apart: { title: 'Fire and water', why: (n) => t(n ? 'agreed only {n}% of the time. Sit them together.' : 'did not agree once. Sit them together.', { n }) },
+  knows: { title: 'Sees through everybody', why: (n) => t(n === 1 ? 'was right about the others {n} time' : 'was right about the others {n} times', { n }) },
+  liar: { title: 'Honest face, big stories', why: (n) => t(n === 1 ? 'fooled one person' : 'fooled {n} people', { n }) },
+  talk: { title: 'Talk of the table', why: (n) => t(n === 1 ? 'had {n} finger pointed their way' : 'had {n} fingers pointed their way', { n }) },
+  fast: { title: 'Quickest Prost', why: (n) => t('lifted the glass after {n} s', { n: num(n / 1000, 2) }) },
+  dry: { title: 'Got off lightly', why: (n) => t(!n ? 'not one stroke on the Fuizl' : n === 1 ? 'only {n} stroke on the Fuizl' : 'only {n} strokes on the Fuizl', { n }) },
 }
 
-/** "Anna, Ben and Cem" */
-export const list = (names: readonly string[]) => (names.length < 2 ? (names[0] ?? 'nobody') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`)
+/** "Anna, Ben and you", or with `first` for the beginning of a line "You, Anna and Ben". */
+export const names = (view: HockView, ids: readonly string[], first = false) =>
+  listOf(ids.map((id, i) => (id !== view.me ? nameOf(view, id) : first && !i ? t('You') : t('you'))), t('nobody'))

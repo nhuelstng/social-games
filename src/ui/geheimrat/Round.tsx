@@ -1,4 +1,5 @@
 import { type ReactNode, useState } from 'react'
+import { listOf, t } from '../../lang'
 import { sideOf, textOf } from '../../game/geheimrat/decrees'
 import { DANGER, DAWDLE, LOCAL_GOAL, PATIENCE, PRUSSIAN_GOAL, STOVE } from '../../game/geheimrat/game'
 import { isHost } from '../party/kit'
@@ -6,7 +7,7 @@ import { LocalMark, Patience, PowerIcon, PrussianMark, Square, Train } from './a
 import { Council, Draft, Passport, Peek, type RoundProps, Sure } from './bits'
 import { Portrait } from './heads'
 import { Minutes } from './Minutes'
-import { list, nameIn, POWER } from './words'
+import { ask, nameIn, POWER } from './words'
 
 export function Round(p: RoundProps) {
   return p.r.phase === 'reveal' ? <Reveal {...p} /> : <Step {...p} />
@@ -20,23 +21,23 @@ function Reveal(p: RoundProps) {
   return (
     <>
       <div className="content gh-main">
-        <h2>{r.role ? 'Who are you?' : 'The council is meeting'}</h2>
+        <h2>{t(r.role ? 'Who are you?' : 'The council is meeting')}</h2>
         {r.role ? <Passport view={view} r={r} onSeen={() => setSeen(true)} /> : <Watching />}
       </div>
       <div className="actions">
         {r.role && !ready && (
           <button className="btn primary" disabled={!seen} onClick={() => send({ type: 'ready' })}>
-            {seen ? 'I know who I am' : 'Open your papers first'}
+            {t(seen ? 'I know who I am' : 'Open your papers first')}
           </button>
         )}
-        {(ready || !r.role) && <p className="waiting">Still reading: {list(waiting.map((id) => nameIn(view, id)))}</p>}
-        <Help {...p} label="Start without them" />
+        {(ready || !r.role) && <p className="waiting">{t('Still reading: {names}', { names: listOf(waiting.map((id) => nameIn(view, id))) })}</p>}
+        <Help {...p} label={t('Start without them')} />
       </div>
     </>
   )
 }
 
-const Watching = () => <p className="gh-sub">You are watching. You get a seat in the next game.</p>
+const Watching = () => <p className="gh-sub">{t('You are watching. You get a seat in the next game.')}</p>
 
 /** For the host, when somebody has put their phone away. */
 function Help({ view, r, now, send, label }: RoundProps & { label: string }) {
@@ -78,10 +79,10 @@ function Step(p: RoundProps) {
   const mayVote = !!r.role && !inBerlin
 
   // Elected in dangerous times, and the game goes on: that says something.
-  const passed = r.prussian.length >= DANGER && <b>{iClerk ? 'You are' : `${clerk} is`} not the Geheimrat, or it would be over. </b>
+  const passed = r.prussian.length >= DANGER && <b>{iClerk ? t('You are not the Geheimrat, or it would be over.') : t('{clerk} is not the Geheimrat, or it would be over.', { clerk })} </b>
 
   const drafts = (
-    <div className="gh-hand" role="radiogroup" aria-label="Drafts">
+    <div className="gh-hand" role="radiogroup" aria-label={t('Drafts')}>
       {r.hand.map((d) => (
         <button key={d} role="radio" aria-checked={draft === d} className={`gh-pick ${draft === d ? 'on' : ''}`} onClick={() => setDraft(d)}>
           <Draft d={d} />
@@ -93,100 +94,100 @@ function Step(p: RoundProps) {
   const page = ((): Page => {
     switch (r.phase) {
       case 'nominate': {
-        const danger = r.prussian.length >= DANGER && 'If the Geheimrat is elected clerk now, Prussia wins.'
-        const sent = term?.power?.kind === 'ticket' && <b>{n(term.power.target)} was not the Geheimrat. </b>
+        const danger = r.prussian.length >= DANGER && t('If the Geheimrat is elected clerk now, Prussia wins.')
+        const sent = term?.power?.kind === 'ticket' && <b>{t('{who} was not the Geheimrat.', { who: n(term.power.target) })} </b>
         const barred = r.ids.filter((id) => id !== r.mayor && !r.out.includes(id) && !r.choice.includes(id))
-        const note = (id: string) => (barred.includes(id) ? (id === r.last?.clerk ? 'last clerk' : 'last mayor') : undefined)
+        const note = (id: string) => (barred.includes(id) ? t(id === r.last?.clerk ? 'last clerk' : 'last mayor') : undefined)
         return iMayor
           ? {
-              title: 'You are mayor. Who is your clerk?',
-              sub: <>{sent}{danger || 'Listen to the others first. Then they vote on your choice.'}</>,
+              title: t('You are mayor. Who is your clerk?'),
+              sub: <>{sent}{danger || t('Listen to the others first. Then they vote on your choice.')}</>,
               pick: true,
               note,
               act: (
                 <button className="btn primary" disabled={!chosen} onClick={() => chosen && send({ type: 'nominate', target: chosen })}>
-                  {chosen ? `Propose ${n(chosen)}` : 'Tap somebody'}
+                  {chosen ? t('Propose {who}', { who: n(chosen) }) : t('Tap somebody')}
                 </button>
               ),
             }
-          : { title: `${mayor} is mayor and looks for a clerk`, sub: <>{sent}{danger || 'Recommend somebody. Yourself, for example.'}</>, note, help: `Choose for ${mayor}` }
+          : { title: t('{mayor} is mayor and looks for a clerk', { mayor }), sub: <>{sent}{danger || t('Recommend somebody. Yourself, for example.')}</>, note, help: t('Choose for {mayor}', { mayor }) }
       }
       case 'vote': {
         const missing = r.ids.filter((id) => !r.out.includes(id) && !r.voted.includes(id))
         return {
-          title: `Mayor ${mayor}, clerk ${clerk}?`,
-          sub: r.prussian.length >= DANGER ? `Is ${iClerk ? 'the clerk' : clerk} the Geheimrat? Then a yes ends the game, and Prussia wins.` : 'Talk first. You can change your vote until the last one is in.',
-          note: (id) => (r.voted.includes(id) ? 'has voted' : undefined),
+          title: t('Mayor {mayor}, clerk {clerk}?', { mayor, clerk }),
+          sub: r.prussian.length < DANGER ? t('Talk first. You can change your vote until the last one is in.') : iClerk ? t('Is the clerk the Geheimrat? Then a yes ends the game, and Prussia wins.') : t('Is {clerk} the Geheimrat? Then a yes ends the game, and Prussia wins.', { clerk }),
+          note: (id) => (r.voted.includes(id) ? t('has voted') : undefined),
           act: mayVote && (
             <>
               <div className="gh-votes">
                 {([true, false] as const).map((yes) => (
                   <button key={String(yes)} aria-pressed={r.myVote === yes} className={`gh-vote ${yes ? 'yes' : 'no'} ${r.myVote === yes ? 'on' : ''}`} onClick={() => send({ type: 'vote', yes })}>
                     <b>{yes ? 'Jawoi' : 'Naa'}</b>
-                    <span>{yes ? 'Yes, elect them' : 'No, not those two'}</span>
+                    <span>{t(yes ? 'Yes, elect them' : 'No, not those two')}</span>
                   </button>
                 ))}
               </div>
-              {r.myVote !== null && <p className="count">Waiting for {missing.length > 3 ? `${missing.length} votes` : list(missing.map(n))}</p>}
+              {r.myVote !== null && <p className="count">{missing.length > 3 ? t('Waiting for {n} votes', { n: missing.length }) : t('Waiting for {names}', { names: listOf(missing.map(n)) })}</p>}
             </>
           ),
-          help: 'Count without the rest',
+          help: t('Count without the rest'),
         }
       }
       case 'counted':
         return {
-          title: term.elected ? `Elected, ${term.yes.length} to ${term.no.length}` : `Not elected, ${term.yes.length} to ${term.no.length}`,
+          title: t(term.elected ? 'Elected, {yes} to {no}' : 'Not elected, {yes} to {no}', { yes: term.yes.length, no: term.no.length }),
           sub: term.elected
             ? r.prussian.length >= DANGER && !r.cleared.includes(term.clerk)
-              ? <b>Three Prussian decrees or more hang. If {clerk} is the Geheimrat, the game ends now …</b>
-              : `Mayor ${mayor} and clerk ${clerk} get to work.`
+              ? <b>{t('Three Prussian decrees or more hang. If {clerk} is the Geheimrat, the game ends now …', { clerk })}</b>
+              : t('Mayor {mayor} and clerk {clerk} get to work.', { mayor, clerk })
             : r.fails >= PATIENCE
-              ? 'The third failure in a row. The Stammtisch has had enough.'
-              : `Failure ${r.fails} of ${PATIENCE}. After the third in a row the Stammtisch nails up the top draft.`,
-          note: (id) => (term.yes.includes(id) ? <em className="yes">Jawoi</em> : term.no.includes(id) ? <em className="no">Naa</em> : undefined),
+              ? t('The third failure in a row. The Stammtisch has had enough.')
+              : t('Failure {n} of {all}. After the third in a row the Stammtisch nails up the top draft.', { n: r.fails, all: PATIENCE }),
+          note: (id) => (term.yes.includes(id) ? <em className="yes">{'Jawoi'}</em> : term.no.includes(id) ? <em className="no">{'Naa'}</em> : undefined),
         }
       case 'mayor':
         return iMayor
           ? {
-              title: 'Drop one draft',
-              sub: <>{passed}{clerk} gets the other two. Say what you like about it afterwards, nobody can check.</>,
+              title: t('Drop one draft'),
+              sub: <>{passed}{t('{clerk} gets the other two. Say what you like about it afterwards, nobody can check.', { clerk })}</>,
               body: drafts,
               act: (
                 <button className="btn primary" disabled={draft === null} onClick={() => draft !== null && send({ type: 'drop', draft })}>
-                  {draft === null ? 'Tap the one to drop' : `Drop this ${sideOf(draft) === 'local' ? 'white-blue' : 'Prussian'} draft`}
+                  {t(draft === null ? 'Tap the one to drop' : sideOf(draft) === 'local' ? 'Drop this white-blue draft' : 'Drop this Prussian draft')}
                 </button>
               ),
             }
-          : { title: `${mayor} reads three drafts`, sub: <>{passed}One goes in the bin, two go to {iClerk ? 'you' : clerk}. Mayor and clerk don’t talk now.</>, help: `Drop one for ${mayor}` }
+          : { title: t('{mayor} reads three drafts', { mayor }), sub: <>{passed}{iClerk ? t('One goes in the bin, two go to you. Mayor and clerk don’t talk now.') : t('One goes in the bin, two go to {clerk}. Mayor and clerk don’t talk now.', { clerk })}</>, help: t('Drop one for {mayor}', { mayor }) }
       case 'clerk':
         return iClerk
           ? {
-              title: 'Pass one decree',
-              sub: r.refused ? `${mayor} says no to the stove. You have to pass one.` : `${mayor} left you these two. The other one goes in the bin.`,
+              title: t('Pass one decree'),
+              sub: t(r.refused ? '{mayor} says no to the stove. You have to pass one.' : '{mayor} left you these two. The other one goes in the bin.', { mayor }),
               body: drafts,
               act: (
                 <>
                   <button className="btn primary" disabled={draft === null} onClick={() => draft !== null && send({ type: 'pass', draft })}>
-                    {draft === null ? 'Tap the one to pass' : `Pass this ${sideOf(draft) === 'local' ? 'white-blue' : 'Prussian'} draft`}
+                    {t(draft === null ? 'Tap the one to pass' : sideOf(draft) === 'local' ? 'Pass this white-blue draft' : 'Pass this Prussian draft')}
                   </button>
                   {r.prussian.length >= STOVE && !r.refused && (
                     <button className="btn secondary small" onClick={() => send({ type: 'stove' })}>
-                      Ask {mayor} to burn both
+                      {t('Ask {mayor} to burn both', { mayor })}
                     </button>
                   )}
                 </>
               ),
             }
           : {
-              title: `${clerk} has two drafts`,
-              sub: r.refused ? `${clerk} wanted to burn both, ${iMayor ? 'you' : mayor} said no. One of them will hang.` : 'One of them will hang on the square in a moment.',
-              help: `Pass one for ${clerk}`,
+              title: t('{clerk} has two drafts', { clerk }),
+              sub: t(!r.refused ? 'One of them will hang on the square in a moment.' : iMayor ? '{clerk} wanted to burn both, you said no. One of them will hang.' : '{clerk} wanted to burn both, {mayor} said no. One of them will hang.', { clerk, mayor }),
+              help: t('Pass one for {clerk}', { clerk }),
             }
       case 'veto':
         return iMayor
           ? {
-              title: 'Into the stove?',
-              sub: `${clerk} wants to burn both drafts. That counts as a failed election${r.fails + 1 >= PATIENCE ? ', the third in a row: the Stammtisch nails up the top draft' : ''}.`,
+              title: t('Into the stove?'),
+              sub: t(r.fails + 1 >= PATIENCE ? '{clerk} wants to burn both drafts. That counts as a failed election, the third in a row: the Stammtisch nails up the top draft.' : '{clerk} wants to burn both drafts. That counts as a failed election.', { clerk }),
               body: (
                 <div className="gh-hand">
                   {r.hand.map((d) => (
@@ -199,15 +200,15 @@ function Step(p: RoundProps) {
               act: (
                 <>
                   <button className="btn primary" onClick={() => send({ type: 'answer', yes: true })}>
-                    Burn both
+                    {t('Burn both')}
                   </button>
                   <button className="btn secondary" onClick={() => send({ type: 'answer', yes: false })}>
-                    No, {clerk} has to pass one
+                    {t('No, {clerk} has to pass one', { clerk })}
                   </button>
                 </>
               ),
             }
-          : { title: `${iClerk ? 'You want' : `${clerk} wants`} to burn both drafts`, sub: `${mayor} decides whether they go into the stove.`, help: `Say no for ${mayor}` }
+          : { title: iClerk ? t('You want to burn both drafts') : t('{clerk} wants to burn both drafts', { clerk }), sub: t('{mayor} decides whether they go into the stove.', { mayor }), help: t('Say no for {mayor}', { mayor }) }
       case 'decree':
         return decreePage()
       case 'power':
@@ -224,17 +225,17 @@ function Step(p: RoundProps) {
     const local = sideOf(d) === 'local'
     const next = local || term.stammtisch ? null : r.powers[r.prussian.length - 1]
     return {
-      title: term.stammtisch ? 'The Stammtisch decides' : local ? 'White-blue! A decree hangs' : 'A Prussian decree hangs',
+      title: t(term.stammtisch ? 'The Stammtisch decides' : local ? 'White-blue! A decree hangs' : 'A Prussian decree hangs'),
       sub: term.stammtisch
-        ? `Three failures in a row: they nailed up the top draft themselves.${local ? '' : ' It brings no power.'}`
-        : `Passed by mayor ${mayor} and clerk ${clerk}.${next ? ` It brings ${mayor} a power: ${POWER[next].name}.` : ''}`,
+        ? t('Three failures in a row: they nailed up the top draft themselves.') + (local ? '' : ` ${t('It brings no power.')}`)
+        : t('Passed by mayor {mayor} and clerk {clerk}.', { mayor, clerk }) + (next ? ` ${t('It brings {mayor} a power: {power}.', { mayor, power: t(POWER[next].name) })}` : ''),
       body: (
         <div className={`gh-poster ${local ? 'local' : 'prussian'}`}>
           <svg viewBox="-14 -16 28 28" aria-hidden>
             {local ? <LocalMark /> : <PrussianMark />}
           </svg>
-          <span>By order of the council</span>
-          <b>{textOf(d)}</b>
+          <span>{t('By order of the council')}</span>
+          <b>{t(textOf(d))}</b>
         </div>
       ),
     }
@@ -245,8 +246,8 @@ function Step(p: RoundProps) {
     if (kind === 'drawer')
       return iMayor
         ? {
-            title: 'The next three drafts',
-            sub: 'Only you see them. The mayor who is elected next gets these three.',
+            title: t('The next three drafts'),
+            sub: t('Only you see them. The mayor who is elected next gets these three.'),
             body: (
               <div className="gh-hand">
                 {r.hand.map((d) => (
@@ -258,21 +259,21 @@ function Step(p: RoundProps) {
             ),
             act: (
               <button className="btn primary" onClick={() => send({ type: 'on' })}>
-                Close the drawer
+                {t('Close the drawer')}
               </button>
             ),
           }
-        : { title: POWER.drawer.ask(mayor), sub: 'Ask what the next three drafts are. You may even get an answer.', help: `Close it for ${mayor}` }
+        : { title: ask('drawer', mayor), sub: t('Ask what the next three drafts are. You may even get an answer.'), help: t('Close it for {mayor}', { mayor }) }
     const mine = {
-      papers: ['Whose papers do you want to see?', 'You learn the side, not whether it is the Geheimrat.', (x: string) => `Read ${x}’s papers`],
-      chain: ['Who gets the chain?', 'They are mayor next. After that the chain goes round as before.', (x: string) => `Hand it to ${x}`],
-      ticket: ['Who takes the train to Berlin?', 'If it is the Geheimrat, the locals win. If not, somebody is gone for good.', (x: string) => `Send ${x} to Berlin`],
+      papers: [t('Whose papers do you want to see?'), t('You learn the side, not whether it is the Geheimrat.'), (who: string) => t('Read {who}’s papers', { who })],
+      chain: [t('Who gets the chain?'), t('They are mayor next. After that the chain goes round as before.'), (who: string) => t('Hand it to {who}', { who })],
+      ticket: [t('Who takes the train to Berlin?'), t('If it is the Geheimrat, the locals win. If not, somebody is gone for good.'), (who: string) => t('Send {who} to Berlin', { who })],
     } as const
     const [title, sub, go] = mine[kind]
     const theirs = {
-      papers: `${mayor} will know which side they are on. You will only know what ${mayor} says.`,
-      chain: 'Whoever gets it is mayor next.',
-      ticket: 'Whoever gets it is out of the game. If it is the Geheimrat, the locals win.',
+      papers: t('{mayor} will know which side they are on. You will only know what {mayor} says.', { mayor }),
+      chain: t('Whoever gets it is mayor next.'),
+      ticket: t('Whoever gets it is out of the game. If it is the Geheimrat, the locals win.'),
     }[kind]
     return iMayor
       ? {
@@ -281,11 +282,11 @@ function Step(p: RoundProps) {
           pick: true,
           act: (
             <button className="btn primary" disabled={!chosen} onClick={() => chosen && send({ type: 'target', target: chosen })}>
-              {chosen ? go(n(chosen)) : 'Tap somebody'}
+              {chosen ? go(n(chosen)) : t('Tap somebody')}
             </button>
           ),
         }
-      : { title: POWER[kind].ask(mayor), sub: theirs, help: `Choose for ${mayor}` }
+      : { title: ask(kind, mayor), sub: theirs, help: t('Choose for {mayor}', { mayor }) }
   }
 
   function poweredPage(): Page {
@@ -295,31 +296,31 @@ function Step(p: RoundProps) {
       const side = target ? r.papers[target] : undefined
       return iMayor && side
         ? {
-            title: `${who} is ${side === 'local' ? 'a local' : 'with the Preißn'}`,
-            sub: 'Tell the others, or tell them something else.',
+            title: t(side === 'local' ? '{who} is a local' : '{who} is with the Preißn', { who }),
+            sub: t('Tell the others, or tell them something else.'),
             body: (
               <div className="gh-result">
                 <Portrait role={side === 'local' ? 'local' : 'preiss'} />
-                <span>{side === 'local' ? 'Born here. Everything in order.' : 'Issued in Berlin. Preiß or Geheimrat, the papers don’t say.'}</span>
+                <span>{t(side === 'local' ? 'Born here. Everything in order.' : 'Issued in Berlin. Preiß or Geheimrat, the papers don’t say.')}</span>
               </div>
             ),
             act: (
               <button className="btn primary" onClick={() => send({ type: 'on' })}>
-                Give them back
+                {t('Give them back')}
               </button>
             ),
           }
-        : { title: target === me ? `${mayor} reads your papers` : `${mayor} reads ${who}’s papers`, sub: target === me ? `${mayor} now knows which side you are on.` : `Ask ${mayor} what they say.`, help: `Go on without ${mayor}` }
+        : { title: t(target === me ? '{mayor} reads your papers' : '{mayor} reads {who}’s papers', { mayor, who }), sub: t(target === me ? '{mayor} now knows which side you are on.' : 'Ask {mayor} what they say.', { mayor }), help: t('Go on without {mayor}', { mayor }) }
     }
-    if (kind === 'chain') return { title: target === me ? 'You get the chain' : `${who} gets the chain`, sub: `${target === me ? 'You are' : `${who} is`} mayor next. Then it goes round as before.` }
+    if (kind === 'chain') return { title: t(target === me ? 'You get the chain' : '{who} gets the chain', { who }), sub: t(target === me ? 'You are mayor next. Then it goes round as before.' : '{who} is mayor next. Then it goes round as before.', { who }) }
     return {
-      title: target === me ? 'You are on the train to Berlin' : `${who} is on the train to Berlin`,
-      sub: 'One way, second class. If that was the Geheimrat, the game ends now …',
+      title: t(target === me ? 'You are on the train to Berlin' : '{who} is on the train to Berlin', { who }),
+      sub: t('One way, second class. If that was the Geheimrat, the game ends now …'),
       body: <Train />,
     }
   }
 
-  const note = (id: string) => page.note?.(id) ?? (r.cleared.includes(id) && !r.out.includes(id) ? 'not Geheimrat' : undefined)
+  const note = (id: string) => page.note?.(id) ?? (r.cleared.includes(id) && !r.out.includes(id) ? t('not Geheimrat') : undefined)
   const left = r.endsAt ? Math.max(0, Math.ceil((r.endsAt - now) / 1000)) : null
   return (
     <>
@@ -330,17 +331,17 @@ function Step(p: RoundProps) {
         fresh={r.phase === 'decree' && term.decree !== null ? sideOf(term.decree) : null}
       />
       <div className="gh-strip">
-        <span aria-label={`${r.local.length} of ${LOCAL_GOAL} white-blue decrees`}>
+        <span aria-label={t('{n} of {all} white-blue decrees', { n: r.local.length, all: LOCAL_GOAL })}>
           {r.local.length}/{LOCAL_GOAL}
-          <i>white-blue</i>
+          <i>{t('white-blue')}</i>
         </span>
         <span className="gh-mood">
           <Patience fails={r.fails} />
-          <i>{r.fails ? `${PATIENCE - r.fails} more: Stammtisch decides` : 'The Stammtisch is patient'}</i>
+          <i>{r.fails ? t('{n} more: Stammtisch decides', { n: PATIENCE - r.fails }) : t('The Stammtisch is patient')}</i>
         </span>
-        <span aria-label={`${r.prussian.length} of ${PRUSSIAN_GOAL} Prussian decrees`}>
+        <span aria-label={t('{n} of {all} Prussian decrees', { n: r.prussian.length, all: PRUSSIAN_GOAL })}>
           {r.prussian.length}/{PRUSSIAN_GOAL}
-          <i>Prussian</i>
+          <i>{t('Prussian##decrees')}</i>
         </span>
       </div>
       <div className="content gh-main">
@@ -350,7 +351,7 @@ function Step(p: RoundProps) {
             {page.title}
           </h2>
           {page.sub && <p className="gh-sub">{page.sub}</p>}
-          {inBerlin && r.phase !== 'powered' && <p className="gh-sub">You are in Berlin. Watch, and keep it to yourself.</p>}
+          {inBerlin && r.phase !== 'powered' && <p className="gh-sub">{t('You are in Berlin. Watch, and keep it to yourself.')}</p>}
           {!r.role && <Watching />}
         </div>
         {page.body}
@@ -359,7 +360,7 @@ function Step(p: RoundProps) {
           <Peek view={view} r={r} />
           <Minutes view={view} r={r}>
             {isHost(view) && (
-              <Sure onSure={() => send({ type: 'lobby' })}>End this game for everybody</Sure>
+              <Sure onSure={() => send({ type: 'lobby' })}>{t('End this game for everybody')}</Sure>
             )}
           </Minutes>
         </div>
@@ -367,7 +368,7 @@ function Step(p: RoundProps) {
       <div className="actions">
         {page.act}
         {page.help && <Help {...p} label={page.help} />}
-        {left !== null && <p className="count">Goes on in {left}</p>}
+        {left !== null && <p className="count">{t('Goes on in {n}', { n: left })}</p>}
       </div>
     </>
   )

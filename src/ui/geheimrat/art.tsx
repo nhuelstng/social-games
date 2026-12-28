@@ -1,6 +1,7 @@
 // Noon on the village square: the maypole on one side, a black and white border
 // post on the other.
 import type { ReactNode } from 'react'
+import { t } from '../../lang'
 import type { Power } from '../../game/geheimrat/game'
 import { INK, SKIN } from './heads'
 
@@ -154,7 +155,7 @@ export function Square({ local, prussian, powers, fresh }: { local: number; prus
 
 /** Three mugs on the Stammtisch: how much patience is left. */
 export const Patience = ({ fails }: { fails: number }) => (
-  <span className="gh-patience" role="img" aria-label={`${fails} of 3 elections failed in a row`}>
+  <span className="gh-patience" role="img" aria-label={t('{n} of 3 elections failed in a row', { n: fails })}>
     {[0, 1, 2].map((i) => (
       <svg key={i} viewBox="-11 -14 28 26" aria-hidden>
         {i < 3 - fails ? (

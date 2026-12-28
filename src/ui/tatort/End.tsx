@@ -1,16 +1,18 @@
 // The end: who accused whom, one innocent after the other with their secret, and then
 // the confession.
 import { useLayoutEffect } from 'react'
-import { AWAY_WITH_IT } from '../../game/tatort/game'
-import type { Row } from '../../game/tatort/logic'
+import { t } from '../../lang'
+import { rich } from '../../lang/rich'
+import { AWAY_WITH_IT, type Laid } from '../../game/tatort/game'
+import { CATS, type Row } from '../../game/tatort/logic'
 import { isHost, nameOf, Scores } from '../party/kit'
 import { useSettled } from '../party/settled'
 import { accusation } from './Tasks'
-import { Careful, nameIn, spots } from './bits'
+import { Careful, catName, nameIn, spots } from './bits'
 import { Face } from './faces'
 import { PlaceIcon, ThingIcon } from './icons'
 import { Paper } from './Paper'
-import { excuse, fact, personOf, placeOf, quarrelOf, thingOf, upper, withPlayer } from './say'
+import { at, excuse, fact, personOf, quarrel, quarrelOf, thing, thingOf, tidy, upper, who, withPlayer } from './say'
 import { fromMe, STORY } from './stories'
 import type { MatchProps } from './TatortRoom'
 
@@ -22,13 +24,13 @@ export function Reveal(p: MatchProps) {
     window.scrollTo(0, 0)
   }, [m.step])
   const cleared = m.cleared[m.cleared.length - 1]
-  const next = m.step === 0 ? 'Go on: who was it not?' : m.step < last - 1 ? 'And who else was it not?' : m.step === last - 1 ? 'So it was …' : 'Who gets the points?'
+  const next = t(m.step === 0 ? 'Go on: who was it not?' : m.step < last - 1 ? 'And who else was it not?' : m.step === last - 1 ? 'So it was …' : 'Who gets the points?')
   return (
     <>
       <div className="content tt-end" key={m.step}>
         {m.step === 0 ? <Votes {...p} /> : m.end ? <Confession {...p} /> : cleared && <NotMe {...p} row={cleared} left={last - m.cleared.length} />}
         {m.step > 0 && m.step < last && (
-          <ul className="tt-lineup" aria-label="Still under suspicion">
+          <ul className="tt-lineup" aria-label={t('Still under suspicion')}>
             {spots(m).map((s) => (
               <li key={s} className={m.cleared.some((r) => r.s === s) ? 'free' : ''}>
                 <Face who={m.cast[s]} size={52} />
@@ -44,7 +46,7 @@ export function Reveal(p: MatchProps) {
             {next}
           </button>
         ) : (
-          <p className="waiting">{nameOf(view, view.hostId)} turns the page</p>
+          <p className="waiting">{t('{name} turns the page', { name: nameOf(view, view.hostId) })}</p>
         )}
       </div>
     </>
@@ -58,22 +60,22 @@ function Votes({ m }: MatchProps) {
     .sort((a, b) => b.by.length - a.by.length)
   return (
     <>
-      <h2>The envelopes are open</h2>
-      <p className="tt-help">Everybody points at somebody.</p>
+      <h2>{t('The envelopes are open')}</h2>
+      <p className="tt-help">{t('Everybody points at somebody.')}</p>
       <ul className="tt-votes">
         {votes.map(({ s, by }, i) => (
           <li key={s} style={{ animationDelay: `${i * 250}ms` }}>
             <Face who={m.cast[s]} size={64} />
             <div>
-              <b>{withPlayer(m, s)}</b>
+              <b>{upper(withPlayer(m, s))}</b>
               <span>
-                accused by {by.map((x) => (x === m.seat ? 'you' : nameIn(m, x))).join(', ')}
+                {t('accused by {names}', { names: by.map((x) => (x === m.seat ? t('you##accused by') : nameIn(m, x))).join(', ') })}
               </span>
             </div>
             <em>{by.length}</em>
           </li>
         ))}
-        {!votes.length && <li className="none">Nobody has accused anybody. The village prefers not to talk about it.</li>}
+        {!votes.length && <li className="none">{t('Nobody has accused anybody. The village prefers not to talk about it.')}</li>}
       </ul>
     </>
   )
@@ -81,23 +83,22 @@ function Votes({ m }: MatchProps) {
 
 /** One suspicion less, and the secret behind it. */
 function NotMe({ m, row, left }: MatchProps & { row: Row; left: number }) {
-  const p = personOf(m, row.s)
   const seat = m.seats[row.s]
   const fooled = m.accused!.filter((a, i) => a?.[0] === row.s && i !== row.s).length
   const mine = row.s === m.seat
   return (
     <div className="tt-notme">
       <Face who={m.cast[row.s]} size={132} className="big" />
-      <h2>It was not {p.name}</h2>
+      <h2>{t('It was not {who}', { who: who(m, row.s, 'nom') })}</h2>
       <p className="tt-help">
-        {mine ? 'That is you. Read it out loud, with dignity.' : seat && !seat.gone ? `${seat.name}, read it out loud.` : `${p.name} is not here to explain it. So here it is.`}
+        {mine ? t('That is you. Read it out loud, with dignity.') : seat && !seat.gone ? t('{name}, read it out loud.', { name: seat.name }) : tidy(t('{who} is not here to explain it. So here it is.', { who: who(m, row.s, 'nom') }))}
       </p>
       <blockquote>
         <p>
-          “At nine o'clock I was {placeOf(m, row.p).at}. {excuse(m, row.s, row.p)}”
+          {t('“At nine o\'clock I was {at}. {excuse}”', { at: at(m, row.p), excuse: excuse(m, row.s, row.p) })}
         </p>
         <p>
-          “And I had {thingOf(m, row.t).the} with me. {thingOf(m, row.t).why}”
+          {t('“And I had {thing} with me. {why}”', { thing: thing(m, row.t, 'acc'), why: t(thingOf(m, row.t).why) })}
         </p>
         <span>
           <PlaceIcon id={m.places[row.p]} size={44} />
@@ -105,8 +106,8 @@ function NotMe({ m, row, left }: MatchProps & { row: Row; left: number }) {
         </span>
       </blockquote>
       <p className="tt-help">
-        {fooled > 0 ? `${fooled === 1 ? 'One of you owes' : `${fooled} of you owe`} ${p.name} a beer. ` : ''}
-        {left === 1 ? 'One is left.' : `${left} are left.`}
+        {fooled > 0 && `${t(fooled === 1 ? 'One of you owes {who} a beer.' : '{n} of you owe {who} a beer.', { n: fooled, who: who(m, row.s, 'dat') })} `}
+        {t(left === 1 ? 'One is left.' : '{n} are left.', { n: left })}
       </p>
     </div>
   )
@@ -120,12 +121,17 @@ function Confession({ m }: MatchProps) {
   return (
     <>
       <div className="tt-stamp" aria-hidden>
-        It was
+        {t('It was')}
       </div>
       <Paper
         no={m.n}
-        head={`${p.full} did it!`}
-        sub={solved ? `The Stammtisch solved the case. ${seat ? `${seat.name} was sitting among them the whole time.` : `${p.name} was not even at the table.`}` : seat ? `And the Stammtisch had no idea. ${seat.name} was sitting right among them.` : `${p.name} was not even at the table, and nobody thought of that.`}
+        head={t('{who} did it!', { who: t(p.full) })}
+        sub={tidy(t(
+          solved
+            ? seat ? 'The Stammtisch solved the case. {who} was sitting among them the whole time.' : 'The Stammtisch solved the case. {who} was not even at the table.'
+            : seat ? 'And the Stammtisch had no idea. {who} was sitting right among them.' : '{who} was not even at the table, and nobody thought of that.',
+          { who: seat ? seat.name : who(m, row.s, 'nom') },
+        ))}
         picture={
           <div className="tt-mug">
             <Face who={m.cast[row.s]} size={150} ring={false} />
@@ -135,20 +141,29 @@ function Confession({ m }: MatchProps) {
         }
       >
         <p>
-          <b>{upper(placeOf(m, row.p).at)}, nine o'clock.</b> {st.scene} Then {p.name} came in, and {p.she ? 'she' : 'he'} had {thingOf(m, row.t).the} with {p.she ? 'her' : 'him'}.
+          {rich('<b>{at}, nine o\'clock.</b> {scene}', { at: upper(at(m, row.p)), scene: t(st.scene) })}{' '}
+          {t(p.she ? 'Then {who} came in, and she had {thing} with her.' : 'Then {who} came in, and he had {thing} with him.', { who: who(m, row.s, 'nom'), thing: thing(m, row.t, 'acc') })}
         </p>
         <p>
-          It was about {quarrelOf(m, row.q).about}. “{fromMe(quarrelOf(m, row.q).line)}”
+          {t('It was about {quarrel}. “{line}”', { quarrel: quarrel(m, row.q, 'acc'), line: t(fromMe(quarrelOf(m, row.q).line)) })}
         </p>
         <p>
-          {thingOf(m, row.t).blow} {st.deed}
+          {t(thingOf(m, row.t).blow)} {t(st.deed)}
         </p>
-        <p>{st.after}</p>
-        <p className="tt-last">“{p.last}”</p>
-        <p>{solved ? st.got : st.away}</p>
+        <p>{t(st.after)}</p>
+        <p className="tt-last">{t('“{text}”', { text: t(p.last) })}</p>
+        <p>{t(solved ? st.got : st.away)}</p>
       </Paper>
     </>
   )
+}
+
+/** Whose mat it was, and whether the others ever got to read it. */
+function had(m: MatchProps['m'], c: Laid): string {
+  const shown = m.table.some((x) => x.id === c.id)
+  return c.by === m.seat
+    ? t(shown ? 'You had this one.' : 'You had this one, and it never got to the table.')
+    : t(shown ? '{name} had this one.' : '{name} had this one, and it never got to the table.', { name: nameIn(m, c.by) })
 }
 
 export function Over(p: MatchProps) {
@@ -164,9 +179,9 @@ export function Over(p: MatchProps) {
     <>
       <div className="content tt-end tt-over">
         <div>
-          <h2>{end.solved ? 'Case closed' : culprit ? `${culprit.name} got away with it` : 'The case stays open'}</h2>
+          <h2>{end.solved ? t('Case closed') : culprit ? t('{name} got away with it', { name: culprit.name }) : t('The case stays open')}</h2>
           <p className="tt-help">
-            {accusation(p, [end.row.s, end.row.p, end.row.t, end.row.q])} {culprit ? `Played by ${culprit.name}.` : 'Nobody at the table had lied.'}
+            {accusation(p, [end.row.s, end.row.p, end.row.t, end.row.q])} {culprit ? t('Played by {name}.', { name: culprit.name }) : t('Nobody at the table had lied.')}
           </p>
           <ul className="tt-result">
             {ranked.map((i) => {
@@ -179,28 +194,28 @@ export function Over(p: MatchProps) {
                   <div>
                     <b>
                       {nameIn(m, i)}
-                      {!guilty && best > 1 && end.points[i] === best && <i> best detective</i>}
-                      {guilty && <i> the culprit</i>}
+                      {!guilty && best > 1 && end.points[i] === best && <i> {t('best detective')}</i>}
+                      {guilty && <i> {t('the culprit')}</i>}
                     </b>
                     {guilty ? (
                       <span>
-                        {end.solved ? 'Caught. A point for everybody who was fooled.' : `Not caught, that is ${AWAY_WITH_IT} points.`}
-                        {lied && ` Claimed to have been ${placeOf(m, culprit.said!).at}.`}
+                        {end.solved ? t('Caught. A point for everybody who was fooled.') : t('Not caught, that is {n} points.', { n: AWAY_WITH_IT })}
+                        {lied && ` ${t('Claimed to have been {at}.', { at: at(m, culprit.said!) })}`}
                       </span>
                     ) : a ? (
                       <span className="tt-hits">
-                        {(['who', 'where', 'with what', 'why'] as const).map((w, j) => (
-                          <em key={w} className={hit![j] ? 'yes' : ''}>
-                            {hit![j] ? '✓' : '✕'} {w}
+                        {CATS.map((c, j) => (
+                          <em key={c} className={hit![j] ? 'yes' : ''}>
+                            {hit![j] ? '✓' : '✕'} {catName(c).toLowerCase()}
                           </em>
                         ))}
                       </span>
                     ) : (
-                      <span>Accused nobody.</span>
+                      <span>{t('Accused nobody.')}</span>
                     )}
                     {!guilty && (
                       <span>
-                        {m.seats[i].early ? 'Came out with the secret early.' : 'Kept the secret until the end: one point.'}
+                        {t(m.seats[i].early ? 'Came out with the secret early.' : 'Kept the secret until the end: one point.')}
                       </span>
                     )}
                   </div>
@@ -211,7 +226,7 @@ export function Over(p: MatchProps) {
           </ul>
           {view.match!.n > 1 && (
             <>
-              <h3>The whole evening</h3>
+              <h3>{t('The whole evening')}</h3>
               <Scores view={view} scores={view.scores} />
             </>
           )}
@@ -219,7 +234,7 @@ export function Over(p: MatchProps) {
         <div>
           {end.hidden.length > 0 && culprit && (
             <details className="tt-fold" open>
-              <summary>What {culprit.name} kept quiet about</summary>
+              <summary>{t('What {name} kept quiet about', { name: culprit.name })}</summary>
               <ul>
                 {end.hidden.map((c) => (
                   <li key={c.id}>{fact(m, c.c)}</li>
@@ -228,14 +243,14 @@ export function Over(p: MatchProps) {
             </details>
           )}
           <details className="tt-fold" open>
-            <summary>How you could have known</summary>
-            <p className="tt-help">These {end.core.length} mats are enough, together with where the innocent said they were.</p>
+            <summary>{t('How you could have known')}</summary>
+            <p className="tt-help">{t('These {n} mats are enough, together with where the innocent said they were.', { n: end.core.length })}</p>
             <ul>
               {end.core.map((c) => (
                 <li key={c.id}>
                   {fact(m, c.c)}
                   <small>
-                    {c.by === m.seat ? 'You' : nameIn(m, c.by)} had this one{m.table.some((x) => x.id === c.id) ? '' : ', and it never got to the table'}.
+                    {had(m, c)}
                   </small>
                 </li>
               ))}
@@ -247,12 +262,12 @@ export function Over(p: MatchProps) {
         {host ? (
           <>
             <button className="btn primary" disabled={!settled} onClick={() => settled && p.again()}>
-              Another case
+              {t('Another case')}
             </button>
-            <Careful label="Back to the lobby" sure="Yes, back to the lobby" onYes={() => send({ type: 'lobby' })} />
+            <Careful label={t('Back to the lobby')} sure={t('Yes, back to the lobby')} onYes={() => send({ type: 'lobby' })} />
           </>
         ) : (
-          <p className="waiting">{nameOf(view, view.hostId)} decides whether there is another case</p>
+          <p className="waiting">{t('{name} decides whether there is another case', { name: nameOf(view, view.hostId) })}</p>
         )}
       </div>
     </>
