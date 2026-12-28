@@ -19,6 +19,10 @@ describe('turnConfig', () => {
     })
   })
 
+  it('never leads through a server elsewhere, whatever a link says', () => {
+    for (const h of ['evil.example', 'localhost.evil.example', '10.0.0.1']) expect(turnConfig(`?turn=sg:pw@${h}:3478`)).toBeUndefined()
+  })
+
   it('survives spaces from a wrapped terminal link', () => {
     expect(turnConfig('?turn=sg:pw@localhost:3%20%20478')).toEqual(turnConfig('?turn=sg:pw@localhost:3478'))
   })

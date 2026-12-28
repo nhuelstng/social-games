@@ -1,10 +1,10 @@
-import { lazy, type ReactNode, Suspense, useEffect, useState } from 'react'
+import { createContext, lazy, type ReactNode, Suspense, useEffect, useState } from 'react'
 import { t } from '../lang'
 import { canReachSignaling, connectionDetails } from '../app/connect'
 import { Speaks } from '../lang/Speaks'
 import type { GameId } from '../game/registry'
 import type { Intent, PlayerView } from '../game/types'
-import type { Session, Snapshot } from '../net/session'
+import { isOut, type Session, type Snapshot } from '../net/session'
 import { AgeNote } from './Age'
 import { Mask, Scenery } from './art'
 import { useHostNow, useOnline, useSnapshot, useWakeLock } from './hooks'
@@ -26,11 +26,16 @@ interface Props {
   onLeave: () => void
 }
 
+/** The room around whatever is shown, for the invite and the lock on the door (`Share`). */
+export const InRoom = createContext<{ session: Session; snap: Snapshot } | null>(null)
+
 export function Room(props: Props) {
   const snap = useSnapshot(props.session)
   return (
     <Speaks game={snap.view?.game ?? props.game}>
-      <GameRoom {...props} snap={snap} />
+      <InRoom value={{ session: props.session, snap }}>
+        <GameRoom {...props} snap={snap} />
+      </InRoom>
       <AgeNote id={snap.view?.game ?? props.game} />
     </Speaks>
   )
@@ -135,7 +140,7 @@ function ImposterRoom({ code, session, snap, onLeave }: GameRoomProps) {
         </span>
       </header>
 
-      {!view || status === 'closed' || status === 'full' ? (
+      {!view || isOut(status) ? (
         <Connecting code={code} status={status} onLeave={onLeave} />
       ) : round ? (
         <Round view={view} round={round} now={now} send={send} />
@@ -174,6 +179,13 @@ export function LeaveSheet({ code, isHost, onLeave, onStay }: { code: string; is
   )
 }
 
+/** Why somebody can't come in. For `content/core.ts` as well. */
+export const OUT = {
+  full: { short: 'Room full', title: 'This room is full', text: 'Room {code} already has the maximum number of players.' },
+  locked: { short: 'Room locked', title: 'This room is locked', text: 'The host of room {code} isn’t letting anybody new in. Ask them to unlock it, then try again.' },
+  removed: { short: 'Removed', title: 'You’re out of this room', text: 'The host of room {code} removed you. Only they can let you back in.' },
+}
+
 /** Says nothing while the connection is fine; only problems are worth the space. */
 export function Status({ status }: { status: string }) {
   const online = useOnline()
@@ -181,8 +193,8 @@ export function Status({ status }: { status: string }) {
     ? 'No internet'
     : status === 'closed'
       ? 'Room closed'
-      : status === 'full'
-        ? 'Room full'
+      : isOut(status)
+        ? OUT[status as keyof typeof OUT].short
         : status === 'connected'
           ? null
           : status === 'reconnecting'
@@ -214,14 +226,15 @@ export function Connecting({
     return () => (clearTimeout(t), clearInterval(check))
   }, [])
 
-  if (status === 'full' || status === 'closed') {
+  if (isOut(status)) {
+    const why = status === 'closed' ? null : OUT[status as keyof typeof OUT]
     return (
       <div className="content center">
         {art}
-        <h2>{t(status === 'full' ? 'This room is full' : 'The room was closed')}</h2>
+        <h2>{t(why?.title ?? 'The room was closed')}</h2>
         <p className="lede">
-          {status === 'full'
-            ? t('Room {code} already has the maximum number of players.', { code })
+          {why
+            ? t(why.text, { code })
             : t('The host closed the room. Thanks for playing.')}
         </p>
         <button className="btn primary" onClick={onLeave}>

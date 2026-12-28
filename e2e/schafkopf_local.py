@@ -11,7 +11,7 @@ errors = []
 
 with sync_playwright() as p:
     b = p.chromium.launch()
-    ctx = b.new_context(viewport={"width": W, "height": H}, device_scale_factor=2 if W < 600 else 1)
+    ctx = b.new_context(bypass_csp=True, viewport={"width": W, "height": H}, device_scale_factor=2 if W < 600 else 1)
 
     def page(name):
         pg = ctx.new_page()

@@ -63,6 +63,19 @@ describe('relay transport', () => {
     expect(r.log.join('')).not.toContain('"k":')
   })
 
+  it('names each connection alike at both ends, and differently for every pair', async () => {
+    const r = new Relays()
+    const h = keep(relayTransport(r.board(), true))
+    const met: string[] = []
+    h.onPeerJoin((p) => met.push(p))
+    const guests = [0, 1].map(() => keep(relayTransport(r.board(), false)))
+    const lines = await Promise.all(guests.map((g) => new Promise<string>((f) => g.onPeerJoin((p) => f(g.line!(p))))))
+    await until(() => met.length === 2)
+    // a proof of identity is signed over this name, so it is worth nothing on another connection
+    expect(met.map((p) => h.line!(p)).sort()).toEqual([...lines].sort())
+    expect(new Set(lines).size).toBe(2)
+  })
+
   it('goes on after a lost message', async () => {
     const r = new Relays()
     const h = keep(relayTransport(r.board(), true))

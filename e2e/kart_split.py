@@ -41,7 +41,7 @@ def inputs(page):
 
 with sync_playwright() as p:
     size = {"width": 1280, "height": 720}
-    first = p.chromium.launch(args=GL).new_context(viewport=size)
+    first = p.chromium.launch(args=GL).new_context(bypass_csp=True, viewport=size)
     host = watch(first.new_page(), "host")
     host.goto(f"{BASE}{QUERY}")
     host.locator(".fz", has_text="Almabtrieb").click()
@@ -75,7 +75,7 @@ with sync_playwright() as p:
     host.get_by_role("tab", name="Mara").click()
     expect(host.locator(".kt-hand").nth(0)).to_contain_text("W A S D")
 
-    other = p.chromium.launch(args=GL).new_context(viewport=size) if WEBRTC else first
+    other = p.chromium.launch(args=GL).new_context(bypass_csp=True, viewport=size) if WEBRTC else first
     guest = watch(other.new_page(), "guest")
     guest.goto(f"{BASE}{QUERY}#/{code}/kart")
     guest.fill("input", "Jonas")

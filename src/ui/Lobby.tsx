@@ -1,5 +1,5 @@
 import QRCode from 'qrcode'
-import { useState } from 'react'
+import { useContext, useState } from 'react'
 import { LanguagePick } from '../lang/Speaks'
 import { t } from '../lang'
 import { rich } from '../lang/rich'
@@ -8,6 +8,7 @@ import { MIN_PLAYERS } from '../game/imposter'
 import type { Intent, PlayerView } from '../game/types'
 import { about, CHOICES } from '../game/words'
 import { Token } from './art'
+import { InRoom } from './Room'
 import { useShare } from './share'
 
 export function Lobby({ view, send }: { view: PlayerView; send: (i: Intent) => void }) {
@@ -70,7 +71,8 @@ export function Lobby({ view, send }: { view: PlayerView; send: (i: Intent) => v
 
 export function Share({ code, game = 'imposter' }: { code: string; game?: string }) {
   const [qr, setQr] = useState<string | null>(null)
-  const link = linkTo({ code, game })
+  const room = useContext(InRoom)
+  const link = linkTo({ code, game, host: room?.snap.view?.hostId })
   const [share, copied] = useShare({ title: t('Join my game'), text: t('Join my game: room {code}', { code }), url: link })
 
   const toggleQr = async () => {
@@ -94,7 +96,27 @@ export function Share({ code, game = 'imposter' }: { code: string; game?: string
           <figcaption>{t('Scan with your phone camera to join')}</figcaption>
         </figure>
       )}
+      <Door />
     </>
+  )
+}
+
+/** Host only: nobody new comes in any more, and whoever was removed by mistake can come back. */
+function Door() {
+  const room = useContext(InRoom), door = room?.snap.door
+  if (!room || !door) return null
+  const { locked, removed } = door
+  return (
+    <div className="door">
+      <button className="link" role="switch" aria-checked={locked} onClick={() => room.session.setDoor?.({ locked: !locked })}>
+        {t(locked ? 'Locked. Let new people in again' : 'Lock the room for new people')}
+      </button>
+      {removed.length > 0 && (
+        <button className="link" onClick={() => room.session.setDoor?.({ removed: [] })}>
+          {t('Let removed people back in')}
+        </button>
+      )}
+    </div>
   )
 }
 

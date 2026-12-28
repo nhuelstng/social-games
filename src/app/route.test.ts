@@ -33,6 +33,13 @@ describe('links', () => {
     expect(parseRoute('#/MORD/mord')).toEqual({ code: 'MORD', game: 'tatort' })
   })
 
+  it('to a room say who its host is, and work without', () => {
+    const host = 'a1'.repeat(8), whole = host + 'b2'.repeat(24)
+    expect(formatRoute({ code: 'ABCD', game: 'kart', host: whole })).toBe(`#/ABCD/kart/${host}`)
+    expect(parseRoute(`#/ABCD/kart/${host}`)).toEqual({ code: 'ABCD', game: 'kart', host })
+    for (const x of ['', 'a1', 'zz'.repeat(8), whole]) expect(parseRoute(`#/ABCD/kart/${x}`)).toEqual({ code: 'ABCD', game: 'kart' })
+  })
+
   it('without a game still work, and nonsense leads to the menu', () => {
     expect(parseRoute('#/ABCD')).toEqual({ code: 'ABCD', game: null })
     expect(parseRoute('#/ABCD/halma')).toEqual({ code: 'ABCD', game: null })

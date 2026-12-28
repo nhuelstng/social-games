@@ -20,7 +20,7 @@ with sync_playwright() as p:
     browser = p.chromium.launch(args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
 
     def phone(w=390, h=780, lang="en"):
-        ctx = browser.new_context(viewport={"width": w, "height": h}, locale=lang)
+        ctx = browser.new_context(bypass_csp=True, viewport={"width": w, "height": h}, locale=lang)
         pg = ctx.new_page()
         pg.set_default_timeout(20_000)
         pg.on("pageerror", lambda e: errors.append(str(e)))

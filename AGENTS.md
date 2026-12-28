@@ -185,9 +185,16 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
 - `src/net/` – host-autoritative Sessions über ein `Transport`-Interface.
   Der Host (Ersteller des Raums) hält den vollen State, Clients senden nur
   Intents. Jede View trägt `(epoch, seq)`; ältere werden verworfen. Stabile
-  `PlayerId` (localStorage) ⇒ Reload/Sperrbildschirm = Rejoin auf denselben Platz.
+  `PlayerId` (localStorage, je Raum) ⇒ Reload/Sperrbildschirm = Rejoin auf denselben Platz.
   Host speichert den State lokal und setzt nach Reload fort. Timer laufen als
   `endsAt` in Host-Zeit; Clients korrigieren per Clock-Offset.
+- Wer ist wer (`identity.ts`): Die `PlayerId` ist ein öffentlicher Schlüssel, pro Raum und Gerät neu, jeder im Raum darf sie sehen. Gast (`hello`)
+  und Host (`host`, vor allem anderen) unterschreiben für genau die Verbindung, über die sie es sagen (`Transport.line` = DTLS-Fingerabdrücke bzw.
+  ECDH-Schlüssel). Gäste hören nur auf den Host, den der Einladungslink nennt (`#/ABCD/kart/<Anfang der Id>`), sonst auf den, der sich zuerst ausweist und
+  gemerkt wird. Neue `Wire`-Nachrichten müssen durch `withIdentity`; ein neuer Transport braucht `line`.
+- Gästen ist nichts zu glauben: Der Host prüft Größe, Menge und Form, ein Reducer gibt bei Unbekanntem `s` zurück (nie `undefined`) und übernimmt keine Objekte
+  vom Gast in den Zustand. `security.test.ts` spielt die Angriffe durch, auch für jedes neue Spiel. Der Host kann den Raum sperren und Leute
+  wirklich hinauswerfen (`Door`, Knöpfe in `Share`).
 - `Session.rt` – Echtzeit-Nebenkanal für Spiele, die nicht auf den Reducer warten
   können: `fast` (verlustbehaftet, WebRTC-DataChannel ohne Retransmits) und
   `event` (zuverlässig). Clients sprechen nur mit dem Host; einzige Ausnahme ist `near` (verlustbehaftet, Gast an Gäste, nur als Abkürzung:
@@ -273,7 +280,7 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
   `e2e/languages.py` (Sprache umstellen, dann eine Runde in allen dreien),
   `e2e/impressum.py` (Impressum von überall erreichbar, vorher nicht lesbar, keine fremden Server; Daten per Umgebung, siehe dort),
   `e2e/age.py` (Altershinweis auf jeder Spielseite und im Raum, Lizenzen, alte Adressen umbenannter Spiele),
-  `e2e/links.py` (Links auf Menü, Spiele und Räume, Zurück-Taste),
+  `e2e/door.py` (Raum sperren, hinauswerfen, wieder hereinlassen), `e2e/csp.py` (jedes Spiel unter der Content-Security-Policy der gebauten Seite aus `vite.config.ts`; alle anderen Tests brauchen `bypass_csp=True`), `e2e/links.py` (Links auf Menü, Spiele und Räume, Zurück-Taste),
   `e2e/schafkopf_local.py` (Schafkopf, ein Spiel über die UI; `W=1440 H=860` für Desktop),
   `e2e/kart_local.py` (Almabtrieb, ganzes Rennen; `COURSE=Sudhaus` wählt die Strecke, `WEBRTC=1` für zwei getrennte
   Browser über echtes WebRTC), `e2e/kart_split.py` (3 Fahrer an einem Gerät gegen 2 an

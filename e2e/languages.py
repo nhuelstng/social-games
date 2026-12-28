@@ -15,12 +15,12 @@ with sync_playwright() as p:
     browser = p.chromium.launch()
     # What the browser speaks, until somebody chooses.
     for locale, text in (("en-GB", "All games"), ("de-DE", "Alle Spiele"), ("fr-FR", "All games")):
-        pg = browser.new_context(locale=locale).new_page()
+        pg = browser.new_context(bypass_csp=True, locale=locale).new_page()
         pg.goto(f"{BASE}?local#/imposter")
         expect(pg.locator(".back-link")).to_contain_text(text)
         assert pg.evaluate("document.documentElement.lang") == locale[:2].replace("fr", "en")
     # Chosen on the menu, kept on the next page and after a reload.
-    pg = browser.new_context(viewport={"width": 390, "height": 780}).new_page()
+    pg = browser.new_context(bypass_csp=True, viewport={"width": 390, "height": 780}).new_page()
     pg.goto(BASE + "?local")
     pick(pg, "Boarisch")
     expect(pg.locator("h1").first).to_contain_text("Wos spuin ma?")

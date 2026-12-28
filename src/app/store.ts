@@ -1,6 +1,8 @@
 // Device-local persistence: who I am, which room I was in, and (if I host)
 // the full room state so a reload or a locked phone doesn't end the game.
 import type { AnyState } from '../game/registry'
+import { type Identity, isIdentity, newIdentity } from '../net/identity'
+import type { Door } from '../net/session'
 
 /** ?local = same-browser test mode: each tab is its own player. */
 export const LOCAL_MODE = new URLSearchParams(location.search).has('local')
@@ -32,10 +34,38 @@ export function randomId(len = 12): string {
   return Array.from(bytes, (b) => (b % 36).toString(36)).join('')
 }
 
-export function playerId(): string {
-  let id = read<string>(idStore, 'sg:id')
-  if (!id) write(idStore, 'sg:id', (id = randomId()))
-  return id
+const KEY_TTL_MS = 30 * 24 * 60 * 60 * 1000
+/** If nothing can be stored, at least the same until the page is reloaded. */
+const known = new Map<string, Identity>()
+
+function sweep(prefix: string, ttl: number) {
+  try {
+    for (const k of Object.keys(idStore)) {
+      if (k.startsWith(prefix) && Date.now() - (read<{ at: number }>(idStore, k)?.at ?? 0) > ttl) idStore.removeItem(k)
+    }
+  } catch {
+    /* no storage */
+  }
+}
+
+/** Who I am in this room: a new key for each, so nobody can be recognised from one room to the next. */
+export function identity(code: string): Identity {
+  const saved = read<Identity & { at: number }>(idStore, `sg:key:${code}`)
+  const me = isIdentity(saved) ? { id: saved.id, secret: saved.secret } : (known.get(code) ?? newIdentity())
+  if (!isIdentity(saved)) sweep('sg:key:', KEY_TTL_MS)
+  known.set(code, me)
+  write(idStore, `sg:key:${code}`, { ...me, at: Date.now() })
+  return me
+}
+
+/** The host of this room, once met: nobody else can pass for them later. */
+export function knownHost(code: string): string | null {
+  const s = read<{ id: string; at: number }>(idStore, `sg:host-of:${code}`)
+  return s && Date.now() - s.at < HOST_TTL_MS ? s.id : null
+}
+export function rememberHost(code: string, id: string) {
+  sweep('sg:host-of:', HOST_TTL_MS)
+  write(idStore, `sg:host-of:${code}`, { id, at: Date.now() })
 }
 
 export function savedName(): string {
@@ -49,6 +79,7 @@ export function saveName(name: string) {
 export interface HostSave {
   state: AnyState
   epoch: string
+  door?: Door
   savedAt: number
 }
 
@@ -57,11 +88,12 @@ export function loadHost(code: string): HostSave | null {
   return s && Date.now() - s.savedAt < HOST_TTL_MS ? s : null
 }
 
-export function saveHost(state: AnyState, epoch: string) {
-  write(idStore, `sg:host:${state.code}`, { state, epoch, savedAt: Date.now() } satisfies HostSave)
+export function saveHost(state: AnyState, epoch: string, door?: Door) {
+  write(idStore, `sg:host:${state.code}`, { state, epoch, door, savedAt: Date.now() } satisfies HostSave)
 }
 
 export function forgetHost(code: string) {
+  idStore.removeItem(`sg:host-of:${code}`)
   idStore.removeItem(`sg:host:${code}`)
 }
 

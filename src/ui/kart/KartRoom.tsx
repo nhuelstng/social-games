@@ -3,7 +3,7 @@ import { t } from '../../lang'
 import { LanguagePick } from '../../lang/Speaks'
 import { LegalLink } from '../Legal'
 import { type KartIntent, type KartView, ownerOf, type Race } from '../../game/kart/types'
-import type { Session, Snapshot } from '../../net/session'
+import { isOut, type Session, type Snapshot } from '../../net/session'
 import { useWakeLock } from '../hooks'
 import { Connecting, Status } from '../Room'
 import { Bell } from './art'
@@ -37,7 +37,7 @@ export default function KartRoom({ code, session, snap, onLeave }: Props) {
   useWakeLock(true)
   const send = (i: KartIntent) => session.send(i)
   const race = view?.race ?? null
-  const gone = status === 'closed' || status === 'full'
+  const gone = isOut(status)
   const isHost = session.isHost
   const [saved, setSaved] = useState(() => loadBindings(code))
   const seats = view ? seatsOf(view) : [0]

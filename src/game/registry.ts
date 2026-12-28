@@ -34,6 +34,7 @@ export function createGameRoom(game: GameId, code: string, hostId: PlayerId, hos
 
 // Intents from the wire are untrusted; each reducer ignores what it doesn't understand.
 export function reduceAny(s: AnyState, a: AnyAction, env: Env): AnyState {
+  if (a.type === 'intent' && (!a.intent || typeof a.intent !== 'object' || typeof a.intent.type !== 'string')) return s
   if ('party' in s) return partyGame(s.game)!.reduce(s, a as PartyAction, env)
   if (s.game === 'kart') return reduceKart(s, a as Parameters<typeof reduceKart>[1], env)
   return s.game === 'schafkopf'

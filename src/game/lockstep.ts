@@ -90,6 +90,7 @@ export class Lockstep<R extends Match, W extends World<C>, C> {
   private turns = 0
   private acc = 0
   private asked: [number, C][] = []
+  private synced = new Map<PlayerId, number>()
   private eager = new Map<number, { from: number; n: number }>()
   private away = new Map<PlayerId, number>()
   private online: PlayerId[] = []
@@ -191,8 +192,13 @@ export class Lockstep<R extends Match, W extends World<C>, C> {
     const m = e as Msg<C> | null
     if (!m || typeof m !== 'object' || m.ls !== this.run.n) return
     if (this.d.isHost) {
-      if (m.k === 'sync') this.say({ k: 'state', gen: this.gen, n: this.turns, s: this.sim!.pack(), to: from, still: this.still })
-      else if (m.k === 'cmd') {
+      if (m.k === 'sync') {
+        // The state is big and goes to everybody: nobody needs it more often than this.
+        const last = this.synced.get(from), t = performance.now()
+        if (last !== undefined && t - last < ASK_MS / 2) return
+        this.synced.set(from, t)
+        this.say({ k: 'state', gen: this.gen, n: this.turns, s: this.sim!.pack(), to: from, still: this.still })
+      } else if (m.k === 'cmd') {
         const slot = this.rules.seat(this.run, from), now = performance.now(), e = this.eager.get(slot)
         if (slot < 0 || !m.c || typeof m.c !== 'object' || JSON.stringify(m.c).length > 2500) return
         if (!e || now - e.from > 1000) this.eager.set(slot, { from: now, n: 1 })

@@ -2,6 +2,7 @@
 import { type ReactNode, useState } from 'react'
 import { t } from '../../lang'
 import type { PartyIntent, PartyView } from '../../game/party/party'
+import { isOut } from '../../net/session'
 import { useHostNow, useWakeLock } from '../hooks'
 import { Music } from '../music/Music'
 import { RulesSheet } from '../Rules'
@@ -37,7 +38,7 @@ export function PartyRoom<V extends PartyView, I extends PartyIntent>({
   const now = useHostNow(snap.clockOffset)
   const [sheet, setSheet] = useState<'leave' | 'rules' | null>(null)
   useWakeLock(true)
-  const lost = snap.status === 'closed' || snap.status === 'full'
+  const lost = isOut(snap.status)
   const place = view && where?.(view)
 
   return (

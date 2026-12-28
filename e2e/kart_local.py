@@ -40,7 +40,7 @@ def view(page):
 
 with sync_playwright() as p:
     b = p.chromium.launch(args=GL)
-    phone = b.new_context(viewport={"width": 390, "height": 780}, has_touch=True, is_mobile=True)
+    phone = b.new_context(bypass_csp=True, viewport={"width": 390, "height": 780}, has_touch=True, is_mobile=True)
     host = watch(phone.new_page(), "host")
     host.goto(f"{BASE}{QUERY}")
     host.locator(".fz", has_text="Almabtrieb").click()
@@ -49,7 +49,7 @@ with sync_playwright() as p:
     host.wait_for_selector(".kt-pick img")
     code = view(host)["code"]
 
-    other = p.chromium.launch(args=GL).new_context(viewport={"width": 390, "height": 780}) if WEBRTC else phone
+    other = p.chromium.launch(args=GL).new_context(bypass_csp=True, viewport={"width": 390, "height": 780}) if WEBRTC else phone
     guest = watch(other.new_page(), "guest")
     guest.goto(f"{BASE}{QUERY}#/{code}/kart")
     guest.fill("input", "Jonas")

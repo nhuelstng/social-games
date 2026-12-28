@@ -589,6 +589,23 @@ button.slip:active:not(:disabled) {
 .share-row .btn:not(.ghost) {
   flex: 1;
 }
+.door {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 18px;
+}
+.door .link {
+  margin: 0;
+  padding: 8px 0;
+  min-height: 44px;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.door .link[aria-checked='true'] {
+  color: inherit;
+  font-weight: 700;
+}
 .qr {
   align-self: center;
   background: var(--paper);

@@ -68,9 +68,9 @@ async def _new_page(base: str) -> Page:
     browser = await _ensure_browser()
     if "local" in base.split("?", 1)[-1] and "?" in base:
         if not _shared:
-            _shared = await browser.new_context(viewport={"width": 1280, "height": 860})
+            _shared = await browser.new_context(bypass_csp=True, viewport={"width": 1280, "height": 860})
         return await _shared.new_page()
-    ctx = await browser.new_context(viewport={"width": 1280, "height": 860})
+    ctx = await browser.new_context(bypass_csp=True, viewport={"width": 1280, "height": 860})
     return await ctx.new_page()
 
 

@@ -95,7 +95,7 @@ function Privacy({ who }: { who: Imprint | null }) {
         <p className="legal-relays">{RELAYS.join(', ')}</p>
       </details>
       <h4>{t('What stays on your device')}</h4>
-      <p>{t('Your browser remembers your name, a random player number, your language, your settings and notes for the games, and the state of rooms you opened. It stays there until you delete the data of this website in your browser.')}</p>
+      <p>{t('Your browser remembers your name, a random key for each room, your language, your settings and notes for the games, and the state of rooms you opened. It stays there until you delete the data of this website in your browser.')}</p>
       <h4>{t('Legal basis')}</h4>
       <p>{t('Art. 6 (1) (f) GDPR: without these connections, neither the page nor the games would work. The same goes for what is stored on your device (§ 25 (2) TDDDG). GitHub, Google and Cloudflare are US companies certified under the EU-U.S. Data Privacy Framework.')}</p>
       <h4>{t('Your rights')}</h4>

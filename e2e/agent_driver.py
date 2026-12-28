@@ -65,7 +65,7 @@ class Players:
 
     async def page(self, name):
         if name not in self.pages:
-            ctx = await self.browser.new_context(
+            ctx = await self.browser.new_context(bypass_csp=True,
                 viewport={"width": 390, "height": 844}, device_scale_factor=2, has_touch=True, is_mobile=True
             )
             pg = await ctx.new_page()

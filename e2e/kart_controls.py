@@ -102,7 +102,7 @@ def loudness(page):
 
 
 with sync_playwright() as p:
-    ctx = p.chromium.launch(args=GL).new_context(viewport={"width": 1280, "height": 800})
+    ctx = p.chromium.launch(args=GL).new_context(bypass_csp=True, viewport={"width": 1280, "height": 800})
     page = ctx.new_page()
     page.set_default_timeout(90_000)
     page.on("pageerror", lambda e: errors.append(str(e)))
@@ -228,7 +228,7 @@ with sync_playwright() as p:
         expect(page.locator(".kt-vol output").first).to_have_text("off")
 
         # Somebody else's device has its own volume.
-        other = ctx.browser.new_context().new_page()
+        other = ctx.browser.new_context(bypass_csp=True).new_page()
         other.goto(f"{BASE}?local&gfx=off")
         assert other.evaluate("localStorage.getItem('sg:kart:music')") is None
     finally:

@@ -25,7 +25,7 @@ with sync_playwright() as p:
     browser = p.chromium.launch(args=GL)
 
     def session():
-        c = browser.new_context(viewport={"width": 390, "height": 780})
+        c = browser.new_context(bypass_csp=True, viewport={"width": 390, "height": 780})
         c.set_default_timeout(90_000)
         return c
 

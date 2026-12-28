@@ -15,13 +15,14 @@ import { Room } from './Room'
 interface Active {
   code: string
   game: GameId | null
+  host?: string
   session: Session
 }
 
 /** Whoever has played before walks straight into the room; everybody else is asked for a name first. */
-function enter({ code, game }: Route): Active | null {
+function enter({ code, game, host }: Route): Active | null {
   const name = savedName()
-  return code && name ? { code, game, session: enterRoom(code, name) } : null
+  return code && name ? { code, game, host, session: enterRoom(code, name, host) } : null
 }
 
 /** What is on the screen follows from the address (see route.ts), so reloads, links and the back button all agree. */
@@ -76,7 +77,7 @@ export function App() {
     setActive((cur) => {
       if (!cur) return cur
       cur.session.disconnect()
-      return { ...cur, session: enterRoom(cur.code, savedName()) }
+      return { ...cur, session: enterRoom(cur.code, savedName(), cur.host) }
     })
   }, [])
   useResume(reconnect)
@@ -91,7 +92,7 @@ export function App() {
 
   const join = (code: string, name: string) => {
     saveName(name)
-    const to = { code, game: route.game }
+    const to: Route = { code, game: route.game, ...(code === route.code && route.host && { host: route.host }) }
     go(to)
     setActive(enter(to))
   }
