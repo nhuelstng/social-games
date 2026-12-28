@@ -7,9 +7,13 @@ import { useSettled } from '../party/settled'
 import type { GameRoomProps } from '../Room'
 import { Backcloth, COLOURS, Farm } from './art'
 import { LandMap } from './LandMap'
+import { HONOUR } from './words'
 import { Table } from './Table'
 import { Rules } from './rules'
 import './gmoa.css'
+
+/** null: a surprise. */
+export const VALLEY = [[null, 'a surprise'], ['tal', 'The long valley'], ['see', 'Around the lake'], ['hang', 'On the slope'], ['wild', 'Grown wild']] as const
 
 type Intent = GmIntent | SeatIntent
 type Screen = PartyScreen<GmView, Intent>
@@ -42,7 +46,8 @@ function Lobby({ view, send }: Screen) {
     <PartyLobby view={view} min={1} send={send} start={t('Settle the land')}>
       <Choice label={t('Neighbours from the computer')} value={view.settings.bots} disabled={!host} onPick={(bots) => set({ bots })} options={[[0, t('none')], [1, '1'], [2, '2'], [3, '3']] as const} />
       <p className="gm-hint">{t(all > 4 ? '{n} at the table, on the big map.' : '{n} at the table.', { n: all })} {all === 2 && t('It is more fun with at least three.')}</p>
-      <Choice label={t('Points to win')} value={view.settings.target} disabled={!host} onPick={(target) => set({ target })} options={TARGETS.map((x) => [x, x === 7 ? t('7, short') : x === 10 ? '10' : t('12, long')] as const)} />
+      <Choice label={t('Which valley?')} value={view.settings.valley ?? 'any'} disabled={!host} onPick={(v) => set({ valley: v === 'any' ? null : v })} options={VALLEY.map(([v, name]) => [v ?? 'any', t(name)] as const)} />
+      <Choice label={t('Points to win')} value={view.settings.target} disabled={!host} onPick={(target) => set({ target })} options={TARGETS.map((x) => [x, x === 9 ? t('9, short') : x === 12 ? '12' : t('15, long')] as const)} />
       <Choice label={t('Time per turn')} value={view.settings.clock} disabled={!host} onPick={(clock) => set({ clock })} options={CLOCKS.map((c) => [c, c ? t('{n} min', { n: num(c / 60, c % 60 ? 1 : 0) }) : t('no limit')] as const)} />
     </PartyLobby>
   )
@@ -59,13 +64,13 @@ function End({ view, send }: Screen) {
         <ul className="slips scores">
           {list.map((s) => (
             <li key={s.i} className="slip">
-              <svg viewBox="-20 -20 40 36" className="gm-token" aria-hidden><Farm colour={COLOURS[s.i]} market={s.i === won} /></svg>
+              <svg viewBox="-20 -20 40 36" className="gm-token" aria-hidden><Farm colour={COLOURS[s.i]} house={s.i === won ? 'wirt' : null} /></svg>
               <span className="name">
                 {s.name}
                 {s.i === tb.me && <span className="you"> ({t('you')})</span>}
               </span>
               <span className="meta">
-                {[tb.longest === s.i && t('longest road'), tb.maibaum === s.i && t('the Maibaum'), s.id && view.wins[s.id] > 0 && t('{n} won so far', { n: view.wins[s.id] })].filter(Boolean).join(', ')}
+                {[...tb.honours.filter((h) => h.seat === s.i).map((h) => t(HONOUR[h.kind].name)), s.id && view.wins[s.id] > 0 && t('{n} won so far', { n: view.wins[s.id] })].filter(Boolean).join(', ')}
               </span>
               <span className="pts">{s.points}</span>
             </li>

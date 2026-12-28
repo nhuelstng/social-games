@@ -1,8 +1,8 @@
 import { t } from '../../lang'
 import { rich } from '../../lang/rich'
-import { COST } from '../../game/gmoa/rules'
-import { GoodIcon } from './art'
-import { CARD } from './words'
+import { COST, HOUSES } from '../../game/gmoa/rules'
+import { GoodIcon, SignIcon } from './art'
+import { HOUSE } from './words'
 import './gmoa.css'
 
 const Cost = ({ of }: { of: keyof typeof COST }) => (
@@ -16,18 +16,18 @@ const Cost = ({ of }: { of: keyof typeof COST }) => (
 export function Rules() {
   return (
     <div className="gm-rules">
-      <p>{t('Whoever has the turn rolls two dice. Every field with that number yields: one good for each farm at one of its corners, two for a market town. The dots under a number say how often it comes up.')}</p>
+      <p>{rich('<b>The calendar.</b> Two pages hang on the wall. In your turn you tear one off, and it says what the weather is, for example {sign}. Every field with that sign bears one good for each farm at its corners, no matter whose turn it is. If a page brings you nothing, you get a Brotzeit. Three of them are worth any one good.', { sign: <SignIcon sign="sun" /> })}</p>
       <ul>
         <li>{rich('<b>Road</b> {cost}: always joined to what you have.', { cost: <Cost of="road" /> })}</li>
         <li>{rich('<b>Farm</b> {cost}: 1 point. On your road, and never right next to another farm.', { cost: <Cost of="farm" /> })}</li>
-        <li>{rich('<b>Market town</b> {cost}: 2 points, grows out of a farm.', { cost: <Cost of="market" /> })}</li>
-        <li>{rich('<b>Card</b> {cost}: a surprise. One may be played per turn, but not right after you bought it.', { cost: <Cost of="card" /> })}</li>
+        {HOUSES.map((h) => <li key={h}><b>{t(HOUSE[h].name)}</b> <Cost of={h} />: {t(HOUSE[h].text)}</li>)}
+        <li>{rich('<b>Favour</b> {cost}: somebody in the village owes you one. Call in one per turn, but not right after you got it.', { cost: <Cost of="favour" /> })}</li>
       </ul>
-      <p>{rich('<b>Trading.</b> When it’s your turn, ask the others for what you need. When it isn’t, make the player an offer yourself. The market always takes four of a kind for one, and less if you have a farm at one of the traders on the edge of the map.')}</p>
-      <p>{rich('<b>Brotzeit.</b> If a throw brings you nothing, at least you get a pretzel. Three of them are worth any one good.')}</p>
-      <p>{rich('<b>Kneißl.</b> On a 7 he takes half from everybody with more than seven goods. Then whoever rolled sends him to a field, which yields nothing while he hides there, and takes one good from a neighbour. The real Mathias Kneißl was a robber from near Dachau, and many liked him better than the police.')}</p>
-      <p>{rich('<b>Longest road.</b> From five pieces in a row: 2 points, until somebody has a longer one.')}</p>
-      <p>{rich('<b>The Maibaum.</b> 2 points for whoever has sent out “{card}” most often, at least three times. Stealing the neighbours’ maypole is an old custom.', { card: t(CARD.lads.name) })}</p>
+      <p>{t('A farm grows only once, so think about which house it is to be.')}</p>
+      <p>{rich('<b>Trading.</b> When it’s your turn, ask the others for what you need. When it isn’t, make the player an offer yourself. The market takes three of a kind for one, and the traders at the passes only two of what they are after.')}</p>
+      <p>{rich('<b>Kneißl.</b> On some pages he is about. Whoever tore it off sends him up to two fields further. Nobody harvests where he hides. He takes one good from the richest farm there and gives it to whoever has the fewest points. The real Mathias Kneißl was a robber from near Dachau, and many liked him better than the police.')}</p>
+      <p>{rich('<b>Winter.</b> A year has twelve pages, and every weather comes twice. After the last one, only six goods keep in each barn. Then the Gmoa, the village council, votes on one of two laws for the next year. Everybody has one vote, one more for each tavern, and one more for each Brotzeit they hand round.')}</p>
+      <p>{rich('<b>Honours.</b> Three of ten are up for grabs, different ones each time. Each is worth 2 points to whoever is ahead.')}</p>
       <p>{t('The first with enough points in their own turn wins.')}</p>
     </div>
   )

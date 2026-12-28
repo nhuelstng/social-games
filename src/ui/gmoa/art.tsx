@@ -1,7 +1,8 @@
 // Pictures for Gmoa: goods, the painted land, farms, the Maibaum, and Kneißl himself.
 import type { ReactNode } from 'react'
 import { t } from '../../lang'
-import type { Good, Terrain } from '../../game/gmoa/board'
+import type { Good, Sign, Terrain } from '../../game/gmoa/board'
+import type { House } from '../../game/gmoa/rules'
 
 const INK = '#2a2018'
 /** One colour per seat; the dark rim keeps them apart from the land. */
@@ -69,6 +70,13 @@ export const BrotzeitIcon = () => (
     {[[INK, 5], ['#b5672a', 3]].map(([c, w]) => (
       <path key={c} d="M8 19c-6-3-7-14 0-14 5 0 5 8 9 13M16 19c6-3 7-14 0-14-5 0-5 8-9 13" stroke={c as string} strokeWidth={w} />
     ))}
+  </svg>
+)
+/** A favour somebody owes: a note with a promise on it. */
+export const FavourIcon = () => (
+  <svg viewBox="0 0 24 25" className="gm-good" aria-hidden stroke={INK} strokeWidth={1.8} strokeLinejoin="round" strokeLinecap="round">
+    <path d="M5 3h14v17l-3-2-2 3-3-3-3 3-3-2z" fill="#fdf1d6" />
+    <path d="M12 13.5c-6-4-3-7 0-4.5 3-2.5 6 .5 0 4.5z" fill="#c8372d" strokeWidth={1.2} />
   </svg>
 )
 
@@ -152,6 +160,17 @@ const SCENE: Record<Terrain, { ground: string; art: ReactNode }> = {
       </>
     ),
   },
+  lake: {
+    ground: '#4f9cc4',
+    art: (
+      <>
+        <path d="M-52-10C-30-24 0-4 52-22v52L0 60l-52-30z" fill="#4188b4" />
+        <path d="M-40-26q7-6 14 0t14 0M4-38q7-6 14 0M-42 12q7-6 14 0t14 0M12 22q7-6 14 0t14 0M-18 40q7-6 14 0t14 0" stroke="#d6eef8" strokeWidth="3" fill="none" />
+        <path d="M-8-4H24L17 6H-1z" fill="#8a5630" stroke={INK} strokeWidth="2" />
+        <path d="M7-4v-28l17 22H7" fill="#fff8e6" stroke={INK} strokeWidth="2" />
+      </>
+    ),
+  },
   moor: {
     ground: '#7c7452',
     art: (
@@ -174,24 +193,89 @@ export const Tile = ({ terrain }: { terrain: Terrain }) => (
   </>
 )
 
-export function Farm({ colour, market }: { colour: string; market: boolean }) {
-  return market ? (
-    // A market town: church, two houses.
-    <g stroke={INK} strokeWidth="2.200" strokeLinejoin="round">
-      <path d="M-20 14V0l9-8 9 8v14z" fill={colour} />
-      <path d="M-2 14v-24h11v24z" fill="#fff8e6" />
-      <path d="M-4-10c0-5 5-5 7.500-13 2.500 8 7.500 8 7.500 13z" fill={colour} />
-      <path d="M9 14V2l6-6 6 6v12z" fill={colour} />
-      <path d="M3.500-23v-6M1-26.500h5" />
-    </g>
-  ) : (
-    <g stroke={INK} strokeWidth="2.200" strokeLinejoin="round">
-      <path d="M-12 11V-2h24v13z" fill="#fff8e6" />
-      <path d="M-16-1 0-15 16-1z" fill={colour} />
-      <path d="M-3 11V3h6v8z" fill={colour} />
-    </g>
-  )
+/** On its field, like the little board that says what grows there. */
+export const FieldSign = ({ sign }: { sign: Sign }) => (
+  <>
+    <circle r="20" fill="#fdf3d9" stroke={INK} strokeWidth="2.200" />
+    <g transform="scale(.92)"><SignArt sign={sign} /></g>
+  </>
+)
+
+/** A farm, or what it has grown into: barn, tavern, chapel. */
+export function Farm({ colour, house }: { colour: string; house: House | null }) {
+  switch (house) {
+    case 'stadl':
+      return (
+        <g stroke={INK} strokeWidth="2.200" strokeLinejoin="round">
+          <path d="M-19 14V-3h38v17z" fill="#a8733f" />
+          <path d="M-12-3V14M-5-3V14M5-3V14M12-3V14" strokeWidth="1.200" />
+          <path d="M-24-1-15-19h30l9 18z" fill={colour} />
+          <path d="M-7 14V2H7v12z" fill="#5d3a1c" />
+          <path d="M-7 14 7 2M-7 2 7 14" stroke="#e2b47c" strokeWidth="1.800" />
+        </g>
+      )
+    case 'wirt':
+      return (
+        <g stroke={INK} strokeWidth="2.200" strokeLinejoin="round">
+          <path d="M-17 14V-7h34v21z" fill="#fff8e6" />
+          <path d="M-22-5 0-22 22-5z" fill={colour} />
+          <path d="M-4 14V4h8v10z" fill="#6b4526" />
+          <path d="M-13-1h6v6h-6zM7-1h6v6H7z" fill="#ffd978" />
+          <path d="M17-4h9M24-4v3" fill="none" />
+          <circle cx="24" cy="4" r="5" fill="#ffd23e" />
+        </g>
+      )
+    case 'kapelle':
+      return (
+        <g stroke={INK} strokeWidth="2.200" strokeLinejoin="round">
+          <path d="M-4 14V0l10-8 10 8v14z" fill={colour} />
+          <path d="M-15 14v-26h12v26z" fill="#fff8e6" />
+          <path d="M-17-10c0-6 5-6 8-14 3 8 8 8 8 14z" fill={colour} />
+          <path d="M-9-24v-7M-12-28h6" fill="none" />
+          <path d="M4 14V8a3 3 0 0 1 6 0v6z" fill="#fff8e6" />
+        </g>
+      )
+    default:
+      return (
+        <g stroke={INK} strokeWidth="2.200" strokeLinejoin="round">
+          <path d="M-12 11V-2h24v13z" fill="#fff8e6" />
+          <path d="M-16-1 0-15 16-1z" fill={colour} />
+          <path d="M-3 11V3h6v8z" fill={colour} />
+        </g>
+      )
+  }
 }
+
+const CLOUD = 'M-12 4a6 6 0 0 1 1-12 8.500 8.500 0 0 1 16-2 6.500 6.500 0 0 1 6 14z'
+/** The weather a field waits for. Told apart by shape, not only by colour. Drawn around (0, 0), 32 wide. */
+const SIGN: Record<Sign, ReactNode> = {
+  sun: (
+    <>
+      <path d="M0-14v28M-14 0h28M-10-10l20 20M10-10-10 10" stroke="#e08a12" strokeWidth="3" />
+      <circle r="7.500" fill="#ffc62e" stroke={INK} strokeWidth="1.800" />
+    </>
+  ),
+  rain: (
+    <>
+      <path d={CLOUD} fill="#c3d2de" stroke={INK} strokeWidth="1.800" />
+      <path d="M-7 8l-3 6M1 8l-3 6M9 8l-3 6" stroke="#2467b0" strokeWidth="3" />
+    </>
+  ),
+  wind: <path d="M-14-5H5c6 0 6-8 0-8-3 0-4 2-4 4M-14 2h22c7 0 7 9 0 9-3 0-4-2-4-4M-14 9H-3" stroke="#2f8a7c" strokeWidth="3.200" fill="none" />,
+  fog: <path d="M-13-9c4-4 8 4 13 0s9 4 13 0M-13 0c4-4 8 4 13 0s9 4 13 0M-13 9c4-4 8 4 13 0s9 4 13 0" stroke="#75808c" strokeWidth="3.400" fill="none" />,
+  storm: (
+    <>
+      <path d={CLOUD} fill="#6e6690" stroke={INK} strokeWidth="1.800" />
+      <path d="M2-3-5 6h5l-3 9L8 3H2l4-6z" fill="#ffd23e" stroke={INK} strokeWidth="1.400" />
+    </>
+  ),
+  frost: <path d="M0-14v28M-12-7l24 14M12-7-12 7M-4-12l4 4 4-4M-4 12l4-4 4 4M-13-2l5-2-1-5M13 2l-5 2 1 5M13-2l-5-2 1-5M-13 2l5 2-1 5" stroke="#3a8fd0" strokeWidth="2.400" fill="none" />,
+}
+export const SignArt = ({ sign }: { sign: Sign }) => <g strokeLinecap="round" strokeLinejoin="round">{SIGN[sign]}</g>
+export const SIGN_NAME: Record<Sign, string> = { sun: 'sun', rain: 'rain', wind: 'wind', fog: 'fog', storm: 'thunder', frost: 'frost' }
+export const SignIcon = ({ sign, className = '' }: { sign: Sign; className?: string }) => (
+  <svg viewBox="-17 -17 34 34" className={`gm-sign ${className}`} role="img" aria-label={t(SIGN_NAME[sign])}><SignArt sign={sign} /></svg>
+)
 
 export const Maibaum = () => (
   <g strokeLinecap="round">
@@ -222,7 +306,7 @@ export const Robber = () => (
 
 /** The bit of country behind the name screen. */
 export function Backcloth() {
-  const T: [Terrain, number, number, number][] = [['wood', -104, 0, 5], ['barley', 0, 0, 8], ['cheese', 104, 0, 10], ['salt', -156, 90, 6], ['hops', -52, 90, 9], ['cheese', 52, 90, 4], ['wood', 156, 90, 3], ['barley', -104, 180, 11], ['moor', 0, 180, 0], ['hops', 104, 180, 5]]
+  const T: [Terrain, number, number, Sign | null][] = [['wood', -104, 0, 'rain'], ['barley', 0, 0, 'sun'], ['cheese', 104, 0, 'fog'], ['salt', -156, 90, 'frost'], ['hops', -52, 90, 'wind'], ['cheese', 52, 90, 'storm'], ['wood', 156, 90, 'sun'], ['barley', -104, 180, 'sun'], ['lake', 0, 180, null], ['hops', 104, 180, 'rain']]
   return (
     <svg viewBox="-215 -70 430 320" className="gm-cloth" aria-hidden>
       <defs>
@@ -230,18 +314,19 @@ export function Backcloth() {
           <path d={HEX} />
         </clipPath>
       </defs>
-      {T.map(([t, x, y]) => (
+      {T.map(([t, x, y, sign]) => (
         <g key={`${x} ${y}`} transform={`translate(${x} ${y})`}>
           <Tile terrain={t} />
+          {sign && <FieldSign sign={sign} />}
         </g>
       ))}
       <path d="M-52 30V-30M0 60-52 30M0 60 52 30" stroke={INK} strokeWidth="13" strokeLinecap="round" />
       <path d="M-52 30V-30M0 60-52 30" stroke={COLOURS[0]} strokeWidth="8" strokeLinecap="round" />
       <path d="M0 60 52 30" stroke={COLOURS[1]} strokeWidth="8" strokeLinecap="round" />
-      <g transform="translate(-52 -34) scale(1.350)"><Farm colour={COLOURS[0]} market={false} /></g>
-      <g transform="translate(52 26) scale(1.350)"><Farm colour={COLOURS[1]} market /></g>
+      <g transform="translate(-52 -34) scale(1.350)"><Farm colour={COLOURS[0]} house={null} /></g>
+      <g transform="translate(52 26) scale(1.350)"><Farm colour={COLOURS[1]} house="kapelle" /></g>
       <g transform="translate(-28 -30)"><Maibaum /></g>
-      <g transform="translate(0 176) scale(1.300)"><Robber /></g>
+      <g transform="translate(-66 92) scale(1.300)"><Robber /></g>
     </svg>
   )
 }

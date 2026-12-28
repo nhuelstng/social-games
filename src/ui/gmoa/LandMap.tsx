@@ -2,19 +2,20 @@
 // nearest place that is allowed, so nobody has to hit a corner exactly.
 import { type KeyboardEvent, memo, type MouseEvent, useRef } from 'react'
 import { t } from '../../lang'
-import { chance, shape } from '../../game/gmoa/board'
+import { shape, type Sign } from '../../game/gmoa/board'
 import type { TableView } from '../../game/gmoa/game'
-import { COLOURS, Farm, GOOD_NAME, GoodIcon, HEX, Maibaum, Robber, Tile } from './art'
+import type { House } from '../../game/gmoa/rules'
+import { COLOURS, Farm, FieldSign, GOOD_NAME, GoodIcon, HEX, Maibaum, Robber, Tile } from './art'
 
 const X = 52, Y = 30
 
 /** What a place on the map is called, to be read out. */
-export const SPOT: Record<Pick['kind'], string> = { farm: 'place {n} for a farm', market: 'place {n} for a market town', road: 'place {n} for a road', robber: 'field {n} for the robber' }
+export const SPOT: Record<Pick['kind'], string> = { farm: 'place {n} for a farm', house: 'farm {n}, to grow', road: 'place {n} for a road', kneissl: 'field {n} for the robber' }
 
-export type Pick = { kind: 'farm' | 'market' | 'road' | 'robber'; spots: number[] }
+export type Pick = { kind: 'farm' | 'house' | 'road' | 'kneissl'; spots: number[]; house?: House }
 
 const Ground = memo(function Ground({ land }: { land: TableView['land'] }) {
-  const s = shape(land.size)
+  const s = shape(land.shape)
   return (
     <>
       {s.hexes.map((h, i) => (
@@ -26,16 +27,18 @@ const Ground = memo(function Ground({ land }: { land: TableView['land'] }) {
   )
 }, (a, b) => JSON.stringify(a.land) === JSON.stringify(b.land))
 
-export function LandMap({ tb, pick, chosen, onChoose }: { tb: TableView; pick: Pick | null; chosen: number | null; onChoose: (at: number) => void }) {
+export function LandMap({ tb, pick, chosen, onChoose, weather = null }: { tb: TableView; pick: Pick | null; chosen: number | null; onChoose: (at: number) => void; weather?: Sign | null }) {
   const svg = useRef<SVGSVGElement>(null)
-  const { land } = tb, s = shape(land.size)
-  const w = land.size === 'big' ? 740 : 640, h = land.size === 'big' ? 790 : 610
+  const { land } = tb, s = shape(land.shape)
+  // Around the land, with room for the traders at its rim.
+  const xs = s.corners.map((c) => c.x * X), ys = s.corners.map((c) => c.y * Y)
+  const left = Math.min(...xs) - 50, top = Math.min(...ys) - 40, w = Math.max(...xs) + 50 - left, h = Math.max(...ys) + 40 - top
   const corner = (c: number) => ({ x: s.corners[c].x * X, y: s.corners[c].y * Y })
   const middle = (e: number) => {
     const a = corner(s.edges[e].a), b = corner(s.edges[e].b)
     return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, turn: (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI }
   }
-  const place = (at: number) => (!pick ? { x: 0, y: 0 } : pick.kind === 'road' ? middle(at) : pick.kind === 'robber' ? { x: s.hexes[at].x * X, y: s.hexes[at].y * Y } : corner(at))
+  const place = (at: number) => (!pick ? { x: 0, y: 0 } : pick.kind === 'road' ? middle(at) : pick.kind === 'kneissl' ? { x: s.hexes[at].x * X, y: s.hexes[at].y * Y } : corner(at))
   const tap = (e: MouseEvent) => {
     const m = svg.current?.getScreenCTM()
     if (!pick || !m) return
@@ -43,8 +46,8 @@ export function LandMap({ tb, pick, chosen, onChoose }: { tb: TableView; pick: P
     const near = pick.spots.map((at) => [at, Math.hypot(place(at).x - p.x, place(at).y - p.y)] as const).sort((a, b) => a[1] - b[1])[0]
     if (near && near[1] < 75) onChoose(near[0])
   }
-  const n = tb.dice ? tb.dice[0] + tb.dice[1] : 0
-  const lit = tb.stage.k === 'main' || tb.stage.k === 'drop'
+  // What bears right now, or would with the page under the finger.
+  const lit = weather ?? tb.page?.sign
   const colour = COLOURS[tb.turn]
   const road = (e: number, c: string, extra = '') => {
     const m = middle(e)
@@ -56,9 +59,10 @@ export function LandMap({ tb, pick, chosen, onChoose }: { tb: TableView; pick: P
     )
   }
   // The pole stands next to the oldest farm of whoever has it.
-  const home = tb.maibaum === null ? undefined : Object.keys(tb.farms).find((c) => tb.farms[Number(c)].seat === tb.maibaum)
+  const pole = tb.honours.find((h) => h.kind === 'maibaum')?.seat ?? null
+  const home = pole === null ? undefined : Object.keys(tb.farms).find((c) => tb.farms[Number(c)].seat === pole)
   return (
-    <svg ref={svg} className={`gm-map ${pick ? 'picking' : ''}`} viewBox={`${-w / 2} ${-h / 2} ${w} ${h}`} onClick={tap} role="group" aria-label={t('The land')}>
+    <svg ref={svg} className={`gm-map ${pick ? 'picking' : ''}`} viewBox={`${left} ${top} ${w} ${h}`} onClick={tap} role="group" aria-label={t('The land')}>
       <defs>
         <clipPath id="gm-hex">
           <path d={HEX} />
@@ -68,30 +72,22 @@ export function LandMap({ tb, pick, chosen, onChoose }: { tb: TableView; pick: P
         const m = middle(g.edge), a = corner(s.edges[g.edge].a), b = corner(s.edges[g.edge].b), hex = s.hexes[s.edges[g.edge].hexes[0]]
         const dx = m.x - hex.x * X, dy = m.y - hex.y * Y, len = Math.hypot(dx, dy), x = m.x + (dx / len) * 29, y = m.y + (dy / len) * 29
         return (
-          <g key={g.edge} aria-label={g.good ? t('Traders take 2 {good} for 1', { good: t(GOOD_NAME[g.good]) }) : t('Traders take 3 for 1')}>
+          <g key={g.edge} aria-label={t('Traders take 2 {good} for 1', { good: t(GOOD_NAME[g.good]) })}>
             <path d={`M${a.x} ${a.y}L${x} ${y}L${b.x} ${b.y}`} stroke="#c9a977" strokeWidth="9" strokeLinejoin="round" fill="none" strokeDasharray="1 11" strokeLinecap="round" />
             <circle cx={x} cy={y} r="19" fill="#fdf3d9" stroke="#2a2018" strokeWidth="2.500" />
-            {g.good && (
-              <svg x={x - 11} y={y - 17} width="22" height="23">
-                <GoodIcon good={g.good} />
-              </svg>
-            )}
-            <text x={x} y={g.good ? y + 15 : y + 7} className="gm-gate" fontSize={g.good ? 13 : 19}>{g.good ? '2:1' : '3:1'}</text>
+            <svg x={x - 11} y={y - 17} width="22" height="23">
+              <GoodIcon good={g.good} />
+            </svg>
+            <text x={x} y={y + 15} className="gm-gate" fontSize="13">{'2:1'}</text>
           </g>
         )
       })}
       <Ground land={land} />
       {s.hexes.map((p, i) => {
-        const { n: num } = land.hexes[i]
-        if (!num) return null
-        const hot = chance(num) === 5
-        return (
-          <g key={i} transform={`translate(${p.x * X} ${p.y * Y})`} className={lit && num === n ? (i === tb.robber ? 'gm-robbed' : 'gm-lit') : ''}>
-            <circle r="18.500" fill="#fdf3d9" stroke="#2a2018" strokeWidth="2.200" />
-            <text y="4.500" className="gm-num" fill={hot ? '#b3261c' : '#2a2018'}>{num}</text>
-            {Array.from({ length: chance(num) }, (_, k) => (
-              <circle key={k} cx={(k - (chance(num) - 1) / 2) * 5} cy="11" r="1.700" fill={hot ? '#b3261c' : '#2a2018'} />
-            ))}
+        const { sign } = land.hexes[i]
+        return sign && (
+          <g key={i} transform={`translate(${p.x * X} ${p.y * Y})`} className={lit === sign ? (i === tb.robber && tb.law !== 'america' ? 'gm-robbed' : 'gm-lit') : ''}>
+            <FieldSign sign={sign} />
           </g>
         )
       })}
@@ -102,9 +98,9 @@ export function LandMap({ tb, pick, chosen, onChoose }: { tb: TableView; pick: P
         </g>
       )}
       {Object.entries(tb.farms).map(([c, f]) => (
-        <g key={`${c}${f.market}`} transform={`translate(${corner(Number(c)).x} ${corner(Number(c)).y}) scale(1.250)`}>
+        <g key={`${c}${f.house}`} transform={`translate(${corner(Number(c)).x} ${corner(Number(c)).y}) scale(1.250)`}>
           <g className="gm-new">
-            <Farm colour={COLOURS[f.seat]} market={f.market} />
+            <Farm colour={COLOURS[f.seat]} house={f.house} />
           </g>
         </g>
       ))}
@@ -119,17 +115,17 @@ export function LandMap({ tb, pick, chosen, onChoose }: { tb: TableView; pick: P
           onChoose(at)
         }
         return (
-          <g key={at} role="button" tabIndex={0} aria-pressed={on} aria-label={t(SPOT[pick.kind], { n: at })} className={`gm-spot ${pick.kind === 'robber' ? 'field' : ''} ${on ? 'on' : ''}`} onKeyDown={press}>
-            {on && pick.kind !== 'robber' ? (
+          <g key={at} role="button" tabIndex={0} aria-pressed={on} aria-label={t(SPOT[pick.kind], { n: at })} className={`gm-spot ${pick.kind === 'kneissl' ? 'field' : ''} ${on ? 'on' : ''}`} onKeyDown={press}>
+            {on && pick.kind !== 'kneissl' ? (
               pick.kind === 'road' ? (
                 <g strokeLinecap="round">{road(at, colour)}</g>
               ) : (
                 <g transform={`translate(${p.x} ${p.y}) scale(1.350)`}>
-                  <Farm colour={colour} market={pick.kind === 'market'} />
+                  <Farm colour={colour} house={pick.house ?? null} />
                 </g>
               )
             ) : null}
-            <circle cx={p.x} cy={p.y} r={pick.kind === 'robber' ? 42 : pick.kind === 'market' ? 27 : on ? 27 : 13} />
+            <circle cx={p.x} cy={p.y} r={pick.kind === 'kneissl' ? 42 : pick.kind === 'house' ? 27 : on ? 27 : 13} />
           </g>
         )
       })}

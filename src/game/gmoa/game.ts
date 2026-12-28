@@ -1,19 +1,21 @@
-// Gmoa: settle a few valleys, haggle over wood, barley, hops, cheese and salt, and keep
-// the robber Kneißl busy at the neighbours'. Two to six seats; the computer takes the
+// Gmoa: a village through the years. Farms, taverns and chapels, a calendar instead of dice,
+// the robber Kneißl, and every winter a council that makes a law. Two to six seats; the computer takes the
 // empty ones, and plays for anyone who is offline, too slow, or skipped by the host.
 //
-// rules.ts knows the board game, bot.ts plays it, and this file is the table around it:
+// rules.ts knows the board game, laws.ts what changes from game to game, bot.ts plays it, and this file is the table around it:
 // who sits where, whose clock runs, and who may see which cards. No live channel needed,
 // so it works over the relays as well.
 import { defineParty, type Env, type PartyState, type PartyView, type PlayerId, shuffle } from '../party/party'
-import { type Goods, has, type Size, total } from './board'
+import { type Goods, has, mixed, total, type Valley, VALLEYS } from './board'
 import { idea, type Peek } from './bot'
-import { create, type Game, type Move, type News, openPoints, play, points, waitingFor } from './rules'
+import { create, type Game, type House, type Move, play, points, waitingFor } from './rules'
 
-export const TARGETS = [7, 10, 12] as const
+export const TARGETS = [9, 12, 15] as const
 export const CLOCKS = [0, 90, 180] as const
 /** Names for the computer's farms. */
 export const NEIGHBOURS = ['Huberbauer', 'Moserin', 'Sepp vom Berg', 'Kramerin', 'Oberwirt'] as const
+/** What some of them like to build. */
+const TASTE: Partial<Record<string, House>> = { Huberbauer: 'stadl', Moserin: 'kapelle', Oberwirt: 'wirt' }
 export const MOST = 6
 
 export interface Settings {
@@ -23,6 +25,8 @@ export interface Settings {
   clock: number
   /** Neighbours from the computer. */
   bots: number
+  /** null: a surprise. */
+  valley: Valley | null
 }
 export interface Chair {
   /** null: the computer. */
@@ -58,22 +62,19 @@ export interface GmState extends PartyState, Common {
 export interface SeatView extends Chair {
   /** Goods in hand, as a number. */
   size: number
-  cards: number
-  lads: number
-  /** What everybody can see. Once it is over, all of it. */
+  favours: number
+  snacks: number
   points: number
   away: boolean
 }
-export interface TableView extends Omit<Game, 'seats' | 'deck'> {
+export interface TableView extends Omit<Game, 'seats' | 'deck' | 'laws' | 'pages'> {
   round: number
   me: number | null
   seats: SeatView[]
   hand: Goods | null
-  cards: Game['seats'][number]['cards']
-  snacks: number
-  /** With hidden points. */
-  mine: number
-  deck: number
+  favours: Game['seats'][number]['favours']
+  /** Pages left this year, the open ones included. */
+  left: number
   endsAt: number | null
   waiting: number[]
 }
@@ -91,14 +92,18 @@ const GONE = 8000
 /** So long the computer waits for answers to its offer, from those who could say yes. */
 const HAGGLE = 8000
 
-const keyOf = (g: Game) => (g.stage.k === 'setup' ? `s${g.stage.step}` : `${g.n}`)
+const keyOf = (g: Game) => (g.stage.k === 'setup' ? `s${g.stage.step}` : g.stage.k === 'spoil' || g.stage.k === 'council' ? `w${g.n}${g.stage.k}` : `${g.n}`)
+
+/** What lies open for everybody. */
+function table({ land, farms, roads, honours, tally, stage, turn, law, page, swaps, help, robber, n, played, target, offers, open }: Game) {
+  return { land, farms, roads, honours, tally, stage, turn, law, page, swaps, help, robber, n, played, target, offers, open }
+}
 
 export function peek(g: Game, seat: number): Peek {
   const s = g.seats[seat]
   return {
-    land: g.land, farms: g.farms, roads: g.roads, longest: g.longest, maibaum: g.maibaum, stage: g.stage, turn: g.turn,
-    seat, hand: s.hand, cards: s.cards, snacks: s.snacks, lads: g.seats.map((x) => x.lads), size: g.seats.map((x) => total(x.hand)),
-    n: g.n, played: g.played, deck: g.deck.length, robber: g.robber, target: g.target, offers: g.offers,
+    ...table(g), seat, hand: s.hand, favours: s.favours, snacks: s.snacks, size: g.seats.map((x) => total(x.hand)),
+    voted: g.stage.k === 'council' && !!g.stage.votes[seat],
   }
 }
 
@@ -107,8 +112,7 @@ function start(s: GmState, env: Env): GmState {
   const bots = Math.min(MOST - people.length, Math.max(s.settings.bots, 2 - people.length))
   const names = shuffle(NEIGHBOURS, env.rng)
   const chairs = shuffle<Chair>([...people.map((p) => ({ id: p.id, name: p.name })), ...Array.from({ length: bots }, (_, i) => ({ id: null, name: names[i] }))], env.rng)
-  const size: Size = chairs.length > 4 ? 'big' : 'small'
-  const game = create(chairs.length, size, s.settings.target, env.rng)
+  const game = create(chairs.length, s.settings.valley ?? mixed(VALLEYS, env.rng)[0], s.settings.target, env.rng)
   return clocked({ ...s, round: { n: (s.round?.n ?? 0) + 1, chairs, game, key: '', since: 0, endsAt: null, actAt: env.now + 1500, helped: '', asked: '' } }, env)
 }
 
@@ -141,7 +145,7 @@ export const game = defineParty<GmState, GmView, GmIntent>({
   id: 'gmoa',
   min: 1,
   max: MOST,
-  create: () => ({ settings: { target: 10, clock: 0, bots: 2 }, wins: {}, round: null, away: {} }),
+  create: () => ({ settings: { target: 12, clock: 0, bots: 2, valley: null }, wins: {}, round: null, away: {} }),
 
   intent: (s, by, i, env) => {
     const host = by === s.hostId, r = s.round, running = !!r && r.game.stage.k !== 'over'
@@ -153,6 +157,7 @@ export const game = defineParty<GmState, GmView, GmIntent>({
           target: ok<number>(TARGETS, i.settings.target, s.settings.target),
           clock: ok<number>(CLOCKS, i.settings.clock, s.settings.clock),
           bots: ok<number>([0, 1, 2, 3], i.settings.bots, s.settings.bots),
+          valley: ok<Valley | null>([null, ...VALLEYS], i.settings.valley, s.settings.valley),
         }
         return JSON.stringify(next) === JSON.stringify(s.settings) ? s : { ...s, settings: next }
       }
@@ -183,7 +188,7 @@ export const game = defineParty<GmState, GmView, GmIntent>({
       if (!driven(s, seat, env.now)) continue
       const own = g.offers.find((o) => o.from === seat)
       if (seat === g.turn && own && env.now - r.actAt < HAGGLE && all.some((i) => i !== seat && !own.yes.includes(i) && !own.no.includes(i) && has(g.seats[i].hand, own.want))) continue
-      const m = idea(peek(g, seat), env.rng, r.asked === r.key)
+      const m = idea({ ...peek(g, seat), taste: r.chairs[seat].id ? undefined : TASTE[r.chairs[seat].name] }, env.rng, r.asked === r.key)
       if (!m) continue
       const next = play(g, seat, m, env.rng)
       // Should not happen. If it does, the evening goes on.
@@ -214,35 +219,29 @@ export const game = defineParty<GmState, GmView, GmIntent>({
   view: (s, me) => {
     const r = s.round
     if (!r) return { settings: s.settings, wins: s.wins, table: null }
-    const { seats, deck, news, ...g } = r.game, i = seatOf(s, me), over = g.stage.k === 'over'
-    const seat = i >= 0 ? seats[i] : null
-    const secret = (n: News): News => {
-      if (n.k !== 'steal' || n.seat === i || n.to === i) return n
-      const { good: _, ...rest } = n
-      return rest
-    }
+    const { seats, deck: _, laws: __, pages, ...g } = r.game, i = seatOf(s, me), seat = i >= 0 ? seats[i] : null
+    // Until the count everybody only sees who has voted, not for what.
+    const stage = g.stage.k === 'council' ? { ...g.stage, votes: g.stage.votes.map((v, k) => (v && k !== i ? { law: 0 as const, treats: 0 } : v)) } : g.stage
     return {
       settings: s.settings,
       wins: s.wins,
       table: {
         ...g,
-        news: news.map(secret),
+        stage,
         round: r.n,
         me: seat ? i : null,
         seats: r.chairs.map((c, k) => ({
           id: c.id,
           name: s.players.find((p) => p.id === c.id)?.name ?? c.name,
           size: total(seats[k].hand),
-          cards: seats[k].cards.length,
-          lads: seats[k].lads,
-          points: over ? points(r.game, k) : openPoints(r.game, k),
+          favours: seats[k].favours.length,
+          snacks: seats[k].snacks,
+          points: points(r.game, k),
           away: c.id !== null && !s.players.find((p) => p.id === c.id)?.connected,
         })),
         hand: seat && seat.hand,
-        cards: seat ? seat.cards : [],
-        snacks: seat ? seat.snacks : 0,
-        mine: seat ? points(r.game, i) : 0,
-        deck: deck.length,
+        favours: seat ? seat.favours : [],
+        left: pages.length + g.open.length,
         endsAt: r.endsAt,
         waiting: waitingFor(r.game),
       },
@@ -252,4 +251,4 @@ export const game = defineParty<GmState, GmView, GmIntent>({
 
 /** The same table from the view, for the sample player and the hints on the screen. */
 export const peekView = (t: TableView): Peek | null =>
-  t.me === null || !t.hand ? null : { ...t, seat: t.me, hand: t.hand, lads: t.seats.map((s) => s.lads), size: t.seats.map((s) => s.size) }
+  t.me === null || !t.hand ? null : { ...t, seat: t.me, hand: t.hand, snacks: t.seats[t.me].snacks, size: t.seats.map((s) => s.size), voted: t.stage.k === 'council' && !!t.stage.votes[t.me] }
