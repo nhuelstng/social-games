@@ -76,7 +76,7 @@ export const GAMES: GameInfo[] = [
 ]
 
 /** Real-time games: they need a direct connection between the devices. The others can take the detour (`net/relay.ts`). */
-export const LIVE: readonly GameId[] = ['kart', 'wiesn', 'maibaum']
+export const LIVE: readonly GameId[] = ['kart', 'wiesn', 'maibaum', 'rauhnacht']
 
 export const suits = (g: GameInfo, people: number | null) => !people || (g.players[0] <= people && people <= g.players[1])
 

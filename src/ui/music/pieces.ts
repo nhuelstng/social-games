@@ -109,7 +109,7 @@ const SUITS: Record<string, StyleId> = {
   // cards
   schafkopf: 'stubn', gwand: 'stubn', watten: 'stubn',
   // bluffing, and secrets
-  imposter: 'schleich', geheimrat: 'schleich', wolpertinger: 'schleich', tatort: 'schleich',
+  imposter: 'schleich', geheimrat: 'schleich', wolpertinger: 'schleich', tatort: 'schleich', rauhnacht: 'schleich',
   // drawing, writing, thinking
   'stille-post': 'stubn', gmoa: 'stubn', bockerl: 'stubn', schmarrn: 'wirtshaus',
   // work and beer

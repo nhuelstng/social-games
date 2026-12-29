@@ -21,7 +21,7 @@ with sync_playwright() as p:
     assert pg.evaluate("() => window.__bad") is None
     pg.wait_for_timeout(100)
     assert pg.evaluate("() => window.__csp.splice(0).length") > 0
-    for game in (os.environ.get("GAMES") or "imposter schafkopf kart wiesn gwand geheimrat boazn plattln maibaum bavaria fortress gmoa watten eisstock bockerl tatort hock wolpertinger schmarrn stille-post kuchlchaos").split():
+    for game in (os.environ.get("GAMES") or "imposter schafkopf kart wiesn gwand geheimrat boazn plattln maibaum rauhnacht bavaria fortress gmoa watten eisstock bockerl tatort hock wolpertinger schmarrn stille-post kuchlchaos").split():
         pg.goto("about:blank")
         pg.goto(f"{BASE}?local&gfx=low#/{game}")
         pg.get_by_placeholder("e.g. Mara").fill("Niclas")

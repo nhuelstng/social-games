@@ -163,6 +163,11 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
     `seal.ts` verschlüsselt sie je Seite, weil `fast` an alle geht. Neues Dorf = Eintrag in `maps.ts`, `route.ts` sucht Wege für die Stange,
     `maps.test.ts` prüft sie, `drill.ts` spielt Nächte für die Balance. UI (`ui/maibaum/`): 2D-Canvas (`scene.ts`, `paint.ts`, `figures.ts`),
     `?gfx=low|off`, `window.__mb` (`runtime.autopilot = true`).
+  - Rauhnacht (`rauhnacht/`): versteckte Rollen in Echtzeit, 1–10 Leute, Bots füllen auf; lobby → night → over. Dorfleute, Perchten, ein bekannter Gendarm.
+    Aufgebaut wie Maibaumdiebe (nimmt dessen `Village` und `walk`): `game.ts` hält Raum, Rollen (`secret`) und Ergebnis, `sim.ts` läuft beim Host, `night.ts`
+    auf jedem Gerät. `Sim.world(slot)` = alles, was *eine* Person wissen darf; auch ihr Bot (`bot.ts`) sieht nur das. Jeder bekommt seinen eigenen Schnappschuss,
+    adressiert über `skip` in `rt.fast`: nie eine Welt an alle schicken. `map.ts` = Dorf und Feuerschalen, Werte (`HEX`, `BALL`, `FIRE`) oben in `sim.ts`;
+    der Test „open contest“ spielt danach 40 Nächte. UI (`ui/rauhnacht/`): 2D-Canvas, `?gfx=low|off`, `window.__rn` (`runtime.autopilot = true`).
   - Bockerlbahn (`bockerl/`): Eisenbahnspiel um 1880, 2–5 Bahnen (Computer füllt auf); plan (alle zugleich, geheim) → show → … → over. `land.ts` = Karte
     als Punktnetz (Gelände ein Buchstabe pro Punkt, Orte, Flüsse; daraus Preise und Brücken), `rules.ts` = ein Jahr als `resolve(game, plans)`, kennt weder
     Raum noch Uhr; `price`, `check`, `way` benutzt auch die UI. `bot.ts` = Direktoren mit Temperament (`STYLES`), auch für Abwesende. Halbe Pläne
@@ -201,7 +206,7 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
   es muss auch ohne gehen).
 - Umweg (`detour.ts`, `relay.ts`): Kommt 5 s lang keine direkte Verbindung zustande (VPN, Gäste-WLAN, strenge Router),
   laufen die Nachrichten verschlüsselt (ECDH je Gerätepaar) über öffentliche Nostr-Relays. Reicht für alle Spiele
-  außer Kart, Ozapft und Maibaumdiebe, die `sendFast` brauchen; die sagen es dem Spieler (`Snapshot.detour`).
+  außer Kart, Ozapft, Maibaumdiebe und Rauhnacht, die `sendFast` brauchen; die sagen es dem Spieler (`Snapshot.detour`).
 - Netzwerk-Check (`probe.ts`, `ui/Network.tsx`): Knopf „Check my network“ im Startmenü, läuft nur auf Wunsch. Fragt dieselben Relays und
   STUN-Server wie ein Raum und sagt getrennt, ob Partyspiele und Echtzeitspiele (`LIVE` in `ui/games.ts`) gehen sollten. Er sieht nur die
   eigene Seite; ob ein Gäste-WLAN Geräte trennt, kann er nicht wissen. Tests: `probe.test.ts`, `e2e/network.py`, und `e2e/netlab.py` vergleicht ihn mit echten Routern.
@@ -287,7 +292,7 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
   Browser über echtes WebRTC), `e2e/kart_split.py` (3 Fahrer an einem Gerät gegen 2 an
   einem anderen, ebenso mit `WEBRTC=1`), `e2e/kart_twelve.py` (12 Fahrer in 12 Tabs, eine Runde; `WEBRTC=1 N=4` mit echtem WebRTC), `e2e/kart_controls.py` (4 Fahrer an einem Gerät, Steuerung
   zuweisen und tauschen, Lautstärke am Ausgang gemessen; `PADS=real` nimmt ein virtuelles Gamepad des Systems aus
-  `vpad.py`, braucht sudo ohne Passwort), `e2e/wiesn.py` (Ozapft, eine Schicht zu zweit mit Reloads, ebenso `WEBRTC=1`), `e2e/boazn.py` (Oane geht no, ein Abend, Rauferei, Finale, gemeinsame Boazn), `e2e/bavaria.py` (Kinireich, zu zweit, beide müssen dieselbe Schlacht rechnen, mit Reloads, ebenso `WEBRTC=1`), `e2e/fortress.py` (Bavaria Fortress, zu zweit in einer Burg, ebenso), `e2e/plattln.py` (ein Lied zu zweit mit Reload und Zuschauer; `window.__pl.auto = 40` plattelt selbst, höchstens 40 ms daneben), `e2e/gmoa.py` (`PART=game|village`, eine Partie, Winter, Rat und Gefallen; braucht den Dev-Server, weil die Seite sich ihren Computergegner als Modul holt), `e2e/watten.py` (Watten, ein ganzes Match zu zweit gegeneinander, mit Reload und spätem Gast), `e2e/eisstock.py` (`PART=teams|alone`), `e2e/maibaum.py` (Maibaumdiebe, `MAP=`, `TOGETHER=1`, `WEBRTC=1`), `e2e/bockerl.py` (Bockerlbahn, eine ganze Partie), `e2e/tatort.py` (Mord am Stammtisch, ein ganzer Fall, `N=3…8`), `e2e/music.py` (Musikbox an, aus, Wechsel, am Ausgang gemessen), `e2e/hock.py` (Hock di her, ein Abend und jede Kartenart einmal), `e2e/fastlane.py` (nur der schnelle Kanal) und
+  `vpad.py`, braucht sudo ohne Passwort), `e2e/wiesn.py` (Ozapft, eine Schicht zu zweit mit Reloads, ebenso `WEBRTC=1`), `e2e/rauhnacht.py` (Rauhnacht, eine Nacht zu dritt mit Reload, ebenso `WEBRTC=1`), `e2e/boazn.py` (Oane geht no, ein Abend, Rauferei, Finale, gemeinsame Boazn), `e2e/bavaria.py` (Kinireich, zu zweit, beide müssen dieselbe Schlacht rechnen, mit Reloads, ebenso `WEBRTC=1`), `e2e/fortress.py` (Bavaria Fortress, zu zweit in einer Burg, ebenso), `e2e/plattln.py` (ein Lied zu zweit mit Reload und Zuschauer; `window.__pl.auto = 40` plattelt selbst, höchstens 40 ms daneben), `e2e/gmoa.py` (`PART=game|village`, eine Partie, Winter, Rat und Gefallen; braucht den Dev-Server, weil die Seite sich ihren Computergegner als Modul holt), `e2e/watten.py` (Watten, ein ganzes Match zu zweit gegeneinander, mit Reload und spätem Gast), `e2e/eisstock.py` (`PART=teams|alone`), `e2e/maibaum.py` (Maibaumdiebe, `MAP=`, `TOGETHER=1`, `WEBRTC=1`), `e2e/bockerl.py` (Bockerlbahn, eine ganze Partie), `e2e/tatort.py` (Mord am Stammtisch, ein ganzer Fall, `N=3…8`), `e2e/music.py` (Musikbox an, aus, Wechsel, am Ausgang gemessen), `e2e/hock.py` (Hock di her, ein Abend und jede Kartenart einmal), `e2e/fastlane.py` (nur der schnelle Kanal) und
   `e2e/detour.py` (Beitreten und Spielen ohne direkte Verbindung, über die Relays),
   `e2e/netlab.py` (Linux, sudo: zwei Spieler in virtuellen Netzen – gleiches WLAN, Gäste-WLAN, zwei Haushalte, strenge
   Router – gegen die deployte Seite oder `SG_BASE`; `HOST_BROWSER`/`GUEST_BROWSER` = chromium, firefox, webkit),

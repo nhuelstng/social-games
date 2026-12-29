@@ -34,6 +34,7 @@ There is no game server either: the devices talk directly to each other. In Engl
 | Ozapft | 1–6 | Run a beer tent together |
 | Kuchlchaos | 2–8 | Shout orders across the kitchen, before the Dackel eats the sausage |
 | Maibaumdiebe | 1–8 | Two villages, one maypole, and a theft by night |
+| Rauhnacht | 1–10 | A snowed-in village, and some of the neighbours are demons |
 | Eisstock | 1–8 | Bavarian curling |
 | Plattln | 1–8 | A Schuhplattler, in time with the band |
 | **Build and rule** | | |
