@@ -6,7 +6,7 @@ import { type Mind, newMind, think } from './bot'
 import { ITEMS, vehicle, type ItemId } from './catalog'
 import { decodeKart, decodePing, decodeSnapshot, encodeKart, encodePing, encodeSnapshot, type KartNet, type News, PKT, type ShotNet, type SlotNet, type Snapshot } from './codec'
 import { guess } from './guess'
-import { boost, bump, DT, gridKart, type Input, type Kart, type Moment, spinOut, step, tierOf, wrapA } from './physics'
+import { boost, bump, DT, flyingStart, gridKart, type Input, type Kart, type Moment, spinOut, step, tierOf, wrapA } from './physics'
 import { fromNet, held, HostRace, PUDDLE, pulled, type RaceRequest, SHOT_TYPES, toNet } from './sim'
 import { trackOf } from './maps'
 import type { Track } from './track'
@@ -72,7 +72,7 @@ export interface RaceDeps {
   /** For the autopilot; tests pass a seeded one. */
   rng?: () => number
 }
-export type Happening = { kind: 'moment'; m: Moment } | { kind: 'event'; e: News } | { kind: 'flower' } | { kind: 'cow' } | { kind: 'bump' } | { kind: 'lap'; lap: number } | { kind: 'finish'; ms: number }
+export type Happening = { kind: 'moment'; m: Moment } | { kind: 'event'; e: News } | { kind: 'flower' } | { kind: 'cow' } | { kind: 'bump' } | { kind: 'start' } | { kind: 'lap'; lap: number } | { kind: 'finish'; ms: number }
 
 /** Someone at the wheel on this device. */
 export class Driver {
@@ -91,6 +91,9 @@ export class Driver {
   away = false
   lastFinishSent = -1e9
   cowSafe = 0
+  /** Race time at which they went on the gas, while still on the grid. */
+  gasAt: number | null = null
+  off = false
   constructor(
     /** Racer index. */
     readonly racer: number,
@@ -200,7 +203,7 @@ export class RaceRuntime {
   }
 
   private clockNow() {
-    return this.d.now() + this.fix - this.race.startAt
+    return (this.race.pausedAt ?? this.d.now() + this.fix) - this.race.startAt
   }
 
   // ---------- network ----------
@@ -318,6 +321,8 @@ export class RaceRuntime {
     // Without a frame for so long: a locked phone, another tab. The host has driven for me.
     if (this.ms > 0 && ms - this.ms > AWAY_MS) for (const d of this.drivers) d.away = true
     this.ms = ms
+    if (this.race.pausedAt != null) return
+    if (ms < 0) this.drivers.forEach((d, i) => (d.gasAt = inputs[i]?.gas ? d.gasAt ?? ms : null))
     this.acc = Math.min(this.acc + dt, 0.25)
     while (this.acc >= DT) {
       this.acc -= DT
@@ -347,6 +352,11 @@ export class RaceRuntime {
     const i = auto ? think(this.track, kart, d.mind, t, 'wild', this.rng, this.track.allCrossers(t)) : input
     const lap = kart.lap
     d.before = { ...kart }
+    if (!d.off) {
+      d.off = true
+      const secs = t < 500 ? flyingStart(d.gasAt) : 0
+      if (secs) boost(kart, secs), this.onHappening({ kind: 'start' }, n)
+    }
     for (const m of step(kart, i, { track: this.track, stats, ms: t, flowers: this.slots[d.racer]?.flowers ?? 0, sticky: this.shots.some((h) => SHOT_TYPES[h.type] === 'senf' && Math.hypot(h.x - kart.x, h.z - kart.z) < PUDDLE && Math.abs(h.y - kart.y) < 3) })) this.tell({ kind: 'moment', m }, m, d, n, t)
     if (kart.lap > lap && kart.lap > 1 && kart.lap <= race.laps) this.onHappening({ kind: 'lap', lap: kart.lap }, n)
     if (kart.lap > race.laps && d.finishedMs === null) {
@@ -489,15 +499,21 @@ export class RaceRuntime {
     if (this.ms < this.allHomeAt + 3500 && this.ms + this.race.startAt < (this.race.endsAt ?? Infinity)) return
     this.endSent = true
     const order = host.order(this.race.finished)
-    // Bots still out get the time they would have needed.
-    order.forEach((i) => {
-      if (!race.racers[i].bot || this.race.finished[i] !== undefined) return
+    // Bots still out get the time they would have needed, but none that a person out there was ahead of.
+    const cut = order.findIndex((i) => !race.racers[i].bot && this.race.finished[i] === undefined)
+    order.slice(0, cut < 0 ? undefined : cut).forEach((i) => {
+      if (this.race.finished[i] !== undefined) return
       this.d.send({ type: 'finish', racer: i, ms: this.ms + ((race.laps * this.track.len - this.track.progress(host.slots[i].kart)) / 25) * 1000 })
     })
     this.d.send({ type: 'end', order, wreaths: host.slots.flatMap((q, i) => (q.flowers >= 10 ? [i] : [])) })
   }
 
   // ---------- for the screen ----------
+
+  /** Milliseconds until whoever is still out is stopped, or null while nobody is home. */
+  get left(): number | null {
+    return this.race.endsAt === null ? null : Math.max(0, this.race.endsAt - this.race.startAt - this.ms)
+  }
 
   item(n = 0): { id: ItemId; uses: number } | 'rolling' | null {
     const d = this.drivers[n], m = d && this.slots[d.racer]

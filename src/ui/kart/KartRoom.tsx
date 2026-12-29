@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { t } from '../../lang'
 import { LanguagePick } from '../../lang/Speaks'
 import { LegalLink } from '../Legal'
+import { TEAMS } from '../../game/kart/catalog'
+import { missing, playsAlone } from '../../game/kart/kart'
 import { type KartIntent, type KartView, ownerOf, type Race } from '../../game/kart/types'
 import { isOut, type Session, type Snapshot } from '../../net/session'
 import { useWakeLock } from '../hooks'
@@ -19,6 +21,7 @@ import { Rules } from './rules'
 import { MyName, seatsOf } from './Seats'
 import { Ready, ReadyCount } from './Ready'
 import { StickSide } from './Stick'
+import { TeamMark, TeamScore } from './Side'
 import { Volume } from './Volume'
 import { clock } from './words'
 import './kart.css'
@@ -49,7 +52,7 @@ export default function KartRoom({ code, session, snap, onLeave }: Props) {
     saveBindings(code, next)
   }
   // From the sofa: the start button on any gamepad gets the next race going.
-  const canStart = isHost && !!view && !menu && !gone && (!race || !!race.results) && (view.settings.bots !== 'off' || view.players.filter((p) => p.connected).length > 1)
+  const canStart = isHost && !!view && !menu && !gone && (!race || !!race.results) && !missing(view)
   const go = useRef(() => {})
   go.current = () => send({ type: 'start' })
   useEffect(() => {
@@ -62,6 +65,13 @@ export default function KartRoom({ code, session, snap, onLeave }: Props) {
     }, 60)
     return () => clearInterval(t)
   }, [canStart])
+
+  // Alone, the race waits while the menu is open. A host who reloads with it open goes on, too.
+  const paused = race?.pausedAt != null
+  const halt = !!menu && !!view && playsAlone(view)
+  useEffect(() => {
+    if (isHost && race && !race.results && halt !== paused) send({ type: 'pause', on: halt })
+  }, [isHost, race?.n, !race?.results, halt, paused])
 
   // Sound needs a tap first; any tap in the room will do.
   useEffect(() => {
@@ -118,6 +128,7 @@ export default function KartRoom({ code, session, snap, onLeave }: Props) {
         <div className="kt-veil" onClick={() => setMenu(false)}>
           <div className="kt-sheet" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
             <h3>{t('Room {code}', { code })}</h3>
+            {paused && <p>{t('The race is paused.')}</p>}
             {view && !gone && (
               <div className="kt-seat">
                 <MyName view={view} send={send} />
@@ -167,11 +178,13 @@ function Results({ view, race, send, onLeave }: { view: KartView; race: Race; se
   const mine = results.findIndex((r) => ours(race.racers[r.racer].id))
   const humans = view.players.filter((p) => race.racers.some((r) => r.id === p.id))
   const shared = race.racers.filter((r) => ours(r.id)).length > 1
-  const title = mine === 0 ? (shared ? t('Zünftig! {name} won', { name: race.racers[results[0].racer].name }) : t('Zünftig! You won')) : t(mine > 0 && mine < 3 ? 'On the podium' : mine >= 0 && !shared ? 'Home, all in one piece' : mine >= 0 ? 'Everybody’s home' : 'The race is over')
+  const { teams } = race, side = race.racers.find((r) => ours(r.id))?.team, lacks = missing(view)
+  const title = teams ? (teams.won === side && !shared ? t('Zünftig! {name} won', { name: t(TEAMS[teams.won].name) }) : t('{name} won', { name: t(TEAMS[teams.won].name) })) : mine === 0 ? (shared ? t('Zünftig! {name} won', { name: race.racers[results[0].racer].name }) : t('Zünftig! You won')) : t(mine > 0 && mine < 3 ? 'On the podium' : mine >= 0 && !shared ? 'Home, all in one piece' : mine >= 0 ? 'Everybody’s home' : 'The race is over')
   return (
     <div className="kt-results">
       <div className="kt-sheet wide" role="dialog" aria-label={t('Results')}>
         <h2>{title}</h2>
+        {teams && <TeamScore points={teams.points} mine={shared ? undefined : side} />}
         <ol className="kt-board">
           {results.map((r, i) => {
             const x = race.racers[r.racer]
@@ -180,6 +193,7 @@ function Results({ view, race, send, onLeave }: { view: KartView; race: Race; se
                 <b className="kt-rank">{i + 1}</b>
                 <Pic of={`face:${x.driver}`} />
                 <span className="kt-name">
+                  {x.team !== undefined && <TeamMark of={x.team} />}
                   {x.name}
                   {r.wreath && <em>{t('full wreath +1')}</em>}
                 </span>
@@ -189,6 +203,9 @@ function Results({ view, race, send, onLeave }: { view: KartView; race: Race; se
             )
           })}
         </ol>
+        {teams && view.teamWins && view.teamWins[0] + view.teamWins[1] > 1 && (
+          <p className="kt-total">{t('Races won: {scores}', { scores: TEAMS.map((x, n) => `${t(x.name)} ${view.teamWins![n]}`).join(' · ') })}</p>
+        )}
         {humans.length > 1 && view.racesRun > 1 && (
           <p className="kt-total">
             {t('After {n} races: {scores}', {
@@ -203,8 +220,8 @@ function Results({ view, race, send, onLeave }: { view: KartView; race: Race; se
         {isHost && <ReadyCount view={view} />}
         {isHost ? (
           <div className="kt-row">
-            <button className="kt-btn go" onClick={() => (sound.unlock(), send({ type: 'start' }))}>
-              {t('Race again')}
+            <button className="kt-btn go" disabled={lacks === 'team'} onClick={() => (sound.unlock(), send({ type: 'start' }))}>
+              {t(lacks === 'team' ? 'Each side needs somebody' : 'Race again')}
             </button>
             <button className="kt-btn" onClick={() => send({ type: 'lobby' })}>
               {t('Change karts')}

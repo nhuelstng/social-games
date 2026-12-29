@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { t } from '../../lang'
-import { DRIVERS, ITEMS, driver, VEHICLES, vehicle, type Stats } from '../../game/kart/catalog'
-import { FIELD, LAPS } from '../../game/kart/kart'
-import { type BotLevel, type KartIntent, type KartView, ownerOf, seatId } from '../../game/kart/types'
+import { DRIVERS, ITEMS, TEAMS, driver, VEHICLES, vehicle, type Stats } from '../../game/kart/catalog'
+import { LAPS, localsFor, MAX_TEAM, missing, teamOf } from '../../game/kart/kart'
+import { type BotLevel, type KartIntent, type KartView, ownerOf, seatId, type Team } from '../../game/kart/types'
 import { Share } from '../Lobby'
 import { sound } from './audio'
 import { buildKart } from './models'
@@ -17,6 +17,7 @@ import { worldOf } from './world'
 import { type Binding, type Bindings, padIndex, pads } from './hands'
 import { isReady, Ready, ReadyCount } from './Ready'
 import { Seats, seatsOf } from './Seats'
+import { TeamMark } from './Side'
 
 export const BOTS: [BotLevel, string][] = [['easy', 'Gmiatlich'], ['normal', 'Normal'], ['wild', 'Wuid'], ['off', 'Nobody']]
 export const BARS: [label: string, key: keyof Stats, lo: number, hi: number][] = [
@@ -38,11 +39,10 @@ export function Garage({ view, send, bindings, onBind }: { view: KartView; send:
   const map = trackOf(view.settings.map).def.id as MapId
   useWorldAhead(map)
   const host = view.players.find((p) => p.id === view.hostId)
-  const online = view.players.filter((p) => p.connected).length
   if (!mine) return null
   const d = driver(mine.driver), v = vehicle(mine.vehicle)
-  const bots = view.settings.bots === 'off' ? 0 : Math.max(0, FIELD - online)
-  const alone = online < 2 && !bots
+  const locals = localsFor(view), bots = locals[0] + locals[1], lacks = missing(view)
+  const teams = !!view.settings.teams, full = (x: Team) => view.players.filter((p) => p.id !== id && teamOf(view, p.id) === x).length >= MAX_TEAM
 
   return (
     <div className="kt-garage">
@@ -122,9 +122,22 @@ export function Garage({ view, send, bindings, onBind }: { view: KartView; send:
           </div>
           <Share code={view.code} game="kart" />
         </div>
+        {teams && (
+          <div className="kt-choice kt-sides">
+            <span className="kt-label">{seats.length > 1 ? t('{name} drives for', { name: view.players.find((p) => p.id === id)?.name ?? '' }) : t('You drive for')}</span>
+            <div role="radiogroup" aria-label={t('Side')}>
+              {([0, 1] as const).map((x) => (
+                <button key={x} role="radio" aria-checked={teamOf(view, id) === x} disabled={full(x)} style={{ '--c': TEAMS[x].color } as React.CSSProperties} onClick={() => send({ type: 'team', team: x, target: id })}>
+                  {t(TEAMS[x].name)}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         <ul className="kt-players">
           {view.players.map((p) => (
             <li key={p.id} className={p.connected ? '' : 'offline'}>
+              {teams && (isHost ? <SwapSide view={view} id={p.id} name={p.name} send={send} /> : <TeamMark of={teamOf(view, p.id)} />)}
               {view.picks[p.id] && <Pic of={`face:${view.picks[p.id].driver}`} />}
               <span className="kt-name">
                 {p.name}
@@ -175,6 +188,9 @@ export function Garage({ view, send, bindings, onBind }: { view: KartView; send:
         <Choice label={t('Laps')} value={view.settings.laps} options={LAPS.map((n) => [n, String(n)])} on={(laps) => send({ type: 'settings', settings: { laps } })} editable={isHost} />
         <Choice label={t('Locals on the road')} value={view.settings.bots} options={BOTS.map(([v, text]) => [v, t(text)])} on={(b) => send({ type: 'settings', settings: { bots: b } })} editable={isHost} />
 
+        <Choice label={t('Who against whom?')} value={teams ? 'teams' : 'solo'} options={[['solo', t('Everyone alone')], ['teams', t('Two teams')]]} on={(x) => send({ type: 'settings', settings: { teams: x === 'teams' } })} editable={isHost} />
+        {teams && <p className="kt-label">{t('Everybody’s points count for their side. Items don’t hit your own people. Locals make both sides equal.')}</p>}
+
         <details className="kt-items">
           <summary>{t('What’s in the boxes')}</summary>
           <ul>
@@ -194,8 +210,8 @@ export function Garage({ view, send, bindings, onBind }: { view: KartView; send:
       <div className="kt-actions">
         {isHost && <ReadyCount view={view} />}
         {isHost ? (
-          <button className="kt-btn go" disabled={alone} onClick={() => (sound.unlock(), send({ type: 'start' }))}>
-            {t(alone ? 'Invite someone or let locals drive' : view.racesRun ? 'Start the next race' : 'Start the race')}
+          <button className="kt-btn go" disabled={!!lacks} onClick={() => (sound.unlock(), send({ type: 'start' }))}>
+            {t(lacks === 'rival' ? 'Invite someone or let locals drive' : lacks ? 'Each side needs somebody' : view.racesRun ? 'Start the next race' : 'Start the race')}
           </button>
         ) : (
           <>
@@ -205,6 +221,16 @@ export function Garage({ view, send, bindings, onBind }: { view: KartView; send:
         )}
       </div>
     </div>
+  )
+}
+
+/** The host can move anybody to the other side. */
+function SwapSide({ view, id, name, send }: { view: KartView; id: string; name: string; send: (i: KartIntent) => void }) {
+  const now = teamOf(view, id), other: Team = now ? 0 : 1
+  return (
+    <button className="kt-swap" aria-label={t('Move {name} to {team}', { name, team: t(TEAMS[other].name) })} onClick={() => send({ type: 'team', team: other, target: id })}>
+      <TeamMark of={now} />
+    </button>
   )
 }
 

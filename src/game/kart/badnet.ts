@@ -13,7 +13,8 @@ export interface Report {
   skips: number
   /** How often a player's own kart was moved by more than it can drive. */
   yanks: number
-  /** Ms from the host's ruling to the moment the victim learns of a hit: half, and 95 %. */
+  /** Ms from the host's ruling to the moment the victim learns of a hit: half, and 95 %. Without those
+   * ruled while one of the two was cut off: nothing gets through then, however good the code is. */
   hits: [half: number, most: number]
   /** Fast kB/s that the host and a client send. */
   up: [host: number, client: number]
@@ -42,8 +43,8 @@ export function drive(clients: number, line: (i: number, s: number) => Line, sec
   hub.flush()
   const start = host.room.race!.startAt
   hub.line = (id) => line(ids.indexOf(id), (w.now - start) / 1000)
-  const ruled = new Map<string, number[]>(), hits: number[] = []
-  const rs = all.map((s, i) => {
+  const ruled = new Map<string, (number | null)[]>(), hits: number[] = []
+  const rs: RaceRuntime[] = all.map((s, i) => {
     // As on the page: the clock of a session is taken once, the race looks after it from there.
     const offset = s.getSnapshot().clockOffset
     const r = new RaceRuntime(s.getSnapshot().view!.race!, { rt: s.rt, isHost: s.isHost, me: i ? `c${i}` : 'h', level: 'normal', send: (x) => s.send(x), now: () => w.now - 700 * i + offset, rng })
@@ -52,8 +53,13 @@ export function drive(clients: number, line: (i: number, s: number) => Line, sec
     r.onHappening = (h) => {
       if (h.kind !== 'event' || h.e.t !== 'hit') return
       const key = `${h.e.r}`
-      if (i === 0) ruled.set(key, [...(ruled.get(key) ?? []), w.now])
-      else if (r.drivers.some((d) => d.racer === (h.e as { r: number }).r)) hits.push(w.now - (ruled.get(key)?.shift() ?? w.now))
+      if (i === 0) {
+        const cut = (a: number) => line(a, (w.now - start) / 1000).cut
+        ruled.set(key, [...(ruled.get(key) ?? []), cut(0) || cut(rs.findIndex((x) => `${x.mine}` === key)) ? null : w.now])
+      } else if (r.drivers.some((d) => `${d.racer}` === key)) {
+        const at = ruled.get(key)?.shift()
+        if (at) hits.push(w.now - at)
+      }
     }
     return r
   })

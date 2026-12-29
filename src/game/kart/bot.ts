@@ -16,12 +16,15 @@ export interface Mind {
 }
 export const newMind = (rnd: () => number): Mind => ({ lane: (rnd() - 0.5) * 7, laneAt: 0, useAt: 0, drifting: false, leave: false })
 
-const SKILL: Record<BotLevel, { drift: number; pace: number }> = {
-  off: { drift: 1, pace: 0.95 },
-  easy: { drift: 0, pace: 0.88 },
-  normal: { drift: 1, pace: 0.955 },
-  wild: { drift: 3, pace: 1.0 },
+const SKILL: Record<BotLevel, { drift: number; pace: number; start: number }> = {
+  off: { drift: 1, pace: 0.95, start: 0 },
+  easy: { drift: 0, pace: 0.88, start: 0 },
+  normal: { drift: 1, pace: 0.955, start: 0.35 },
+  wild: { drift: 3, pace: 1.0, start: 0.7 },
 }
+
+/** Seconds of boost off the line; the better ones manage a flying start more often. */
+export const launch = (level: BotLevel, rnd: () => number) => (rnd() < SKILL[level].start ? 0.5 + rnd() * 0.7 : 0)
 
 /** Speed factor that keeps the pack together: bots ahead of the best human ease off, bots behind push. */
 export function pace(level: BotLevel, ahead: number): number {

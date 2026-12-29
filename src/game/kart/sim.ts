@@ -1,7 +1,7 @@
 // The host's side of a running race: drives the bots, hands out items, moves
 // everything that was thrown and decides who got hit. Players drive their own
 // kart and report where it is; `receive` takes those reports.
-import { newMind, pace, think, type Mind } from './bot'
+import { launch, newMind, pace, think, type Mind } from './bot'
 import { drawItem, ITEMS, itemIndex, usesOf, vehicle, type ItemId } from './catalog'
 import { type KartNet, MAX_NEWS, MAX_SHOTS, type News, type SlotNet, type Snapshot } from './codec'
 import { guess } from './guess'
@@ -78,6 +78,8 @@ interface Slot {
   covered: boolean
   /** Last tap on the item button that was dealt with, -1 before the first report. */
   tapped: number
+  /** Has left the grid. */
+  away: boolean
 }
 
 /** How far Fingerhakln reaches, metres. */
@@ -153,11 +155,21 @@ export class HostRace {
         turn: 0,
         covered: false,
         tapped: -1,
+        away: !!n,
       }
     })
     // Anywhere, so that a host who reloads doesn't use the numbers of a moment ago again.
     this.newsId = (seed * 31 + Math.max(0, Math.round((saved?.t ?? 0) / 7))) & 0xffff
   }
+
+  private finished: Record<number, number> = {}
+  /** On the same side: they can't harm each other. */
+  private mates(a: number, b: number) {
+    const t = this.racers[a]?.team
+    return a !== b && t !== undefined && t === this.racers[b]?.team
+  }
+  /** Whom `by` can go for: not their own side, and nobody who is home already. */
+  private prey = (r: number, by: number) => this.finished[r] === undefined && !this.mates(r, by)
 
   private news: News[] = []
   private newsId: number
@@ -227,6 +239,7 @@ export class HostRace {
 
   step(ms: number, finished: Record<number, number>) {
     this.ms = ms
+    this.finished = finished
     const order = this.order(finished), place = new Array<number>(order.length)
     order.forEach((r, p) => (place[r] = p))
     const best = Math.max(...this.slots.map((q, i) => (this.racers[i].bot ? -Infinity : this.track.progress(q.kart))))
@@ -256,13 +269,18 @@ export class HostRace {
         const input = think(this.track, k, q.mind, ms, bot ? this.level : 'easy', this.rnd, [...cows, ...mess])
         // Bots fluff the start a little, each differently.
         if (ms < 250 + (i % 4) * 140) return
+        if (!q.away) {
+          q.away = true
+          const secs = bot && ms < 2000 ? launch(this.level, this.rnd) : 0
+          if (secs) boost(k, secs)
+        }
         const dry = k.sunk <= 0
         step(k, input, { track: this.track, stats: vehicle(this.racers[i].vehicle).stats, ms, flowers: q.flowers, sticky: this.sticky(k), pace: pace(bot ? this.level : 'easy', Number.isFinite(best) ? this.track.progress(k) - best : 0) })
         if (dry && k.sunk > 0) q.flowers = Math.max(0, q.flowers - 2)
         this.slots.forEach((o, j) => j !== i && bump(k, vehicle(this.racers[i].vehicle).stats.weight, { ...o.kart, weight: vehicle(this.racers[j].vehicle).stats.weight }))
         q.sampleT = ms
         if (k.safe <= 0 && cows.some((c) => this.track.near(k, c, 1.9)) && this.hit(i, 'cow', -1)) k.v *= 0.3
-        if (q.item >= 0 && ms > q.mind.useAt && finished[i] === undefined) this.botUse(i, place[i])
+        if (q.item >= 0 && ms > q.mind.useAt && finished[i] === undefined) this.botUse(i, order.slice(0, place[i]))
       } else {
         if (q.net && ms > 0) this.place(q)
       }
@@ -293,7 +311,7 @@ export class HostRace {
 
   hit(i: number, kind: HitKind, by: number): boolean {
     const q = this.slots[i]
-    if (q.star > 0 || q.kart.sunk > 0 || this.ms < q.safe) return false
+    if (this.mates(i, by) || q.star > 0 || q.kart.sunk > 0 || this.ms < q.safe) return false
     if (q.guard > 0) {
       q.guard = 0
       q.safe = this.ms + 900
@@ -330,14 +348,14 @@ export class HostRace {
     return h
   }
 
-  private botUse(i: number, place: number) {
+  private botUse(i: number, ahead: number[]) {
     const id = ITEMS[this.slots[i].item].id
     const k = this.slots[i].kart
-    const others = this.slots.filter((_, j) => j !== i).map((o) => this.track.gapS(k.s, o.kart.s))
+    const others = this.slots.filter((_, j) => j !== i && this.prey(j, i)).map((o) => this.track.gapS(k.s, o.kart.s))
     if (id === 'glocke' && !others.some((g) => Math.abs(g) < 10)) return
     if ((id === 'foehn' || id === 'schnupf') && Math.abs(this.track.spotAt(k.s + 15).k) > 0.03) return
-    if (id === 'hakl' && !others.some((g) => g > 4 && g < HAKL) && place > 0) return
-    if ((id === 'wurst' || id === 'mass') && place === 0) return void (this.slots[i].item = -1)
+    if (id === 'hakl' && !others.some((g) => g > 4 && g < HAKL)) return
+    if ((id === 'wurst' || id === 'mass') && !ahead.some((j) => this.prey(j, i))) return void (this.slots[i].item = -1)
     this.use(i, id === 'knoedel' && !others.some((g) => g > 2 && g < 40))
     this.slots[i].mind.useAt = this.ms + 700 + this.rnd() * 1500
   }
@@ -395,7 +413,7 @@ export class HostRace {
         break
       case 'mass': {
         const me = order.indexOf(i)
-        order.slice(0, me).forEach((j) => this.slots[j].star <= 0 && (this.slots[j].foam = 5.5))
+        order.slice(0, me).forEach((j) => this.slots[j].star <= 0 && !this.mates(j, i) && (this.slots[j].foam = 5.5))
         break
       }
       case 'foehn':
@@ -409,7 +427,7 @@ export class HostRace {
   /** Fingerhakln: the one ahead goes back, you go forward. */
   private pull(i: number, order: number[]) {
     const { kart: k } = this.slots[i], gap = (j: number) => this.track.gapS(k.s, this.slots[j].kart.s)
-    let r = order.slice(0, order.indexOf(i)).reverse().find((j) => gap(j) > 0 && gap(j) < HAKL && this.slots[j].kart.sunk <= 0 && this.slots[j].star <= 0) ?? -1
+    let r = order.slice(0, order.indexOf(i)).reverse().find((j) => this.prey(j, i) && gap(j) > 0 && gap(j) < HAKL && this.slots[j].kart.sunk <= 0 && this.slots[j].star <= 0) ?? -1
     const o = this.slots[r]
     if (o?.guard > 0) (o.guard = 0), this.tell({ t: 'guard', r, by: i }), (r = -1)
     if (this.slots[i].hostDriven) pulled(k, r >= 0)
@@ -420,7 +438,7 @@ export class HostRace {
   /** The whip looks ahead first, then behind. */
   private snatch(i: number) {
     const q = this.slots[i], order = this.order(), me = order.indexOf(i)
-    const r = [...order.slice(0, me).reverse(), ...order.slice(me + 1)].find((j) => this.slots[j].item >= 0 && ITEMS[this.slots[j].item].id !== 'goassl') ?? -1
+    const r = [...order.slice(0, me).reverse(), ...order.slice(me + 1)].find((j) => !this.mates(j, i) && this.slots[j].item >= 0 && ITEMS[this.slots[j].item].id !== 'goassl') ?? -1
     this.tell({ t: 'snatch', r, by: i, item: r < 0 ? 'goassl' : ITEMS[this.slots[r].item].id })
     if (r < 0) return
     const o = this.slots[r]
@@ -430,6 +448,8 @@ export class HostRace {
   }
 
   private fly(order: number[]) {
+    /** The band plays for whoever leads those still racing, on the other side if there are sides. */
+    const leader = (h: Shot) => order.find((r) => this.prey(r, h.by)) ?? -1
     for (const h of this.shots) {
       h.age += DT
       h.life -= DT
@@ -461,8 +481,8 @@ export class HostRace {
         h.s = this.track.wrapS(h.s + (5 + 5 * Math.sin(h.age * 1.7 + h.out)) * DT)
         h.lat = this.onRoad(h.s, h.lat + Math.sin(h.age * 1.3 + h.out * 2.1) * 5 * DT, 1)
       } else if (h.type === 'wurst' || h.type === 'blasmusi') {
-        const chain = order.filter((r) => r !== h.by)
-        const target = h.type === 'blasmusi' ? order[0] : (chain.filter((r) => this.track.gapS(h.s, this.slots[r].kart.s) > -1.5).sort((a, b) => this.track.gapS(h.s, this.slots[a].kart.s) - this.track.gapS(h.s, this.slots[b].kart.s))[0] ?? -1)
+        const chain = order.filter((r) => r !== h.by && this.prey(r, h.by))
+        const target = h.type === 'blasmusi' ? leader(h) : (chain.filter((r) => this.track.gapS(h.s, this.slots[r].kart.s) > -1.5).sort((a, b) => this.track.gapS(h.s, this.slots[a].kart.s) - this.track.gapS(h.s, this.slots[b].kart.s))[0] ?? -1)
         const v = h.type === 'blasmusi' ? 52 : 42
         const gap = target >= 0 ? this.track.gapS(h.s, this.slots[target].kart.s) : 99
         // The band slows down behind the leader so they can enjoy it for a moment.
@@ -500,12 +520,13 @@ export class HostRace {
           if (h.age < 0.7) return
           q.flowers = Math.min(MAX_FLOWERS, q.flowers + 1)
           h.life = 0
-        } else if (h.type === 'brezn') {
+        } else if (this.mates(i, h.by)) return
+        else if (h.type === 'brezn') {
           if (i === h.by) return
           this.hit(i, 'brezn', h.by)
           h.hit.push(i)
         } else {
-          if (h.type === 'blasmusi' && i !== order[0]) return
+          if (h.type === 'blasmusi' && i !== leader(h)) return
           this.hit(i, h.type, h.by)
           h.life = 0
         }

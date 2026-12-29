@@ -76,6 +76,12 @@ export const ITEMS = [
 ] as const
 export type ItemId = (typeof ITEMS)[number]['id']
 
+/** Two flowers from up there. */
+export const TEAMS = [
+  { name: 'Enzian', color: '#2456c8' },
+  { name: 'Almrausch', color: '#d0306f' },
+] as const
+
 export const driver = (id: DriverId) => DRIVERS.find((d) => d.id === id)!
 export const vehicle = (id: VehicleId) => VEHICLES.find((v) => v.id === id)!
 export const itemIndex = (id: ItemId) => ITEMS.findIndex((i) => i.id === id)

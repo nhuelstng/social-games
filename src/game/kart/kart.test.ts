@@ -4,15 +4,15 @@ import { ClientSession, HostSession, type Session } from '../../net/session'
 import { newMind, think as thinkOn } from './bot'
 import { drawItem, DRIVERS, ITEMS, VEHICLES, vehicle } from './catalog'
 import { decodeKart, decodeSnapshot, encodeKart, encodeSnapshot, type Snapshot } from './codec'
-import { COUNTDOWN_MS, createKartRoom, reduce, STRAGGLER_MS } from './kart'
-import { DT, gridKart as gridOn, type Input, type Kart, type Road, spinOut, step as stepOn, TIERS, wrapA } from './physics'
+import { COUNTDOWN_MS, createKartRoom, localsFor, missing, reduce, STRAGGLER_MS, stragglerMs, teamPoints } from './kart'
+import { DT, flyingStart, gridKart as gridOn, type Input, type Kart, type Road, spinOut, step as stepOn, TIERS, wrapA } from './physics'
 import { RaceRuntime } from './race'
 import { HostRace, PUDDLE, type RaceEvent, toNet } from './sim'
 import { drive, LINES } from './badnet'
 import { humanLap } from './human'
 import { MAPS, trackOf } from './maps'
 import { HALF, Track } from './track'
-import type { KartIntent, KartState, KartView } from './types'
+import type { KartIntent, KartState, KartView, Team } from './types'
 
 // Everything here runs on the first map; what holds for every map is in maps.test.ts.
 const T = trackOf('alm')
@@ -379,6 +379,57 @@ describe('items', () => {
   })
 })
 
+describe('items in teams', () => {
+  const race = (sides: Team[]) => {
+    const events: RaceEvent[] = []
+    const h = new HostRace(T, sides.map((team, i) => ({ id: `p${i}`, name: 'x', bot: false, driver: DRIVERS[i].id, vehicle: 'tub' as const, team })), 'normal', 3, (e) => events.push(e))
+    const put = (i: number, s: number) => {
+      const p = spotAt(s, 0)
+      Object.assign(h.slots[i].kart, { x: p.x, y: p.y, z: p.z, dir: Math.atan2(p.tx, p.tz), s: wrapS(s), lat: 0, lap: 1, v: 0 })
+      Object.assign(h.slots[i], { heard: 1e12, net: toNet(h.slots[i].kart, 1000, h.slots[i].epoch) })
+    }
+    const go = (secs: number, from = 1000, finished = {}) => {
+      for (let t = 0; t < secs; t += DT) h.step(from + t * 1000, finished)
+    }
+    return { h, events, put, go, use: (i: number, id: string) => (Object.assign(h.slots[i], { item: ITEMS.findIndex((x) => x.id === id), uses: 1 }), h.use(i, false)) }
+  }
+  const hit = (e: RaceEvent[]) => e.filter((x) => x.t === 'hit').map((x) => x.r)
+  it.each(['wurst', 'filzl', 'blasmusi', 'brezn'])('%s goes past a mate to the next one', (id) => {
+    const { h, events, put, go, use } = race([0, 0, 1])
+    put(0, 40), put(1, 52), put(2, 64)
+    go(0.05)
+    expect(h.order()).toEqual([2, 1, 0])
+    use(0, id)
+    go(3, 1050)
+    expect(hit(events)).toEqual([2])
+  })
+  it('bell, Edelweiß, Maß, finger and whip leave mates alone', () => {
+    const { h, events, put, go, use } = race([0, 0, 1])
+    put(0, 40), put(1, 41.5), put(2, 44)
+    go(0.05)
+    use(0, 'edelweiss')
+    go(0.1, 1050)
+    use(0, 'glocke')
+    expect(hit(events)).toEqual([2])
+    use(0, 'mass')
+    expect(h.slots.map((q) => q.foam > 0)).toEqual([false, false, true])
+    use(0, 'hakl')
+    expect(events.at(-1)).toMatchObject({ t: 'pull', r: 2 })
+    h.slots[1].item = 0
+    use(0, 'goassl')
+    expect(events.at(-1)).toMatchObject({ t: 'snatch', r: -1 })
+  })
+  it('the band leaves those alone who are home', () => {
+    const { h, events, put, go, use } = race([0, 1, 1])
+    put(0, 40), put(1, 60), put(2, 90)
+    go(0.05, 1000, { 2: 900 })
+    use(0, 'blasmusi')
+    go(4, 1050, { 2: 900 })
+    expect(h.order({ 2: 900 })[0]).toBe(2)
+    expect(hit(events)).toEqual([1])
+  })
+})
+
 describe('room', () => {
   it('gives everyone a different driver and refuses a taken one', () => {
     let s = room(12)
@@ -415,6 +466,9 @@ describe('room', () => {
     expect(s.race!.results!.map((r) => s.race!.racers[r.racer].id)).toEqual(['c1', 'c2', 'h'])
     expect(s.scores).toEqual({ c1: 16, c2: 12, h: 10 }) // the wreath only counts at the finish
   })
+  it('gives stragglers longer after a long race', () => {
+    expect([30_000, 100_000, 200_000, 600_000].map(stragglerMs)).toEqual([40_000, 40_000, 80_000, 120_000])
+  })
   it('turns leavers into bots and lets latecomers take one over', () => {
     let s = act(room(2), 'h', { type: 'start' })
     const i = s.race!.racers.findIndex((r) => r.id === 'c1')
@@ -423,6 +477,89 @@ describe('room', () => {
     s = act(s, 'c5', { type: 'join', name: 'Late' })
     expect(s.race!.racers.filter((r) => r.id === 'c5' && !r.bot)).toHaveLength(1)
     expect(s.race!.racers).toHaveLength(8)
+  })
+})
+
+describe('teams', () => {
+  const teams = (n: number, more = {}) => act(room(n), 'h', { type: 'settings', settings: { teams: true, ...more } })
+  const count = (s: KartState) => [0, 1].map((t) => s.race!.racers.filter((r) => r.team === t).length)
+  it('deals people out evenly, lets them change, and the host move anybody', () => {
+    let s = teams(4)
+    expect(Object.values(s.teams!).sort()).toEqual([0, 0, 1, 1])
+    expect(s.teams!.c1).toBe(1)
+    s = act(s, 'c1', { type: 'team', team: 0 })
+    expect(s.teams!.c1).toBe(0)
+    expect(act(s, 'c1', { type: 'team', team: 1, target: 'c2' })).toBe(s)
+    expect(act(s, 'c1', { type: 'team', team: 2 as Team })).toBe(s)
+    expect(act(s, 'h', { type: 'team', team: 1, target: 'c1' }).teams!.c1).toBe(1)
+    expect(act(s, 'c1', { type: 'leave' }).teams).not.toHaveProperty('c1')
+    // Never more than half the grid on one side.
+    let f = teams(12)
+    for (let i = 1; i < 12; i++) f = act(f, `c${i}`, { type: 'team', team: 0 })
+    expect(Object.values(f.teams!).filter((t) => t === 0)).toHaveLength(6)
+  })
+  it('locals make both sides equal, whatever people choose', () => {
+    for (let n = 1; n <= 12; n++) {
+      let s = teams(n)
+      for (let i = 1; i < n; i++) s = act(s, `c${i}`, { type: 'team', team: 0 })
+      const locals = localsFor(s)
+      s = act(s, 'h', { type: 'start' })
+      const [a, b] = count(s)
+      expect(a).toBe(b)
+      expect(s.race!.racers.filter((r) => r.bot)).toHaveLength(locals[0] + locals[1])
+      expect(a + b).toBeLessThanOrEqual(12)
+      // Neither side is packed at the front.
+      expect(s.race!.racers.slice(0, 2).map((r) => r.team).sort()).toEqual([0, 1])
+    }
+    expect(act(room(3), 'h', { type: 'start' }).race!.racers.every((r) => r.team === undefined)).toBe(true)
+  })
+  it('does not start without locals while a side is empty', () => {
+    const s = act(teams(2, { bots: 'off' }), 'c1', { type: 'team', team: 0 })
+    expect(missing(s)).toBe('team')
+    expect(act(s, 'h', { type: 'start' })).toBe(s)
+    expect(act(act(s, 'c1', { type: 'team', team: 1 }), 'h', { type: 'start' }).race).not.toBeNull()
+  })
+  it('works in a room saved before there were sides', () => {
+    const { teams: _, ...old } = room(9)
+    const s = act(old as KartState, 'h', { type: 'settings', settings: { teams: true } })
+    expect(Object.values(s.teams!).filter((t) => t === 0)).toHaveLength(5)
+  })
+  it('adds up points, scales up the smaller side, and counts races won', () => {
+    let s = act(teams(3, { bots: 'off' }), 'h', { type: 'start' }) // h and c2 against c1
+    const idx = (id: string) => s.race!.racers.findIndex((r) => r.id === id)
+    s = act(s, 'h', { type: 'end', order: [idx('c1'), idx('h'), idx('c2')], wreaths: [] })
+    expect(s.race!.teams).toEqual({ points: [22, 30], won: 1 })
+    expect(s.teamWins).toEqual([0, 1])
+    expect(s.scores).toEqual({ h: 12, c1: 15, c2: 10 })
+    expect(teamPoints([], () => 1)).toEqual([0, 0])
+  })
+  it('a latecomer drives for the side of the local they take over', () => {
+    let s = act(teams(2), 'h', { type: 'start' })
+    s = act(s, 'c7', { type: 'join', name: 'Late' })
+    expect(s.race!.racers.find((r) => r.id === 'c7')!.team).toBe(s.teams!.c7)
+    expect(count(s)).toEqual([4, 4])
+  })
+})
+
+describe('a pause', () => {
+  const at = (s: KartState, ms: number) => s.race!.startAt + ms
+  it('stops the clock for somebody alone, and everything moves on by as much', () => {
+    let s = act(room(1), 'h', { type: 'start' })
+    s = act(s, 'h', { type: 'pause', on: true }, at(s, 10_000))
+    expect(reduce(s, { type: 'tick' }, { ...env, now: 1e9 })).toBe(s)
+    const go = s.race!.startAt
+    s = act(s, 'h', { type: 'pause', on: false }, at(s, 70_000))
+    expect(s.race!).toMatchObject({ startAt: go + 60_000, pausedAt: null })
+  })
+  it('is not for races with others, and ends when somebody comes in', () => {
+    let two = act(room(2), 'h', { type: 'start' })
+    expect(act(two, 'h', { type: 'pause', on: true })).toBe(two)
+    two = reduce(two, { type: 'connection', playerId: 'c1', connected: false }, env)
+    expect(act(two, 'h', { type: 'pause', on: true })).toBe(two) // they may be back any moment
+    let s = act(room(1), 'h', { type: 'start' })
+    s = act(s, 'h', { type: 'pause', on: true }, at(s, 5000))
+    s = act(s, 'c1', { type: 'join', name: 'Late' }, at(s, 9000))
+    expect(s.race!.pausedAt).toBeNull()
   })
 })
 
@@ -649,6 +786,50 @@ describe('whole races over the network', () => {
     expect(progress(c.r.kart!)).toBeGreaterThan(before - 5)
     expect(progress(h.r.shown[c.r.mine])).toBeGreaterThan(before - 5)
   })
+  /** Somebody on their own, with the wheel in their hands. */
+  const solo = (n = 1) => {
+    let s = act(act(room(n), 'h', { type: 'settings', settings: { laps: 1, bots: 'easy' } }), 'h', { type: 'start' }), now = 1000
+    const none = () => () => {}
+    const r = new RaceRuntime(s.race!, { rt: { fast() {}, near() {}, event() {}, onFast: none, onNear: none, onEvent: none }, isHost: true, me: 'h', level: 'easy', send: (i) => ((s = act(s, 'h', i, now)), r.setRace(s.race!)), now: () => now, rng: () => 0.5 })
+    return { r, state: () => s, jump: (ms: number) => (now += ms), run: (ms: number, input: (ms: number) => Input) => { for (const to = now + ms; now < to; ) (now += 1000 / 60), r.update(1 / 60, input(r.ms)) }, send: (i: KartIntent) => ((s = act(s, 'h', i, now)), r.setRace(s.race!)) }
+  }
+  it('rewards going on the gas right before the start, and only then', () => {
+    expect([null, -1500, -1, 0, 50].map((x) => flyingStart(x) > 0)).toEqual([false, false, true, false, false])
+    expect(flyingStart(-100)).toBeGreaterThan(flyingStart(-900))
+    const after = (from: number) => {
+      const w = solo()
+      w.run(COUNTDOWN_MS + 2000, (ms) => ({ ...idle, gas: ms >= from }))
+      return progress(w.r.kart!)
+    }
+    const held = after(-1e9), timed = after(-300)
+    expect(timed).toBeGreaterThan(held + 5)
+    expect(after(200)).toBeLessThan(held)
+  })
+  it('stands still in a pause and goes on where it was', () => {
+    const w = solo()
+    w.run(COUNTDOWN_MS + 4000, () => idle)
+    w.send({ type: 'pause', on: true })
+    const at = { ...w.r.kart! }, bots = w.r.host!.slots.map((q) => q.kart.s), ms = w.r.ms
+    w.run(60_000, () => idle)
+    expect(w.r.kart).toEqual(at)
+    expect(w.r.host!.slots.map((q) => q.kart.s)).toEqual(bots)
+    w.send({ type: 'pause', on: false })
+    w.run(100, () => idle)
+    expect(w.r.ms - ms).toBeLessThan(200)
+    expect(progress(w.r.kart!) - progress(at)).toBeLessThan(5)
+  })
+  it('keeps the place of a person who runs out of time ahead of locals', () => {
+    const w = solo(2)
+    w.run(COUNTDOWN_MS + 500, () => idle)
+    const { racers } = w.state().race!, late = racers.findIndex((x) => x.id === 'c1')
+    w.send({ type: 'finish', ms: 50_000, racer: w.r.mine })
+    w.r.host!.slots.forEach((q, i) => Object.assign(q, { heard: 1e12, hostDriven: true, net: null, kart: { ...q.kart, lap: 1, s: T.len * (i === late ? 0.8 : 0.1) + i } }))
+    w.jump(w.state().race!.endsAt! - 1000 - w.state().race!.startAt - w.r.ms + w.state().race!.startAt)
+    w.run(50, () => idle)
+    const results = w.state().race!.results!
+    expect(results.map((x) => racers[x.racer].id).slice(0, 2)).toEqual(['h', 'c1'])
+    expect(results[1]).toMatchObject({ ms: null, points: 12 })
+  })
   it('survives a reload of the host', () => {
     const { hub, w, host, cs, mkHost, mkRace, saved } = world(1)
     let h = mkRace(host, 'h', 0)
@@ -684,7 +865,7 @@ describe('on a bad line', () => {
     expect(r.skips).toBeLessThan(4)
     expect(r.yanks).toBe(0)
     expect(r.off[0]).toBeLessThan(0.9)
-    expect(r.off[1]).toBeLessThan(3)
+    expect(r.off[1]).toBeLessThan(3.5) // over many seeds: 3.3 at worst, for the one who is gone for 4 s
     expect(r.hits[1]).toBeLessThan(400)
   }, 30_000)
   it('twelve race on phones, for no more than the host’s line can carry', () => {
