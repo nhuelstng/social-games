@@ -7,7 +7,11 @@ export interface KartSettings {
   map: MapId
   laps: number
   bots: BotLevel
+  /** Two sides race for points together. Missing in rooms saved before there was such a thing. */
+  teams?: boolean
 }
+/** Index into `TEAMS`. */
+export type Team = 0 | 1
 export interface Pick {
   driver: DriverId
   vehicle: VehicleId
@@ -17,6 +21,8 @@ export interface Racer extends Pick {
   id: string
   name: string
   bot: boolean
+  /** Only in a race of teams. */
+  team?: Team
 }
 export interface Placing {
   racer: number
@@ -38,7 +44,11 @@ export interface Race {
   finished: Record<number, number>
   /** Host time at which stragglers are stopped; set once the first player is home. */
   endsAt: number | null
+  /** Host time since when the race stands still; only somebody playing alone can do that. */
+  pausedAt?: number | null
   results: Placing[] | null
+  /** What each side has brought home, and who won. Set together with `results`. */
+  teams?: { points: [number, number]; won: Team }
 }
 /** Split screen: how many can play on one device. */
 export const MAX_SEATS = 4
@@ -60,6 +70,10 @@ export interface KartState {
   race: Race | null
   /** Who has said they are ready for the next race, by device. Missing in rooms saved before there was such a thing. */
   ready?: PlayerId[]
+  /** Everybody's side, also while nobody plays in teams. */
+  teams?: Record<PlayerId, Team>
+  /** Races won by each side since they were last formed. */
+  teamWins?: [number, number]
 }
 export type KartIntent =
   | { type: 'join'; name: string }
@@ -74,7 +88,11 @@ export type KartIntent =
   /** `seat` is 0 (or missing) for the device's owner. */
   | { type: 'pick'; pick: Partial<Pick>; seat?: number }
   | { type: 'settings'; settings: Partial<KartSettings> }
+  /** Change sides. Everyone for those on their own device, the host for anybody. */
+  | { type: 'team'; team: Team; target?: PlayerId }
   | { type: 'start' }
+  /** Host, and only while nobody else is there. */
+  | { type: 'pause'; on: boolean }
   /** `racer` says whose time it is: someone on the same device, or for the host also a bot. */
   | { type: 'finish'; ms: number; racer?: number }
   /** Host: stop the race. `order` is every racer from first to last, `wreaths` those with a full wreath. */

@@ -63,6 +63,11 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
     Strecken sind Daten (`maps/*.ts`, `MapDef`); `Track` (`track.ts`) macht daraus Straße,
     Kisten, Blumen, Schanzen. Es gibt keine globale Strecke: Physik, Bots und Host bekommen
     den `Track` übergeben. Der Host wählt in der Garage (`settings.map`, fürs Rennen `race.map`).
+    Teams (`settings.teams`): Enzian gegen Almrausch (`TEAMS`), `state.teams` = wer für wen fährt, Einheimische füllen beide
+    Seiten gleich auf (`localsFor`), `teamPoints` rechnet die kleinere Seite hoch. Wen ein Item treffen darf, sagt im Host immer `prey`/`mates`.
+    Fliegender Start: `flyingStart` (Gas in der letzten Sekunde, je später, desto länger), Bots über `launch`. Wer beim Zeitlimit
+    (`stragglerMs`, wächst mit der Renndauer) noch draußen ist, behält seinen Platz vor den Bots hinter ihm. Pause (`race.pausedAt`) gibt es nur,
+    solange niemand sonst da ist (`playsAlone`): Das Menü hält dann die Uhr an, beim Weiterfahren rutscht `startAt` nach.
   - Bierzelt „Ozapft“ (`wiesn/`): 1–6 Leute zusammen, dazu 0–3 Aushilfen (Bots); lobby → shift → report.
     Aufgebaut wie der Kart: `game.ts` (Partyspiel, siehe unten) hält nur Raum, Crew, Zeiten und Abrechnung, die
     Schicht läuft daneben in Echtzeit (`shift.ts`). Jedes Gerät geht selbst (`move.ts`), der Host (`sim.ts`) entscheidet
@@ -291,7 +296,7 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
   `e2e/schafkopf_local.py` (Schafkopf, ein Spiel über die UI; `W=1440 H=860` für Desktop),
   `e2e/kart_local.py` (Almabtrieb, ganzes Rennen; `COURSE=Sudhaus` wählt die Strecke, `WEBRTC=1` für zwei getrennte
   Browser über echtes WebRTC), `e2e/kart_split.py` (3 Fahrer an einem Gerät gegen 2 an
-  einem anderen, ebenso mit `WEBRTC=1`), `e2e/kart_twelve.py` (12 Fahrer in 12 Tabs, eine Runde; `WEBRTC=1 N=4` mit echtem WebRTC), `e2e/kart_controls.py` (4 Fahrer an einem Gerät, Steuerung
+  einem anderen, ebenso mit `WEBRTC=1`), `e2e/kart_twelve.py` (12 Fahrer in 12 Tabs, eine Runde; `WEBRTC=1 N=4` mit echtem WebRTC), `e2e/kart_teams.py` (Teams, Pause, fliegender Start, Zeitlimit), `e2e/kart_controls.py` (4 Fahrer an einem Gerät, Steuerung
   zuweisen und tauschen, Lautstärke am Ausgang gemessen; `PADS=real` nimmt ein virtuelles Gamepad des Systems aus
   `vpad.py`, braucht sudo ohne Passwort), `e2e/wiesn.py` (Ozapft, eine Schicht zu zweit mit Reloads, ebenso `WEBRTC=1`), `e2e/rauhnacht.py` (Rauhnacht, eine Nacht zu dritt mit Reload, ebenso `WEBRTC=1`), `e2e/boazn.py` (Oane geht no, ein Abend, Rauferei, Finale, gemeinsame Boazn), `e2e/bavaria.py` (Kinireich, zu zweit, beide müssen dieselbe Schlacht rechnen, mit Reloads, ebenso `WEBRTC=1`), `e2e/fortress.py` (Bavaria Fortress, zu zweit in einer Burg, ebenso), `e2e/plattln.py` (ein Lied zu zweit mit Reload und Zuschauer; `window.__pl.auto = 40` plattelt selbst, höchstens 40 ms daneben), `e2e/gmoa.py` (`PART=game|village`, eine Partie, Winter, Rat und Gefallen; braucht den Dev-Server, weil die Seite sich ihren Computergegner als Modul holt), `e2e/watten.py` (Watten, ein ganzes Match zu zweit gegeneinander, mit Reload und spätem Gast), `e2e/eisstock.py` (`PART=teams|alone`), `e2e/maibaum.py` (Maibaumdiebe, `MAP=`, `TOGETHER=1`, `WEBRTC=1`), `e2e/bockerl.py` (Bockerlbahn, eine ganze Partie), `e2e/tatort.py` (Mord am Stammtisch, ein ganzer Fall, `N=3…8`), `e2e/music.py` (Musikbox an, aus, Wechsel, am Ausgang gemessen), `e2e/hock.py` (Hock di her, ein Abend und jede Kartenart einmal), `e2e/fastlane.py` (nur der schnelle Kanal) und
   `e2e/detour.py` (Beitreten und Spielen ohne direkte Verbindung, über die Relays),

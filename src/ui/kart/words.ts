@@ -8,6 +8,8 @@ export const clock = (ms: number) => {
   const x = Math.max(0, ms)
   return `${Math.floor(x / 60000)}:${String(Math.floor(x / 1000) % 60).padStart(2, '0')}${lang === 'en' ? '.' : ','}${Math.floor(x / 100) % 10}`
 }
+/** Full seconds, for what runs out. */
+export const short = (ms: number) => `${Math.floor(Math.ceil(ms / 1000) / 60)}:${String(Math.ceil(ms / 1000) % 60).padStart(2, '0')}`
 /** "Xaver’s ‹Knödel› hit you" */
 export const HIT_BY: Record<ItemId, string> = {
   knoedel: 'Knödel',

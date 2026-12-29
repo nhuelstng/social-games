@@ -97,6 +97,10 @@ export function boost(k: Kart, seconds: number, power = 1.32) {
   k.boost = Math.max(k.boost, seconds)
   k.power = Math.max(power, k.boost > 0 ? k.power : 0)
 }
+/** A flying start: how long the boost lasts for whoever went on the gas at `ms`. The last second counts,
+ * and the closer to the start, the better. Too early or too late is no harm, just no boost. */
+export const START_MS = 1000
+export const flyingStart = (ms: number | null) => (ms !== null && ms >= -START_MS && ms < 0 ? 0.5 + 0.9 * (1 + ms / START_MS) : 0)
 export function spinOut(k: Kart, seconds = 1.25) {
   if (k.star > 0 || k.sunk > 0) return
   k.spin = seconds

@@ -1,15 +1,17 @@
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react'
 import { lang, t } from '../../lang'
 import { LOCAL_MODE } from '../../app/store'
-import { driver, ITEMS, type ItemId, itemIndex } from '../../game/kart/catalog'
+import { driver, ITEMS, type ItemId, itemIndex, TEAMS } from '../../game/kart/catalog'
+import { POINTS, teamPoints } from '../../game/kart/kart'
 import { type Happening, RaceRuntime } from '../../game/kart/race'
 import { SHOT_TYPES } from '../../game/kart/sim'
 import type { FallMoment } from '../../game/kart/physics'
 import type { SpecialMoment } from '../../game/kart/special'
-import { type KartIntent, type KartView, ownerOf, type Race, seatOf } from '../../game/kart/types'
+import { type KartIntent, type KartView, ownerOf, type Race, seatOf, type Team } from '../../game/kart/types'
 import type { Session } from '../../net/session'
 import { sound } from './audio'
 import { Controls, type Device } from './input'
+import { TeamMark, TeamScore } from './Side'
 import { type Side, useStickSide } from './Stick'
 import { useSound } from './Volume'
 import { loadFont, rng } from './kit'
@@ -18,9 +20,18 @@ import { Pic } from './Pic'
 import { RaceScene } from './scene'
 import { LOOKS } from './maps'
 import { type Bindings, type KeyHalf, LAYOUTS, panes, type Rect } from './hands'
-import { clock, ending, HIT_BY, place } from './words'
+import { clock, ending, short, HIT_BY, place } from './words'
 
 const store: Storage = LOCAL_MODE ? sessionStorage : localStorage
+/** Set once somebody here has found out what drift does in mid-air. */
+const TRICK = 'sg:kart:trick'
+const knowsTrick = () => {
+  try {
+    return store.getItem(TRICK) === '1'
+  } catch {
+    return false
+  }
+}
 const saveKey = (code: string) => `sg:kart:${code}`
 /** Racing continues on the host even when the tab is in the background; timers there only fire once a second, a worker's don't. */
 function backgroundTicker(ms: number, fn: () => void) {
@@ -53,8 +64,12 @@ interface Hud {
   /** Standing around with the road clear: probably hasn't found the accelerator. */
   idle: boolean
   padGone: boolean
+  /** Until those still out are stopped, ms. */
+  left: number | null
+  /** What both sides would get if it ended now. */
+  sides: [number, number] | null
 }
-const EMPTY: Hud = { place: 1, order: [], lap: 1, ms: 0, count: null, item: null, uses: 0, flowers: 0, foam: false, lost: false, finished: false, drift: -1, wrongWay: false, idle: false, padGone: false }
+const EMPTY: Hud = { place: 1, order: [], lap: 1, ms: 0, count: null, item: null, uses: 0, flowers: 0, foam: false, lost: false, finished: false, drift: -1, wrongWay: false, idle: false, padGone: false, left: null, sides: null }
 
 export interface KartHandle {
   runtime: RaceRuntime
@@ -196,6 +211,7 @@ export function RaceView({ session, view, race, bindings, onMenu }: { session: S
       /** A shout that belongs to the course, if it has one for this. */
       const cry = (x: string | undefined) => (x ? t(x) : '')
       const tookOff = Array.from({ length: views }, () => -1), flew: number[] = []
+      let tips = knowsTrick() ? 0 : 3
       const name = (i: number) => raceRef.current.racers[i]?.name ?? t('Someone')
       const watched = (n: number) => scene?.eyes[n].target ?? Math.max(0, rt.drivers[n]?.racer ?? 0)
       /** How loud and from where: distance to the nearest kart we follow. */
@@ -229,6 +245,7 @@ export function RaceView({ session, view, race, bindings, onMenu }: { session: S
               // Off a real jump, the distance counts.
               const { s } = rt.drivers[n].kart
               tookOff[n] = rt.track.kickAt(s) > 5 ? s : -1
+              if (tookOff[n] >= 0 && tips > 0) tips--, say(n, t('Drift now, for a boost when you land!'))
             } else if (h.m === 'land') {
               sound.land()
               const far = Math.round(rt.track.gapS(tookOff[n], rt.drivers[n]?.kart.s ?? 0))
@@ -237,6 +254,12 @@ export function RaceView({ session, view, race, bindings, onMenu }: { session: S
               ctl.rumble(30)
               scene?.kick(0.5, n)
             } else if (h.m === 'yodel') {
+              tips = 0
+              try {
+                store.setItem(TRICK, '1')
+              } catch {
+                /* the hint comes again next time */
+              }
               const v = raceRef.current.racers[mine]?.driver
               if (v) v === 'sepp' ? sound.yodel() : (sound.yodel(0.7), setTimeout(() => sound.voice(v, 0.7), 900))
               say(n, t('Hollareidulijö!'))
@@ -301,6 +324,10 @@ export function RaceView({ session, view, race, bindings, onMenu }: { session: S
             sound.hurry ||= last
             return say(n, last ? t('Letzte Rundn!') : t('Lap {n}', { n: h.lap }), true)
           }
+          case 'start':
+            sound.whoosh(true)
+            ctl.rumble(80, 0.8)
+            return say(n, t('Flying start!'))
           case 'finish':
             sound.finish(rt.order().indexOf(mine))
             return
@@ -374,21 +401,21 @@ export function RaceView({ session, view, race, bindings, onMenu }: { session: S
       const labels = ctls.map((_, n) =>
         race.racers.map((r, i) => {
           const d = document.createElement('span')
-          d.className = `kt-tag${r.bot ? ' bot' : ''}`
+          d.className = `kt-tag${r.team !== undefined ? ' team' : r.bot ? ' bot' : ''}`
           d.textContent = r.name
           d.hidden = true
-          d.style.setProperty('--c', driver(r.driver).color)
+          d.style.setProperty('--c', r.team !== undefined ? TEAMS[r.team].color : driver(r.driver).color)
           if (i !== rt.drivers[n]?.racer) els.current[n].tags?.append(d)
           return d
         }),
       )
 
-      let raf = 0, before = performance.now(), hudAt = 0, seen: unknown = null, heardAt = before, lastCount: number | null = null
+      let raf = 0, before = performance.now(), hudAt = 0, seen: unknown = null, heardAt = before, lastCount: number | null = null, told = rt.left !== null
       const movedAt = ctls.map(() => 0), rolling = ctls.map(() => false), tickAt = ctls.map(() => 0)
       const step = (now: number, draw: boolean) => {
         const dt = Math.min(0.1, Math.max(0, (now - before) / 1000))
         before = now
-        const over = raceRef.current.results !== null
+        const over = raceRef.current.results !== null, paused = raceRef.current.pausedAt != null
         if (over) rt.autopilot = true
         rt.update(dt, ...ctls.map((c) => c.poll(dt)))
         if (rt.slots !== seen) (seen = rt.slots), (heardAt = now)
@@ -415,8 +442,14 @@ export function RaceView({ session, view, race, bindings, onMenu }: { session: S
           }
           lastCount = count
         }
+        // Somebody is home: from here on there is a limit, and nobody should be surprised by it.
+        if (!told && rt.left !== null) {
+          told = true
+          const first = Object.keys(raceRef.current.finished).map(Number).filter((i) => !race.racers[i].bot).sort((a, b) => raceRef.current.finished[a] - raceRef.current.finished[b])[0]
+          rt.drivers.forEach((d, n) => d.finishedMs === null && say(n, t('{name} is home. {n} seconds left!', { name: name(first), n: Math.round(rt.left! / 1000) })))
+        }
         const seenKarts = ctls.map((_, n) => rt.shown[watched(n)]), first = seenKarts[0]
-        sound.playing = rt.ms > 300 && (!rt.drivers.length || rt.drivers.some((d) => d.finishedMs === null)) && !over
+        sound.playing = rt.ms > 300 && (!rt.drivers.length || rt.drivers.some((d) => d.finishedMs === null)) && !over && !paused
         let band = 0
         for (const s of rt.shots) if (SHOT_TYPES[s.type] === 'blasmusi') for (const me of seenKarts) if (me) band = Math.max(band, 1 - Math.hypot(s.x - me.x, s.z - me.z) / 70)
         sound.drive({
@@ -424,7 +457,7 @@ export function RaceView({ session, view, race, bindings, onMenu }: { session: S
           drift: seenKarts.some((k) => k?.drift && !k.air),
           boost: !!first?.boosting,
           deep: rt.mine >= 0 && ['bulldog', 'barrel', 'log'].includes(race.racers[rt.mine].vehicle),
-          on: rt.ms > -4000 && !over,
+          on: rt.ms > -4000 && !over && !paused,
           band: Math.max(0, band),
         })
         const items = ctls.map((ctl, n) => {
@@ -448,6 +481,7 @@ export function RaceView({ session, view, race, bindings, onMenu }: { session: S
         hudAt = now
         const ours = rt.drivers.map((d) => d.racer)
         drawMap(restMap.current, rt, ours)
+        const sides = race.racers[0]?.team === undefined ? null : teamPoints(race.racers, (i) => POINTS[order.indexOf(i)] ?? 0)
         setHuds(
           ctls.map((ctl, n) => {
             const d = rt.drivers[n], me = seenKarts[n], it = items[n]
@@ -467,6 +501,8 @@ export function RaceView({ session, view, race, bindings, onMenu }: { session: S
               drift: me?.drift ? me.tier : -1,
               idle: !!d && d.finishedMs === null && !over && rt.ms - movedAt[n] > 2500,
               padGone: ctl.padGone,
+              left: rt.left,
+              sides,
               wrongWay: !!me && me.v > 3 && Math.cos(me.dir - Math.atan2(rt.track.spotAt(me.s).tx, rt.track.spotAt(me.s).tz)) < -0.4,
             }
           }),
@@ -572,6 +608,7 @@ function Standings({ race, order, me }: { race: Race; order: number[]; me: strin
     <ol className={`kt-order ${order.length > 8 ? 'many' : ''}`} aria-label={t('Standings')}>
       {order.map((i) => (
         <li key={i} className={ownerOf(race.racers[i]?.id ?? '') === me ? 'me' : ''}>
+          {race.racers[i]?.team !== undefined && <TeamMark of={race.racers[i].team!} />}
           {race.racers[i] && <Pic of={`face:${race.racers[i].driver}`} />}
           {race.racers[i]?.name}
         </li>
@@ -628,11 +665,17 @@ function Pane({ rect, els, race, racer, split, hud, shout, device, half, side, r
               </span>
               <span className="kt-time">{clock(hud.ms)}</span>
             </div>
+            {hud.left !== null && !hud.finished && !watching && (
+              <div className={`kt-left ${hud.left < 10_000 ? 'soon' : ''}`} role="timer">
+                {t('Time left: {time}', { time: short(hud.left) })}
+              </div>
+            )}
             {!watching && <Wreath n={hud.flowers} />}
           </div>
           <div className="kt-hud kt-tr">
             <canvas ref={(e) => void (els.map = e)} width={200} height={200} className="kt-map" aria-label={t('Map of the course')} />
             {tools}
+            {hud.sides && hud.ms > 0 && <TeamScore points={hud.sides} mine={me?.team} />}
           </div>
           {split && me ? (
             <span className="kt-owner" style={{ background: driver(me.driver).color }}>
@@ -663,7 +706,7 @@ function Pane({ rect, els, race, racer, split, hud, shout, device, half, side, r
         </div>
       )}
 
-      {ready && hud.count === null && hud.ms < 0 && !watching && <Briefing device={device} half={half} side={side} />}
+      {ready && hud.count === null && hud.ms < 0 && !watching && <Briefing device={device} half={half} side={side} team={me?.team} />}
       {hud.count !== null && !over && (
         <div className="kt-count" key={hud.count} role="status">
           {t(COUNT[hud.count])}
@@ -677,10 +720,10 @@ function Pane({ rect, els, race, racer, split, hud, shout, device, half, side, r
       {hud.padGone && !over && !hud.finished ? (
         <div className="kt-shout">{t('Gamepad lost. Press a button on it, or choose something else in the menu.')}</div>
       ) : (
-        hud.idle && !hud.count && <div className="kt-shout">{device === 'keys' ? t('Hold {key} to drive', { key: half && half !== 'all' ? LAYOUTS[half].up : '↑' }) : t(device === 'pad' ? 'Hold the right trigger to drive' : side === 'left' ? 'Push your left thumb forward to drive' : 'Push your right thumb forward to drive')}</div>
+        hud.idle && !hud.count && !shout && <div className="kt-shout">{device === 'keys' ? t('Hold {key} to drive', { key: half && half !== 'all' ? LAYOUTS[half].up : '↑' }) : t(device === 'pad' ? 'Hold the right trigger to drive' : side === 'left' ? 'Push your left thumb forward to drive' : 'Push your right thumb forward to drive')}</div>
       )}
       {hud.wrongWay && !hud.finished && <div className="kt-shout big">{t('Umdrehn!')}</div>}
-      {hud.finished && !over && <div className="kt-note">{t('You came in {place}. Waiting for the others to get home.', { place: place(hud.place) })}</div>}
+      {hud.finished && !over && <div className="kt-note">{t('You came in {place}. Waiting for the others to get home.', { place: place(hud.place) })}{hud.left !== null && ` ${t('Time left: {time}', { time: short(hud.left) })}`}</div>}
       {watching && !over && <div className="kt-note">{t('You’re watching {name}. You drive in the next race.', { name: race.racers[hud.order[0]]?.name ?? '' })}</div>}
     </section>
   )
@@ -688,7 +731,7 @@ function Pane({ rect, els, race, racer, split, hud, shout, device, half, side, r
 
 export const COUNT = ['Auf geht’s!', 'Drei', 'Zwoa', 'Oans']
 
-export function Briefing({ device, half, side }: { device: Device; half: KeyHalf; side: Side }) {
+export function Briefing({ device, half, side, team }: { device: Device; half: KeyHalf; side: Side; team?: Team }) {
   const left = side === 'left'
   const keys = half && half !== 'all' ? LAYOUTS[half] : { ...LAYOUTS.arrows, drift: 'Shift', item: 'Space' }
   const rows =
@@ -697,9 +740,10 @@ export function Briefing({ device, half, side }: { device: Device; half: KeyHalf
       : device === 'pad'
         ? [[t('Right trigger or A'), t('accelerate')], [t('Stick'), t('steer')], [t('Shoulder buttons'), t('hold to drift, let go to boost')], [t('X, Y or B'), t('throw item; with stick down, backwards')], [t('Left trigger'), t('brake, then reverse')]]
         : [[keys.up, t('accelerate')], [keys.steer, t('steer')], [t(keys.drift), t('hold to drift, let go to boost')], [t(keys.item), t('throw item')], [keys.down, t('brake, or throw backwards')]]
+  const all = [...(team === undefined ? [] : [[t('You drive for'), t(TEAMS[team].name)]]), ...rows, [t('Flying start'), t('wait for “Drei”, then go, as late as you dare')]]
   return (
     <dl className="kt-brief">
-      {rows.map(([k, v]) => (
+      {all.map(([k, v]) => (
         <div key={k}>
           <dt>{k}</dt>
           <dd>{v}</dd>
@@ -759,7 +803,8 @@ function drawMap(c: HTMLCanvasElement | null, rt: RaceRuntime, ours: number[]) {
     const s = rt.shown[i], [px, py] = o.at(s.x, s.z)
     x.beginPath()
     x.arc(px, py, r, 0, 7)
-    x.fillStyle = driver(rt.race.racers[i].driver).color
+    const { team, driver: who } = rt.race.racers[i]
+    x.fillStyle = team === undefined ? driver(who).color : TEAMS[team].color
     x.fill()
     x.lineWidth = ours.includes(i) ? 5 : 2.5
     x.strokeStyle = ours.includes(i) ? '#f0b429' : '#fbfaf2'
