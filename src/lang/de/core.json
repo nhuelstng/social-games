@@ -272,5 +272,9 @@
  "The host of room {code} removed you. Only they can let you back in.": "Der Host von Raum {code} hat dich entfernt. Nur von dort kann man dich wieder hereinlassen.",
  "Lock the room for new people": "Raum für Neue sperren",
  "Locked. Let new people in again": "Gesperrt. Wieder für Neue öffnen",
- "Let removed people back in": "Entfernte wieder hereinlassen"
+ "Let removed people back in": "Entfernte wieder hereinlassen",
+ "Some of your neighbours are demons": "Manche Nachbarn sind Dämonen",
+ "A village snowed in for one night. A few neighbours are Perchten in borrowed coats and turn the others into straw. Read tracks, keep the fires burning, last until dawn.": "Ein Dorf, eingeschneit für eine Nacht. Ein paar Nachbarn sind Perchten in geliehenen Mänteln und machen aus den anderen Stroh. Lest Spuren, haltet die Feuer am Brennen, haltet durch bis zum Morgen.",
+ "In the nights after Christmas the Perchten come down from the mountains. This year some of them are already in the village, and they look just like you. You see only as far as your lantern shines, so stay together, and talk.": "In den Nächten nach Weihnachten kommen die Perchten von den Bergen. Dieses Jahr sind einige schon im Dorf und sehen genauso aus wie ihr. Du siehst nur, so weit deine Laterne leuchtet. Bleibt also zusammen und redet.",
+ "some of you secretly hunt the others through the dark, and suspicion falls on friends.": "einige jagen die anderen heimlich durch die Dunkelheit, und der Verdacht fällt auf Freunde."
 }
