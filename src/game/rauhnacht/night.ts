@@ -5,7 +5,7 @@ import type { Realtime } from '../../net/session'
 import { type Body, DT, newBody, turn, walk } from '../maibaum/move'
 import { newMind, type Mind, think } from './bot'
 import { decodeStep, decodeWorld, encodeStep, encodeWorld, type StepNet } from './codec'
-import { village } from './map'
+import { type Place, placeOf } from './map'
 import { deedFor, Sim, type SimState } from './sim'
 import type { Deed, Input, News, PlayerId, RnIntent, Round, Secret, World } from './types'
 
@@ -54,15 +54,16 @@ export class Puppets {
       let m = this.minds.get(slot), b = this.bodies.get(slot)
       if (!m) this.minds.set(slot, (m = newMind(this.rng)))
       if (!b || Math.hypot(b.x - p.x, b.y - p.y) > 0.5) this.bodies.set(slot, (b = newBody(p.x, p.y, p.dir)))
-      const old = this.inputs.get(slot) ?? REST, i = (this.n + slot) % 3 ? old : think(m, sim.world(slot), this.rng)
+      const old = this.inputs.get(slot) ?? REST, i = (this.n + slot) % 3 ? old : think(sim.place, m, sim.world(slot), this.rng)
       this.inputs.set(slot, i)
-      walk(b, i, { village, watch: true, ring: false, others: sim.s.people.filter((o) => o !== p && o.alive) }, SIM_DT)
+      walk(b, i, { village: sim.place.village, watch: true, ring: false, others: sim.s.people.filter((o) => o !== p && o.alive) }, SIM_DT)
       sim.report(slot, { x: b.x, y: b.y, dir: b.dir, v: Math.hypot(b.vx, b.vy), use: i.use, balls: i.ball && !old.ball ? p.ack + 1 : p.ack })
     }
   }
 }
 
 export class NightRuntime {
+  readonly place: Place
   readonly sim: Sim | null = null
   /** The newest news from the host. */
   world: World | null = null
@@ -94,7 +95,8 @@ export class NightRuntime {
   private unsub: () => void
 
   constructor(public round: Round, private d: NightDeps) {
-    if (d.isHost && d.secret) this.sim = new Sim(d.secret.roles, d.secret.warm, d.minutes, this.restore(d.secret.seed))
+    this.place = placeOf(round.map)
+    if (d.isHost && d.secret) this.sim = new Sim(this.place, d.secret.roles, d.secret.warm, d.minutes, this.restore(d.secret.seed))
     this.unsub = d.rt.onFast((b, from) => this.onFast(b, from))
   }
   dispose() {
@@ -164,7 +166,7 @@ export class NightRuntime {
     this.ms = this.d.now() - this.round.startAt
     if (this.sim) this.lead()
     const w = this.world, open = this.ms >= 0 && !!w && !w.over, was = this.stick
-    this.stick = !open ? REST : this.autopilot ? think(this.mind, w, Math.random) : input
+    this.stick = !open ? REST : this.autopilot ? think(this.place, this.mind, w, Math.random) : input
     if (this.stick.ball && !was.ball && w?.me.alive && w.me.cool <= 0.15) {
       this.balls = (this.balls + 1) & 255
       this.sentAt = -1e9
@@ -173,10 +175,10 @@ export class NightRuntime {
     this.acc = Math.min(this.acc + dt, 0.25)
     while (this.acc >= DT) {
       this.acc -= DT
-      if (this.body && open) walk(this.body, this.stick, { village, watch: true, ring: false, others: w.me.alive ? this.people.values() : [] })
+      if (this.body && open) walk(this.body, this.stick, { village: this.place.village, watch: true, ring: false, others: w.me.alive ? this.people.values() : [] })
     }
     if (w) this.show(dt, w)
-    this.deed = open && this.body ? deedFor({ ...w.me, x: this.body.x, y: this.body.y }, w).deed : 'none'
+    this.deed = open && this.body ? deedFor(this.place, { ...w.me, x: this.body.x, y: this.body.y }, w).deed : 'none'
     this.talk()
   }
 

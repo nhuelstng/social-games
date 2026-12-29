@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { t } from '../../lang'
 import { MINUTES, perchtenFor, SIZES } from '../../game/rauhnacht/game'
+import { PLACES } from '../../game/rauhnacht/map'
 import { type RnIntent, type RnView, type Round, sideOf } from '../../game/rauhnacht/types'
 import { formatClock } from '../hooks'
 import { StickSide } from '../kart/Stick'
@@ -8,7 +9,7 @@ import { Choice, isHost, nameOf, PartyLobby } from '../party/kit'
 import { PartyRoom } from '../party/PartyRoom'
 import { useSettled } from '../party/settled'
 import type { GameRoomProps } from '../Room'
-import { Snowfield } from './art'
+import { Plan, Snowfield } from './art'
 import { NightView, NoDirect } from './NightView'
 import { Rules } from './rules'
 import { sound, useMuted } from './sound'
@@ -102,6 +103,16 @@ function Lobby({ view, send, detour }: { view: RnView; send: (i: RnIntent) => vo
   return (
     <PartyLobby view={view} min={1} start={t('Bar the doors')} send={send as Parameters<typeof PartyLobby>[0]['send']}>
       {detour && <NoDirect />}
+      <p className="label">{t('Where?')}</p>
+      <div className="rn-places" role="radiogroup" aria-label={t('Where?')}>
+        {PLACES.map((p) => (
+          <button key={p.id} role="radio" aria-checked={p.id === s.map} className={p.id === s.map ? 'on' : ''} disabled={!host} onClick={() => set({ map: p.id })}>
+            <Plan id={p.id} />
+            <b>{p.name}</b>
+          </button>
+        ))}
+      </div>
+      <p className="rn-about">{t((PLACES.find((p) => p.id === s.map) ?? PLACES[0]).about)}</p>
       <Choice label={t('People in the village')} value={s.size} options={SIZES.map((x) => [x, String(x)] as const)} disabled={!host} onPick={(size) => set({ size })} />
       <p className="rn-about">{t(bad === 1 ? 'One of them is a Percht, one the Gendarm.' : '{n} of them are Perchten, one is the Gendarm.', { n: bad })} {t('The computer plays whoever is missing, but it does not talk. With 5 or more of you it is most fun.')}</p>
       <Choice label={t('Until dawn')} value={s.minutes} options={MINUTES.map((x) => [x, t('{n} min', { n: x })] as const)} disabled={!host} onPick={(minutes) => set({ minutes })} />
@@ -141,7 +152,7 @@ function Morning({ view, r, send }: { view: RnView; r: Round; send: (i: RnIntent
         {isHost(view) ? (
           <>
             <button className="btn primary" disabled={!settled} onClick={() => send({ type: 'start' })}>{t('Another night')}</button>
-            <button className="btn ghost" disabled={!settled} onClick={() => send({ type: 'lobby' })}>{t('Back to the lobby')}</button>
+            <button className="btn ghost" disabled={!settled} onClick={() => send({ type: 'lobby' })}>{t('Another place')}</button>
           </>
         ) : (
           <p className="waiting">{t('Waiting for {name} to go on…', { name: nameOf(view, view.hostId) })}</p>

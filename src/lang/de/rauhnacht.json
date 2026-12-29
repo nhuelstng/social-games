@@ -50,7 +50,6 @@
  "{n} night won": "{n} Nacht gewonnen",
  "{n} nights won": "{n} Nächte gewonnen",
  "Another night": "Noch eine Nacht",
- "Back to the lobby": "Zurück in die Lobby",
  "Waiting for {name} to go on…": "Warten, bis {name} weitermacht …",
  "Some of you are Perchten. They know each other, nobody else does. The village wins when all Perchten are gone, or when the sun comes up. The Perchten win when nobody else is left.": "Einige von euch sind Perchten. Sie kennen einander, sonst weiß es niemand. Das Dorf gewinnt, wenn alle Perchten weg sind oder die Sonne aufgeht. Die Perchten gewinnen, wenn sonst niemand mehr übrig ist.",
  "Everybody": "Alle",
@@ -82,5 +81,11 @@
  "Look at straw dolls: you see the tracks of whoever did it.": "Sieh dir Strohpuppen an: Dann siehst du die Spuren von dem, der es war.",
  "Hurry, snow covers them.": "Beeil dich, der Schnee deckt sie zu.",
  "Everybody knows who you are. The Perchten too.": "Alle wissen, wer du bist. Auch die Perchten.",
- "Nothing here": "Nichts hier"
+ "Nothing here": "Nichts hier",
+ "Where?": "Wo?",
+ "Another place": "Ein anderer Ort",
+ "A village around a well, with something of everything. A good place to begin.": "Ein Dorf um einen Brunnen, von allem etwas. Gut für den Anfang.",
+ "Two frozen streams and four bridges. You see across the ice, and smoke balls fly across, but nobody walks on it.": "Zwei gefrorene Bäche und vier Brücken. Man sieht über das Eis, und Rauchkugeln fliegen darüber, aber niemand geht darauf.",
+ "Long walls around a cloister with four gates. You never see far, and you hear too late.": "Lange Mauern um einen Kreuzgang mit vier Toren. Man sieht nie weit und hört alles zu spät.",
+ "A logging camp in the deep forest. Hardly a wall, hazel everywhere, and nobody around to hear you.": "Ein Holzfällerlager tief im Wald. Kaum eine Wand, überall Haselbüsche und niemand, der dich hört."
 }

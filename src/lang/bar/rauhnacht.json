@@ -50,7 +50,6 @@
  "{n} night won": "{n} Nacht gwunna",
  "{n} nights won": "{n} Nächt gwunna",
  "Another night": "No a Nacht",
- "Back to the lobby": "Zruck in d’ Lobby",
  "Waiting for {name} to go on…": "Wart ma, bis {name} weidamacht …",
  "Some of you are Perchten. They know each other, nobody else does. The village wins when all Perchten are gone, or when the sun comes up. The Perchten win when nobody else is left.": "A paar vo eich san Perchtn. De kennan se, sonst woaß’s koana. As Dorf gwingt, wenn olle Perchtn furt san oda d’ Sonn aufgeht. De Perchtn gwingan, wenn sonst koana mehr übrig is.",
  "Everybody": "Olle",
@@ -82,5 +81,11 @@
  "Look at straw dolls: you see the tracks of whoever did it.": "Schaug da de Strohpuppn o: nachad siehgst d’ Spurn vo dem, der’s war.",
  "Hurry, snow covers them.": "Schick di, da Schnee deckt s’ zua.",
  "Everybody knows who you are. The Perchten too.": "Olle wissn, wer du bist. De Perchtn aa.",
- "Nothing here": "Nix do"
+ "Nothing here": "Nix do",
+ "Where?": "Wo?",
+ "Another place": "An andern Ort",
+ "A village around a well, with something of everything. A good place to begin.": "A Dorf um an Brunna, vo oim a bissl wos. Guad zum Ofanga.",
+ "Two frozen streams and four bridges. You see across the ice, and smoke balls fly across, but nobody walks on it.": "Zwoa gfrorne Bach und vier Bruckn. Übas Eis siehgt ma drüba, und Rauchkugln fliang drüba, aba geh duad koana drauf.",
+ "Long walls around a cloister with four gates. You never see far, and you hear too late.": "Lange Mauern um an Kreizgang mit vier Dor. Ma siehgt nia weit und hört ois z’ spät.",
+ "A logging camp in the deep forest. Hardly a wall, hazel everywhere, and nobody around to hear you.": "A Hoizfällalaga diaf im Woid. Kaum a Wand, übaroi Haslstaudn und koana, der di hört."
 }

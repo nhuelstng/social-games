@@ -2,6 +2,13 @@
 .rn-in-lobby .rn-field, .rn-in-over .rn-field { opacity: 0.25; }
 .rn-room h4 { font-size: 21px; margin-top: 6px; }
 .rn-about { color: var(--soft); font-size: 15px; }
+.rn-places { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.rn-places button { display: grid; gap: 4px; padding: 5px 5px 8px; border: 0; background: #3a3462; color: var(--soft); text-align: left; min-width: 0; }
+.rn-places button.on { background: var(--moon); color: var(--paper-ink); }
+.rn-places button:disabled:not(.on) { opacity: 0.6; }
+.rn-places b { font: 700 17px/1.2 var(--serif); padding-left: 3px; }
+.rn-plan { display: block; width: 100%; aspect-ratio: 1.500; }
+@media (min-width: 900px) { .rn-places { grid-template-columns: repeat(4, 1fr); } }
 .rn-direct { padding: 10px 14px; background: #ffd9cd; color: #4a1c14; font-weight: 600; }
 .rn-night .rn-direct { position: absolute; top: calc(96px + var(--safe-t)); left: 12px; right: 12px; z-index: 2; }
 .rn-switch { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font-weight: 600; align-self: flex-start; }

@@ -1,4 +1,5 @@
 import type { PartyState, PartyView, PlayerId } from '../party/party'
+import type { PlaceId } from './map'
 
 export type { PlayerId }
 
@@ -11,6 +12,7 @@ export const sideOf = (r: Role): Side => (r === 'percht' ? 2 : 1)
 // ---------- the room ----------
 
 export interface RnSettings {
+  map: PlaceId
   /** People in the village; the computer fills the empty places. */
   size: number
   /** Minutes until dawn, if nothing happens. */
@@ -41,6 +43,7 @@ export interface Round {
   /** Tells packets of one night from the next. */
   n: number
   phase: 'night' | 'over'
+  map: PlaceId
   startAt: number
   /** Host time at which the room stops waiting; dawn itself moves, see sim.ts. */
   endsAt: number

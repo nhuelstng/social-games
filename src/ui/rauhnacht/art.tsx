@@ -1,3 +1,5 @@
+import { type PlaceId, placeOf } from '../../game/rauhnacht/map'
+
 /** A carved mask with ram's horns, dark on cream. */
 export const MASK = `<svg viewBox="0 0 64 64" aria-hidden="true">
   <path d="M20 22C6 22 2 10 12 4c-2 8 4 10 12 10M44 22c14 0 18-12 8-18 2 8-4 10-12 10" fill="#b9a283" stroke="#26223a" stroke-width="3.500" stroke-linejoin="round"/>
@@ -33,5 +35,24 @@ export function Snowfield() {
         </g>
       </svg>
     </div>
+  )
+}
+
+const ROOF = ['#8a6a5c', '#c9b28f', '#e8dfd4', '#6b4f4a', '#77769a']
+/** A place on a small map, for the lobby. */
+export function Plan({ id }: { id: PlaceId }) {
+  const { village: { def, w, h }, fires } = placeOf(id), rect = ([x, y, a, b]: readonly number[], fill: string) => <rect key={`${x},${y}`} x={x} y={y} width={a} height={b} fill={fill} />
+  return (
+    <svg viewBox={`2 2 ${w - 4} ${h - 4}`} preserveAspectRatio="xMidYMid slice" className="rn-plan" aria-hidden>
+      <path d={`M0 0h${w}v${h}H0z`} fill={placeOf(id).def.snow} />
+      {def.water.map((r) => rect(r, '#4f88b0'))}
+      {def.bridges.map((r) => rect(r, '#7a5c4c'))}
+      {def.bushes.map((r) => rect(r, '#7384ab'))}
+      {def.low.map((r) => rect(r, '#5b4754'))}
+      {def.trees.map(([x, y]) => <path key={`${x},${y}`} d={`M${x - 1} ${y + 0.8}h2l-1-2.600z`} fill="#33506a" />)}
+      {def.houses.map((r) => rect(r, ROOF[r[4]]))}
+      <circle cx={def.home.x} cy={def.home.y} r="1.300" fill="#232847" stroke="#fff" strokeWidth=".5" />
+      {fires.map(([x, y]) => <circle key={`${x},${y}`} cx={x} cy={y} r="1" fill="#f07a24" stroke="#fff" strokeWidth=".35" />)}
+    </svg>
   )
 }
