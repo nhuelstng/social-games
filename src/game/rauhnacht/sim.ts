@@ -2,7 +2,7 @@
 // own `world(slot)`, which holds what that person can see, hear or know.
 import { R, type Spot } from '../maibaum/village'
 import { wrapA } from '../maibaum/move'
-import { FIRES, startAt, village } from './map'
+import { type Place, startAt } from './map'
 import { type Ball, type Deed, type Doll, type Fate, type News, type NewsKind, type Report, type Role, type Seen, type Side, sideOf, type Track, type World } from './types'
 
 export const WARMTH = 3
@@ -83,29 +83,29 @@ export interface Steps extends Spot {
 const dist = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.y - b.y)
 
 /** What the hold button would do. The same question on the device, for its label. */
-export function deedFor(me: Spot & { slot: number; role: Role; hex: number; alive: boolean }, w: { people: (Spot & { slot: number })[]; dolls: Doll[]; pack: number[]; fires: number; t: number }): { deed: Deed; target: number } {
+export function deedFor(place: Place, me: Spot & { slot: number; role: Role; hex: number; alive: boolean }, w: { people: (Spot & { slot: number })[]; dolls: Doll[]; pack: number[]; fires: number; t: number }): { deed: Deed; target: number } {
   const best = <T extends Spot>(xs: T[], reach: number) => xs.reduce((b, x, i) => (dist(x, me) < reach && (b < 0 || dist(x, me) < dist(xs[b], me)) ? i : b), -1)
   const none = { deed: 'none' as const, target: -1 }
   if (!me.alive) return none
   if (me.role === 'percht' && me.hex <= 0 && w.t > TRUCE * 1000) {
-    const prey = w.people.filter((p) => p.slot !== me.slot && !w.pack.includes(p.slot) && !isSafe(p, w.fires)), i = best(prey, HEX.reach)
+    const prey = w.people.filter((p) => p.slot !== me.slot && !w.pack.includes(p.slot) && !isSafe(place, p, w.fires)), i = best(prey, HEX.reach)
     if (i >= 0) return { deed: 'hex', target: prey[i].slot }
   }
   const doll = best(w.dolls.map((d) => (d.slot < 0 ? d : { ...d, x: -99 })), LOOK_REACH)
   if (doll >= 0) return { deed: 'look', target: doll }
-  const fire = best(FIRES.map(([x, y], i) => (w.fires & (1 << i) ? { x: -99, y: 0 } : { x, y })), FIRE.reach)
+  const fire = best(place.fires.map(([x, y], i) => (w.fires & (1 << i) ? { x: -99, y: 0 } : { x, y })), FIRE.reach)
   return fire >= 0 ? { deed: 'fire', target: fire } : none
 }
-export const isSafe = (p: Spot, fires: number) => FIRES.some(([x, y], i) => fires & (1 << i) && Math.hypot(p.x - x, p.y - y) < FIRE.safe)
+export const isSafe = (place: Place, p: Spot, fires: number) => place.fires.some(([x, y], i) => fires & (1 << i) && Math.hypot(p.x - x, p.y - y) < FIRE.safe)
 
 export class Sim {
   readonly s: SimState
-  constructor(roles: Record<number, Role>, warm: Record<number, number>, minutes: number, old: SimState | null = null) {
+  constructor(readonly place: Place, roles: Record<number, Role>, warm: Record<number, number>, minutes: number, old: SimState | null = null) {
     const slots = Object.keys(roles).map(Number)
     this.s = old ?? {
-      t: 0, dawn: minutes * 60_000, over: 0, overAt: 0, prints: [], straws: [], balls: [], fires: FIRES.map(() => 0), hot: { slot: -1, until: 0 }, fates: [], news: {}, count: {}, ids: 0,
+      t: 0, dawn: minutes * 60_000, over: 0, overAt: 0, prints: [], straws: [], balls: [], fires: place.fires.map(() => 0), hot: { slot: -1, until: 0 }, fates: [], news: {}, count: {}, ids: 0,
       people: slots.map((slot, i) => {
-        const at = startAt(i, slots.length)
+        const at = startAt(place, i, slots.length)
         return { slot, role: roles[slot], ...at, v: 0, alive: true, warm: warm[slot] ?? WARMTH, cool: TRUCE, hex: HEX.first, use: false, deed: 'none', target: -1, held: 0, spent: false, epoch: 1, ack: 0, heardAt: 0, stepAt: { x: at.x, y: at.y }, harm: 0 }
       }),
     }
@@ -126,7 +126,7 @@ export class Sim {
     if (dist(p, i) > far) p.epoch = (p.epoch % 250) + 1
     else {
       const to = { x: i.x, y: i.y }
-      village.resolve(to, R, true)
+      this.place.village.resolve(to, R, true)
       Object.assign(p, to, { dir: i.dir, v: Math.min(4, i.v) })
     }
     p.use = i.use
@@ -160,7 +160,7 @@ export class Sim {
 
   private sees(a: Person, b: Spot, hide = true) {
     const d = dist(a, b)
-    return d < SIGHT && (!hide || d < NEAR || !village.inBush(b)) && village.sees(a, b)
+    return d < SIGHT && (!hide || d < NEAR || !this.place.village.inBush(b)) && this.place.village.sees(a, b)
   }
   private tell(kind: NewsKind, at: Spot, by = -1, to = -1) {
     const { s } = this, doer = this.person(by)
@@ -207,9 +207,9 @@ export class Sim {
     const { s } = this
     if (!p.use) p.spent = false
     if (!p.use || p.spent) return void ((p.deed = 'none'), (p.held = 0))
-    const { deed, target } = deedFor(p, {
+    const { deed, target } = deedFor(this.place, p, {
       t: s.t, fires: this.lit, pack: s.people.filter((o) => o.role === 'percht').map((o) => o.slot),
-      people: s.people.filter((o) => o.alive && village.sees(p, o)), dolls: s.straws.map((d) => ({ x: d.x, y: d.y, slot: d.found ? d.slot : -1 })),
+      people: s.people.filter((o) => o.alive && this.place.village.sees(p, o)), dolls: s.straws.map((d) => ({ x: d.x, y: d.y, slot: d.found ? d.slot : -1 })),
     })
     if (deed !== p.deed || target !== p.target) (p.deed = deed), (p.target = target), (p.held = 0)
     if (deed === 'none') return
@@ -231,7 +231,7 @@ export class Sim {
       s.fires[target] = s.t + FIRE.burns * 1000
       // Perchten may play along. It just doesn't help anybody.
       if (p.role !== 'percht') s.dawn = Math.max(s.t + 1000, s.dawn - SOONER * 1000)
-      this.tell('fire', { x: FIRES[target][0], y: FIRES[target][1] }, p.slot)
+      this.tell('fire', { x: this.place.fires[target][0], y: this.place.fires[target][1] }, p.slot)
     }
   }
   private fly(dt: number) {
@@ -242,7 +242,7 @@ export class Sim {
         const go = (BALL.speed * dt) / 2
         b.x += Math.cos(b.dir) * go
         b.y += Math.sin(b.dir) * go
-        if ((b.left -= go) <= 0 || village.push(b.x, b.y, 0.05, false)) return false
+        if ((b.left -= go) <= 0 || this.place.village.push(b.x, b.y, 0.05, false)) return false
         const hit = s.people.find((p) => p.alive && p.slot !== b.by && dist(p, b) < R + 0.18)
         if (!hit) continue
         const by = this.person(b.by)!
@@ -264,7 +264,7 @@ export class Sim {
     for (let i = s.prints.length - 1; i >= 0 && tracks.length < TRACK.most; i--) {
       const q = s.prints[i], hot = gendarm && q.slot === s.hot.slot
       // Once dead, only what is around: there are too many to send.
-      if (dist(q, p) < SIGHT && (all || village.sees(p, q))) tracks.push({ x: q.x, y: q.y, dir: q.dir, age: (s.t - q.t) / 1000 / TRACK.life, hot })
+      if (dist(q, p) < SIGHT && (all || this.place.village.sees(p, q))) tracks.push({ x: q.x, y: q.y, dir: q.dir, age: (s.t - q.t) / 1000 / TRACK.life, hot })
     }
     return {
       t: s.t, dawn: s.dawn, over: s.over,

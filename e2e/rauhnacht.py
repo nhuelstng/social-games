@@ -1,7 +1,7 @@
 """Rauhnacht: three phones, the computer fills up. Mara walks by hand, then the bots' brains take over, a guest
 and the host reload, nobody may learn more than they should, and the night is played to its end.
 
-Needs the dev server. Env: SG_BASE, SHOTS=<dir>, W/H, WEBRTC=1 (separate browsers), LOW=1.
+Needs the dev server. Env: SG_BASE, SHOTS=<dir>, W/H, WEBRTC=1 (separate browsers), LOW=1, PLACE=Eisgrub.
 
   uv run --with playwright python e2e/rauhnacht.py
 """
@@ -14,6 +14,9 @@ RN = "window.__rn.runtime"
 party.QUERY += ("&" if party.QUERY else "?") + ("gfx=low" if os.environ.get("LOW") else "")
 with Table("Rauhnacht", ["Mara", "Jonas", "Alma"]) as t:
     a, b, c = t.phones
+    place = os.environ.get("PLACE", "Finsterau")
+    a.get_by_role("radio", name=place).click()
+    t.until(b, f"v.settings.map === '{place.split()[-1].lower()}'")
     t.shot(a, "02-lobby", full=True)
     a.get_by_role("button", name="Bar the doors").click()
     for pg in t.phones:
@@ -73,5 +76,5 @@ with Table("Rauhnacht", ["Mara", "Jonas", "Alma"]) as t:
     print("winner", reports[0]["winner"], "after", reports[0]["secs"], "s")
     a.wait_for_timeout(1500)
     t.shot(a, "09-over", full=True)
-    a.get_by_role("button", name="Back to the lobby").click()
+    a.get_by_role("button", name="Another place").click()
     t.until(b, "v.round === null")

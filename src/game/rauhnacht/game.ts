@@ -8,6 +8,7 @@
 //
 // lobby → night → over → night … (or back to the lobby)
 import { defineParty, type Env, onlineIds, shuffle } from '../party/party'
+import { isPlaceId, PLACES } from './map'
 import { LATER, WARMTH } from './sim'
 import { type Crew, type Report, type RnIntent, type RnState, type RnView, type Role, type Round, sideOf } from './types'
 
@@ -31,7 +32,7 @@ function start(s: RnState, env: Env): RnState {
   const roles = Object.fromEntries(order.map((slot, i): [number, Role] => [slot, i < bad ? 'percht' : i === bad ? 'gendarm' : 'folk']))
   const warm = Object.fromEntries(crew.map((c) => [c.slot, s.chill.includes(c.id) ? WARMTH - 1 : WARMTH]))
   const startAt = env.now + COUNTDOWN_MS
-  const round: Round = { n: s.nights + 1, phase: 'night', startAt, endsAt: startAt + s.settings.minutes * 60_000 + crew.length * LATER * 1000, crew, gendarm: order[bad], report: null, roles: null }
+  const round: Round = { n: s.nights + 1, phase: 'night', map: s.settings.map, startAt, endsAt: startAt + s.settings.minutes * 60_000 + crew.length * LATER * 1000, crew, gendarm: order[bad], report: null, roles: null }
   return { ...s, nights: round.n, round, secret: { roles, warm, seed: Math.floor(env.rng() * 2 ** 30) + 1 } }
 }
 
@@ -55,14 +56,14 @@ export const game = defineParty<RnState, RnView, RnIntent>({
   id: 'rauhnacht',
   min: MIN,
   max: MAX,
-  create: () => ({ settings: { size: 7, minutes: 4 }, round: null, nights: 0, wins: {}, chill: [], secret: null }),
+  create: () => ({ settings: { map: PLACES[0].id, size: 7, minutes: 4 }, round: null, nights: 0, wins: {}, chill: [], secret: null }),
   intent(s, by, i, env) {
     if (by !== s.hostId) return s
     const r = s.round
     switch (i.type) {
       case 'settings': {
         if (r || !i.settings || typeof i.settings !== 'object') return s
-        return { ...s, settings: { size: oneOf(i.settings.size, SIZES, s.settings.size), minutes: oneOf(i.settings.minutes, MINUTES, s.settings.minutes) } }
+        return { ...s, settings: { map: isPlaceId(i.settings.map) ? i.settings.map : s.settings.map, size: oneOf(i.settings.size, SIZES, s.settings.size), minutes: oneOf(i.settings.minutes, MINUTES, s.settings.minutes) } }
       }
       case 'start':
         return r?.phase === 'night' ? s : start(s, env)

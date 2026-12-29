@@ -166,8 +166,9 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
   - Rauhnacht (`rauhnacht/`): versteckte Rollen in Echtzeit, 1–10 Leute, Bots füllen auf; lobby → night → over. Dorfleute, Perchten, ein bekannter Gendarm.
     Aufgebaut wie Maibaumdiebe (nimmt dessen `Village` und `walk`): `game.ts` hält Raum, Rollen (`secret`) und Ergebnis, `sim.ts` läuft beim Host, `night.ts`
     auf jedem Gerät. `Sim.world(slot)` = alles, was *eine* Person wissen darf; auch ihr Bot (`bot.ts`) sieht nur das. Jeder bekommt seinen eigenen Schnappschuss,
-    adressiert über `skip` in `rt.fast`: nie eine Welt an alle schicken. `map.ts` = Dorf und Feuerschalen, Werte (`HEX`, `BALL`, `FIRE`) oben in `sim.ts`;
-    der Test „open contest“ spielt danach 40 Nächte. UI (`ui/rauhnacht/`): 2D-Canvas, `?gfx=low|off`, `window.__rn` (`runtime.autopilot = true`).
+    adressiert über `skip` in `rt.fast`: nie eine Welt an alle schicken. `map.ts` = Orte (`PLACES`) als Daten: neuer Ort = ein Eintrag dort und sein `about` in
+    `lang/`, Bild, Lobby-Plan und Tests folgen daraus; Regeln und Bots bekommen den `Place` übergeben. Werte (`HEX`, `BALL`, `FIRE`) oben in `sim.ts`;
+    der Test „open contest“ spielt je Ort 40 Nächte. UI (`ui/rauhnacht/`): 2D-Canvas, `?gfx=low|off`, `window.__rn` (`runtime.autopilot = true`).
   - Bockerlbahn (`bockerl/`): Eisenbahnspiel um 1880, 2–5 Bahnen (Computer füllt auf); plan (alle zugleich, geheim) → show → … → over. `land.ts` = Karte
     als Punktnetz (Gelände ein Buchstabe pro Punkt, Orte, Flüsse; daraus Preise und Brücken), `rules.ts` = ein Jahr als `resolve(game, plans)`, kennt weder
     Raum noch Uhr; `price`, `check`, `way` benutzt auch die UI. `bot.ts` = Direktoren mit Temperament (`STYLES`), auch für Abwesende. Halbe Pläne

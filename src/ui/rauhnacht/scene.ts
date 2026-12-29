@@ -1,7 +1,7 @@
 // Draws a running night. Reads the NightRuntime, never writes to it. The village is
 // painted once; what moves, the light and the snow come on top in every frame.
 import { t } from '../../lang'
-import { FIRES, village } from '../../game/rauhnacht/map'
+import type { Place } from '../../game/rauhnacht/map'
 import type { NightRuntime } from '../../game/rauhnacht/night'
 import { FIRE, SIGHT } from '../../game/rauhnacht/sim'
 import type { News, World } from '../../game/rauhnacht/types'
@@ -13,9 +13,9 @@ type G = CanvasRenderingContext2D
 const RAYS = 150
 const INK = '#171a36'
 
-function paintGround(g: G) {
+function paintGround(g: G, { village, fires, def: { snow } }: Place) {
   const { w, h, def } = village, rng = seeded(12)
-  g.fillStyle = '#b9c7e4'
+  g.fillStyle = snow
   g.fillRect(0, 0, w, h)
   for (let i = 0; i < 420; i++) oval(g, rng() * w, rng() * h, 0.5 + rng() * 2, 0.3 + rng() * 0.9, rng() < 0.5 ? 'rgba(236,242,252,.35)' : 'rgba(130,148,196,.16)', rng() * 0.6 - 0.3)
   // Trodden ways from the well to the fires.
@@ -23,9 +23,10 @@ function paintGround(g: G) {
   for (const [width, tone] of [[1.9, 'rgba(142,156,198,.3)'], [1.1, 'rgba(120,132,176,.28)']] as const) {
     g.strokeStyle = tone
     g.lineWidth = width
-    for (const [x, y] of FIRES) g.beginPath(), g.moveTo(def.home.x, def.home.y), g.quadraticCurveTo(def.home.x + (x - def.home.x) * 0.2, y, x, y), g.stroke()
+    for (const [x, y] of fires) g.beginPath(), g.moveTo(def.home.x, def.home.y), g.quadraticCurveTo(def.home.x + (x - def.home.x) * 0.2, y, x, y), g.stroke()
   }
   oval(g, def.home.x, def.home.y, 4.4, 3.9, 'rgba(126,140,184,.32)')
+  ice(g, def, rng)
   for (const { x, y, w, h } of village.houses) poly(g, [x + w, y + 0.6, x + w + 1.5, y + 1.7, x + w + 1.5, y + h + 0.9, x + 1.2, y + h + 0.9, x, y + h], 'rgba(52,62,118,.32)')
   for (const [x, y, w, h] of def.low) {
     g.fillStyle = 'rgba(52,62,118,.3)'
@@ -43,12 +44,44 @@ function paintGround(g: G) {
   oval(g, x, y - 0.18, 1.2, 1, '#f0f4fc')
   oval(g, x, y - 0.12, 0.85, 0.68, '#232847')
 }
+/** Too thin to walk on: dark cracks, and planks where one can cross. */
+function ice(g: G, def: Place['village']['def'], rng: () => number) {
+  // Banks first, or they would show where two pieces meet.
+  g.fillStyle = '#eef4fc'
+  for (const [x, y, w, h] of def.water) g.fillRect(x - 0.35, y - 0.35, w + 0.7, h + 0.7)
+  g.fillStyle = '#6fa3c4'
+  for (const [x, y, w, h] of [...def.water, ...def.bridges]) g.fillRect(x, y, w, h)
+  g.lineWidth = 0.05
+  for (const [x, y, w, h] of def.water)
+    for (let i = 0; i < (w * h) / 2.2; i++) {
+      const a = x + 0.3 + rng() * (w - 0.6), b = y + 0.3 + rng() * (h - 0.6), to = (q: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, q + (rng() - 0.5) * 2.6))
+      g.strokeStyle = i % 3 ? 'rgba(226,242,252,.6)' : 'rgba(40,78,118,.5)'
+      g.beginPath()
+      g.moveTo(a, b)
+      g.lineTo(to(a, x, x + w), to(b, y, y + h))
+      g.stroke()
+    }
+  for (const [x, y, w, h] of def.bridges) {
+    const across = def.water.some(([a, b, , d]) => b < y + h && b + d > y && (Math.abs(a - x - w) < 0.6)) // the stream runs sideways, people go up and down
+    g.fillStyle = 'rgba(30,40,90,.4)'
+    g.fillRect(x + 0.2, y + 0.25, w, h)
+    for (let q = 0; q < (across ? h : w) - 0.05; q += 0.4) {
+      g.fillStyle = Math.round(q / 0.4) % 2 ? '#7a5c4c' : '#8a6a56'
+      if (across) g.fillRect(x, y + q, w, 0.37)
+      else g.fillRect(x + q, y, 0.37, h)
+    }
+    g.fillStyle = '#f0f4fc'
+    if (across) g.fillRect(x - 0.08, y, 0.2, h), g.fillRect(x + w - 0.12, y, 0.2, h)
+    else g.fillRect(x, y - 0.08, w, 0.2), g.fillRect(x, y + h - 0.12, w, 0.2)
+  }
+}
 function house(g: G, x: number, y: number, w: number, h: number, kind: number, rng: () => number) {
-  const wall = ['#8a6a5c', '#c9b28f', '#d9d2cc', '#6b4f4a'][kind], base = y + h, top = base - FRONT
+  const wall = ['#8a6a5c', '#c9b28f', '#d9d2cc', '#6b4f4a', '#8f8ea6'][kind], base = y + h, top = base - FRONT
   g.fillStyle = wall
   g.fillRect(x, top, w, FRONT)
   g.fillStyle = 'rgba(28,26,66,.28)'
   g.fillRect(x, top, w, 0.4)
+  if (kind === 4) return wing(g, x, y, w, h, rng)
   const door = x + w * (0.4 + rng() * 0.2)
   g.fillStyle = '#3c2c38'
   g.fillRect(door, base - 1.02, 0.62, 1.02)
@@ -82,6 +115,25 @@ function house(g: G, x: number, y: number, w: number, h: number, kind: number, r
     oval(g, x + w * 0.7 + 0.3, y + 0.1, 0.36, 0.15, '#fff')
   }
 }
+/** Part of the monastery: arches below, a plain roof above, no smoke from any chimney. */
+function wing(g: G, x: number, y: number, w: number, h: number, rng: () => number) {
+  const base = y + h, n = Math.max(1, Math.floor(w / 1.3)), step = w / n
+  for (let i = 0; i < n; i++) {
+    const c = x + (i + 0.5) * step
+    g.fillStyle = rng() < 0.18 ? '#ffc56b' : '#34365c'
+    g.beginPath()
+    g.moveTo(c - 0.3, base - 0.1)
+    g.lineTo(c - 0.3, base - 0.75)
+    g.arc(c, base - 0.75, 0.3, Math.PI, 0)
+    g.lineTo(c + 0.3, base - 0.1)
+    g.fill()
+  }
+  g.fillStyle = '#dfe5f5'
+  g.fillRect(x - 0.1, y - 0.1, w + 0.2, h - FRONT + 0.25)
+  g.fillStyle = 'rgba(112,122,176,.4)'
+  if (w >= h) g.fillRect(x - 0.1, y + (h - FRONT) / 2, w + 0.2, (h - FRONT) / 2 + 0.1)
+  else g.fillRect(x + w / 2, y - 0.1, w / 2 + 0.1, h - FRONT + 0.25)
+}
 function fir(g: G, x: number, y: number, size: number) {
   oval(g, x + 0.4, y + 0.2, size * 0.75, size * 0.3, 'rgba(52,62,118,.35)')
   for (const [k, up] of [[1, 0], [0.76, 0.6], [0.5, 1.15]]) {
@@ -89,7 +141,7 @@ function fir(g: G, x: number, y: number, size: number) {
     poly(g, [x - size * 0.36 * k, y - (up + 0.42) * size, x, y - (up + 1.05) * size, x + size * 0.3 * k, y - (up + 0.5) * size, x, y - (up + 0.38) * size], '#eef3fc')
   }
 }
-function paintTrees(g: G) {
+function paintTrees(g: G, { village }: Place) {
   const { w, h, def } = village, rng = seeded(77), rim: number[][] = []
   for (let i = 0; i < 170; i++) {
     const a = rng(), b = rng() * 2.9, [x, y] = [[a * w, b], [a * w, h - b + 1], [b, a * h], [w - b, a * h]][i % 4]
@@ -122,12 +174,12 @@ export class NightScene {
 
   constructor(private canvas: HTMLCanvasElement, private rt: NightRuntime, private low: boolean) {
     this.g = canvas.getContext('2d', { alpha: false })!
-    const make = (paint: (g: G) => void) => {
+    const { place } = rt, { village } = place, make = (paint: (g: G, p: Place) => void) => {
       const c = document.createElement('canvas'), k = low ? 22 : 40, g = c.getContext('2d')!
       c.width = village.w * k
       c.height = village.h * k
       g.scale(k, k)
-      paint(g)
+      paint(g, place)
       return c
     }
     this.ground = make(paintGround)
@@ -151,7 +203,7 @@ export class NightScene {
   }
 
   frame(dt: number) {
-    const { g, rt } = this, w = rt.world, me = rt.body
+    const { g, rt } = this, w = rt.world, me = rt.body, { village } = rt.place
     this.t += dt
     g.setTransform(1, 0, 0, 1, 0, 0)
     g.fillStyle = '#39436f'
@@ -166,7 +218,7 @@ export class NightScene {
     world()
     g.drawImage(this.ground, 0, 0, village.w, village.h)
     this.tracks(g, w)
-    for (const [i, [x, y]] of FIRES.entries()) this.fire(g, x, y, (w.fires & (1 << i)) > 0, i)
+    for (const [i, [x, y]] of this.rt.place.fires.entries()) this.fire(g, x, y, (w.fires & (1 << i)) > 0, i)
     for (const d of w.dolls) doll(g, d.x, d.y, w.found.find((f) => f.slot === d.slot)?.role ?? null, d.slot)
     this.crew(g, w, dt)
     for (const b of w.balls) {
@@ -257,7 +309,7 @@ export class NightScene {
     const far = SIGHT + 0.6
     d.beginPath()
     for (let i = 0; i < RAYS; i++) {
-      const a = (i / RAYS) * Math.PI * 2, dx = Math.cos(a), dy = Math.sin(a), l = village.ray(me.x, me.y, dx, dy, far)
+      const a = (i / RAYS) * Math.PI * 2, dx = Math.cos(a), dy = Math.sin(a), l = this.rt.place.village.ray(me.x, me.y, dx, dy, far)
       // A bit into the wall, so that the front of a house is not black.
       const r = l < far ? Math.min(far, l + (dy < 0 ? 1.8 : 0.5)) : far
       d.lineTo(me.x + dx * r, me.y + dy * r)
@@ -270,7 +322,7 @@ export class NightScene {
     d.fillStyle = glow
     d.fill()
     // Fires are seen from afar, but not who stands there.
-    for (const [i, [x, y]] of FIRES.entries()) if (w.fires & (1 << i)) {
+    for (const [i, [x, y]] of this.rt.place.fires.entries()) if (w.fires & (1 << i)) {
       const f = d.createRadialGradient(x, y - 0.6, 0.1, x, y - 0.6, 1.5)
       f.addColorStop(0, 'rgba(0,0,0,.8)')
       f.addColorStop(1, 'rgba(0,0,0,0)')
@@ -316,7 +368,7 @@ export class NightScene {
   /** The way to the nearest bowl that wants lighting. */
   private marks(g: G, w: World, me: Spot) {
     if (!w.me.alive || w.over) return
-    const out = FIRES.filter((_, i) => !(w.fires & (1 << i))).map(([x, y]) => ({ x, y, d: Math.hypot(x - me.x, y - me.y) })).sort((a, b) => a.d - b.d)[0]
+    const out = this.rt.place.fires.filter((_, i) => !(w.fires & (1 << i))).map(([x, y]) => ({ x, y, d: Math.hypot(x - me.x, y - me.y) })).sort((a, b) => a.d - b.d)[0]
     if (!out) return
     const x = (out.x - this.cam!.x) * this.px + this.w / 2, y = (out.y - this.cam!.y) * this.px + this.midY
     const cx = Math.max(34, Math.min(this.w - 34, x)), cy = Math.max(150, Math.min(this.h - 215, y))
