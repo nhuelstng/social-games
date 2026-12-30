@@ -353,6 +353,11 @@ export function RaceView({ session, view, race, bindings, onMenu }: { session: S
               } else if (e.item === 'foehn') {
                 sound.whoosh(true, vol, pan)
               } else if (e.item === 'edelweiss') sound.yodel(vol, pan)
+              else if (e.item === 'radi') {
+                sound.fuse(Math.max(vol, 0.15), pan)
+                if (own) scene?.kick(0.8, seat), ctls[seat].rumble(250, 1)
+                all(t('Hold on tight!'), t('{name} is coming by Radi', { name: name(e.r) }))
+              }
               else if (e.item === 'mass') {
                 sound.prost(own ? 1 : 0.6, pan)
                 all('', t('{name} buys a round. Prost!', { name: name(e.r) }))
@@ -393,7 +398,7 @@ export function RaceView({ session, view, race, bindings, onMenu }: { session: S
             const v = raceRef.current.racers[e.r]?.driver
             if (v && vol > 0.05) setTimeout(() => sound.voice(v, vol * 0.8, pan), 380)
             if (vol > 0.1)
-              scene?.burst(e.r, e.kind === 'knoedel' ? ['#f4e6b8', '#7a9a3a'] : e.kind === 'wurst' ? ['#f7f3e6', '#d9b23a'] : e.kind === 'brezn' ? ['#a8561f', '#ffffff'] : e.kind === 'schmalz' ? ['#fdf3c9', '#fffbe6'] : e.kind === 'hendl' ? ['#c2571d', '#ffffff', '#1f5c40'] : e.kind === 'filzl' ? ['#f7f2e4', '#1f5fae'] : ['#ffd24a', '#ffffff'])
+              scene?.burst(e.r, e.kind === 'knoedel' ? ['#f4e6b8', '#7a9a3a'] : e.kind === 'wurst' ? ['#f7f3e6', '#d9b23a'] : e.kind === 'brezn' ? ['#a8561f', '#ffffff'] : e.kind === 'haut' ? ['#efe3cc', '#fbf7ea', '#4f9a3c'] : e.kind === 'radi' ? ['#fbf8ee', '#4f9a3c', '#ff7a1e'] : e.kind === 'hendl' ? ['#c2571d', '#ffffff', '#1f5c40'] : e.kind === 'filzl' ? ['#f7f2e4', '#1f5fae'] : ['#ffd24a', '#ffffff'])
             if (seat >= 0) {
               ctls[seat].rumble(160, 1)
               scene?.kick(1, seat)

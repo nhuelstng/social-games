@@ -5,7 +5,7 @@ import { launch, newMind, pace, think, type Mind } from './bot'
 import { drawItem, ITEMS, itemIndex, usesOf, vehicle, type ItemId } from './catalog'
 import { type KartNet, MAX_NEWS, MAX_SHOTS, type News, type SlotNet, type Snapshot } from './codec'
 import { guess } from './guess'
-import { boost, bump, draft, DT, gridKart, KART_R, type Kart, MAX_FLOWERS, spinOut, step, tierOf, wrapA } from './physics'
+import { boost, bump, draft, DT, gridKart, KART_R, type Kart, MAX_FLOWERS, mount, rideSecs, spinOut, step, tierOf, wrapA } from './physics'
 import { HALF, type Track } from './track'
 import type { BotLevel, Racer } from './types'
 
@@ -23,7 +23,7 @@ export type RaceEvent =
 export type RaceRequest = { t: 'use'; n: number; r: number; back: boolean; tap: number }
 
 /** Wire numbers of things on the road. Append only. */
-export const SHOT_TYPES = ['knoedel', 'wurst', 'brezn', 'schmalz', 'blasmusi', 'flower', 'filzl', 'hendl', 'senf'] as const
+export const SHOT_TYPES = ['knoedel', 'wurst', 'brezn', 'haut', 'blasmusi', 'flower', 'filzl', 'hendl', 'senf'] as const
 /** Metres around the middle of a mustard puddle. */
 export const PUDDLE = 3.4
 /** Seconds a dachshund stays. */
@@ -40,7 +40,7 @@ interface Shot {
   vz: number
   s: number
   lat: number
-  /** Metres flown out, for the Brezn. */
+  /** Metres flown out, for the Brezn; still to fly, for a skin thrown ahead. */
   out: number
   age: number
   life: number
@@ -63,6 +63,8 @@ interface Slot {
   flowers: number
   foam: number
   star: number
+  /** Seconds left on the Radi. */
+  ride: number
   /** Seconds the dachshund stays. */
   guard: number
   /** Can't be hit again until this race time. */
@@ -82,6 +84,8 @@ interface Slot {
   away: boolean
 }
 
+/** How far a skin flies, metres. */
+const THROW = 26
 /** How far Fingerhakln reaches, metres. */
 const HAKL = 55
 /** What it does to the one who pulls, and to the one on the hook. */
@@ -146,6 +150,7 @@ export class HostRace {
         flowers: n?.flowers ?? 0,
         foam: 0,
         star: n?.star ?? 0,
+        ride: 0,
         guard: n?.guard ? GUARD_S : 0,
         safe: 0,
         caught: false,
@@ -244,27 +249,30 @@ export class HostRace {
     order.forEach((r, p) => (place[r] = p))
     const best = Math.max(...this.slots.map((q, i) => (this.racers[i].bot ? -Infinity : this.track.progress(q.kart))))
     const cows = this.track.allCrossers(ms)
-    const mess = this.shots.filter((h) => h.type === 'schmalz' || h.type === 'senf' || h.type === 'hendl').map((h) => ({ s: h.s, lat: h.lat, w: h.type === 'senf' ? PUDDLE + 1 : 2.6 }))
+    const mess = this.shots.filter((h) => h.type === 'haut' || h.type === 'senf' || h.type === 'hendl').map((h) => ({ s: h.s, lat: h.lat, w: h.type === 'senf' ? PUDDLE + 1 : 2.6 }))
 
     this.slots.forEach((q, i) => {
       const k = q.kart
       q.star = Math.max(0, q.star - DT)
       q.guard = Math.max(0, q.guard - DT)
+      if (!q.hostDriven) q.ride = Math.max(0, q.ride - DT)
       q.foam = Math.max(0, q.foam - DT)
       if (!q.hostDriven && ms > 0 && ms - q.heard > TAKEOVER_MS) this.takeOver(i)
       if (q.rolling > 0 && (q.rolling -= DT) <= 0) {
-        q.item = itemIndex(drawItem(order.length > 1 ? place[i] / (order.length - 1) : 0.5, this.rnd()))
+        q.item = itemIndex(drawItem(order.length > 1 ? place[i] / (order.length - 1) : 0.5, this.rnd(), this.behind(i)))
         q.uses = usesOf(ITEMS[q.item].id)
         q.mind.useAt = ms + 900 + this.rnd() * 5000
       }
       if (!q.hostDriven && !q.covered && q.net && ms > 0 && ms - q.heard > COVER_MS) q.covered = true
       if (q.covered && !q.hostDriven) {
         k.star = q.star
+        k.ride = q.ride
         step(k, think(this.track, k, q.mind, ms, 'easy', this.rnd, [...cows, ...mess]), { track: this.track, stats: vehicle(this.racers[i].vehicle).stats, ms, flowers: q.flowers })
         q.sampleT = ms
       } else if (q.hostDriven) {
         if (ms < 0) return
         k.star = q.star
+        k.ride = q.ride
         const bot = this.racers[i].bot
         const input = think(this.track, k, q.mind, ms, bot ? this.level : 'easy', this.rnd, [...cows, ...mess])
         // Bots fluff the start a little, each differently.
@@ -277,6 +285,7 @@ export class HostRace {
         draft(k, this.slots.filter((o) => o !== q).map((o) => o.kart))
         const dry = k.sunk <= 0
         step(k, input, { track: this.track, stats: vehicle(this.racers[i].vehicle).stats, ms, flowers: q.flowers, sticky: this.sticky(k), pace: pace(bot ? this.level : 'easy', Number.isFinite(best) ? this.track.progress(k) - best : 0) })
+        q.ride = k.ride
         if (dry && k.sunk > 0) q.flowers = Math.max(0, q.flowers - 2)
         this.slots.forEach((o, j) => j !== i && bump(k, vehicle(this.racers[i].vehicle).stats.weight, { ...o.kart, weight: vehicle(this.racers[j].vehicle).stats.weight }))
         q.sampleT = ms
@@ -287,11 +296,17 @@ export class HostRace {
       }
       this.collect(i)
     })
-    // Edelweiß: whoever is touched, spins.
-    this.slots.forEach((q, i) => q.star > 0 && this.slots.forEach((o, j) => i !== j && dist(q.kart, o.kart) < KART_R * 2 + 0.4 && this.hit(j, 'edelweiss', i)))
+    // Edelweiß and Radi: whoever is touched, spins.
+    this.slots.forEach((q, i) => q.star > 0 && this.slots.forEach((o, j) => i !== j && dist(q.kart, o.kart) < KART_R * 2 + 0.4 && this.hit(j, q.ride > 0 ? 'radi' : 'edelweiss', i)))
     this.boxOut.forEach((t, i) => t > 0 && (this.boxOut[i] = t - DT))
     this.flowerOut.forEach((t, i) => t > 0 && (this.flowerOut[i] = t - DT))
     this.fly(order)
+  }
+
+  /** Metres to the best of those still racing. */
+  private behind(i: number) {
+    const far = (j: number) => this.track.progress(this.slots[j].kart)
+    return Math.max(0, ...this.slots.map((_, j) => (this.finished[j] === undefined ? far(j) - far(i) : 0)))
   }
 
   private sticky(k: Kart) {
@@ -345,7 +360,7 @@ export class HostRace {
     const p = this.track.spotAt(s, lat)
     const h: Shot = { id: (this.ids = (this.ids + 1) & 255), type, by, x: p.x, y: p.y, z: p.z, vx: 0, vz: 0, s: this.track.wrapS(s), lat, out: 0, age: 0, life: 10, returning: false, hit: [], again: false, fell: 0, ...more }
     this.shots.push(h)
-    if (this.shots.length > MAX_SHOTS) this.shots.splice(this.shots.findIndex((x) => x.type === 'flower' || x.type === 'schmalz'), 1)
+    if (this.shots.length > MAX_SHOTS) this.shots.splice(this.shots.findIndex((x) => x.type === 'flower' || x.type === 'haut'), 1)
     return h
   }
 
@@ -363,7 +378,7 @@ export class HostRace {
 
   use(i: number, back: boolean) {
     const q = this.slots[i]
-    if (!q || q.item < 0 || q.kart.spin > 0.3 || q.kart.sunk > 0) return
+    if (!q || q.item < 0 || q.kart.spin > 0.3 || q.kart.sunk > 0 || q.ride > 0) return
     const id = ITEMS[q.item].id, k = q.kart
     if (id === 'goassl') return this.snatch(i)
     if (--q.uses <= 0) q.item = -1
@@ -403,8 +418,14 @@ export class HostRace {
       case 'blasmusi':
         this.spawn('blasmusi', i, k.s + 3, k.lat, { life: 40 })
         break
-      case 'schmalz':
-        this.spawn('schmalz', i, k.s - 3.2, k.lat, { life: 45 })
+      case 'haut':
+        // Behind you, or in an arc over whoever is right ahead.
+        this.spawn('haut', i, back ? k.s + 3 : k.s - 3.2, k.lat, { life: 45, out: back ? THROW : 0 })
+        break
+      case 'radi':
+        q.ride = rideSecs(this.behind(i))
+        q.star = Math.max(q.star, q.ride + 0.8)
+        if (q.hostDriven) mount(k, q.ride)
         break
       case 'glocke':
         this.slots.forEach((o, j) => j !== i && dist(o.kart, k) < 14 && this.hit(j, 'glocke', i))
@@ -477,6 +498,10 @@ export class HostRace {
         }
         h.s = at.s
         h.lat = at.lat
+      } else if (h.type === 'haut' && h.out > 0) {
+        h.s = this.track.wrapS(h.s + 42 * DT)
+        h.out -= 42 * DT
+        h.lat = this.onRoad(h.s, h.lat)
       } else if (h.type === 'hendl') {
         // Runs ahead in fits and starts, all over the road.
         h.s = this.track.wrapS(h.s + (5 + 5 * Math.sin(h.age * 1.7 + h.out)) * DT)
@@ -513,9 +538,13 @@ export class HostRace {
         h.z = p.z
       }
       h.y = this.track.spotAt(h.s, h.lat).y
+      if (h.type === 'haut' && h.out > 0) {
+        h.y += Math.sin((h.out / THROW) * Math.PI) * 3.4 + 0.4
+        continue
+      }
       this.slots.forEach((q, i) => {
         if (h.life <= 0 || h.type === 'senf' || q.kart.sunk > 0 || (i === h.by && h.age < 0.6) || h.hit.includes(i) || q.kart.y > h.y + 1.7 || q.kart.y < h.y - 3) return
-        const reach = h.type === 'blasmusi' ? 2.6 : h.type === 'schmalz' ? 1.7 : h.type === 'flower' ? 1.7 : 1.9
+        const reach = h.type === 'blasmusi' ? 2.6 : h.type === 'haut' ? 1.7 : h.type === 'flower' ? 1.7 : 1.9
         if (Math.hypot(q.kart.x - h.x, q.kart.z - h.z) > reach) return
         if (h.type === 'flower') {
           if (h.age < 0.7) return
@@ -553,6 +582,7 @@ export class HostRace {
         foam: q.foam,
         star: q.star,
         guard: q.guard > 0,
+        ride: q.ride > 0,
         guessed: q.covered,
         tapped: Math.max(0, q.tapped),
       })),

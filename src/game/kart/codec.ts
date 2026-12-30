@@ -38,6 +38,8 @@ export interface SlotNet extends KartNet {
   star: number
   /** Has a dachshund on board. */
   guard: boolean
+  /** On the Radi. */
+  ride: boolean
   /** Nothing heard from the player for a moment: this is where the host thinks they are. */
   guessed: boolean
   /** The last tap on the item button that has got through; see Driver.taps. */
@@ -152,7 +154,7 @@ export function encodeSnapshot(race: number, s: Snapshot, len: number): Uint8Arr
     putKart(d, o, k, len)
     const q = o + KART_BYTES
     b[q] = k.item + 1
-    b[q + 1] = (k.uses & 15) | (k.rolling ? 16 : 0) | (k.hostDriven ? 32 : 0) | (k.guard ? 64 : 0) | (k.guessed ? 128 : 0)
+    b[q + 1] = (k.uses & 7) | (k.ride ? 8 : 0) | (k.rolling ? 16 : 0) | (k.hostDriven ? 32 : 0) | (k.guard ? 64 : 0) | (k.guessed ? 128 : 0)
     b[q + 2] = clampI(k.flowers, 0, 255)
     b[q + 3] = clampI(k.foam * 10, 0, 255)
     b[q + 4] = clampI(k.star * 10, 0, 255)
@@ -195,7 +197,7 @@ export function decodeSnapshot(b: Uint8Array, race: number, len: number): Snapsh
   const slots = Array.from({ length: ns }, () => {
     const q = o + KART_BYTES, k = getKart(d, o, len)
     o += SLOT
-    return { ...k, item: b[q] - 1, uses: b[q + 1] & 15, rolling: !!(b[q + 1] & 16), hostDriven: !!(b[q + 1] & 32), flowers: b[q + 2], foam: b[q + 3] / 10, star: b[q + 4] / 10, guard: !!(b[q + 1] & 64), guessed: !!(b[q + 1] & 128), tapped: b[q + 5] }
+    return { ...k, item: b[q] - 1, uses: b[q + 1] & 7, ride: !!(b[q + 1] & 8), rolling: !!(b[q + 1] & 16), hostDriven: !!(b[q + 1] & 32), flowers: b[q + 2], foam: b[q + 3] / 10, star: b[q + 4] / 10, guard: !!(b[q + 1] & 64), guessed: !!(b[q + 1] & 128), tapped: b[q + 5] }
   })
   const shots = Array.from({ length: nh }, () => {
     const h = { id: b[o], type: b[o + 1], x: d.getInt16(o + 2) / 100, y: d.getInt16(o + 4) / 100, z: d.getInt16(o + 6) / 100, yaw: (d.getInt8(o + 8) / 127) * Math.PI }

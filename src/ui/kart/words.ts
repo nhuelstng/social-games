@@ -16,7 +16,7 @@ export const HIT_BY: Record<ItemId, string> = {
   wurst: 'Weißwurscht',
   brezn: 'Brezn',
   glocke: 'cow bell',
-  schmalz: 'lard',
+  haut: 'sausage skin',
   foehn: 'Föhn',
   edelweiss: 'Edelweiß',
   mass: 'Maß',
@@ -28,4 +28,5 @@ export const HIT_BY: Record<ItemId, string> = {
   senf: 'mustard',
   hakl: 'finger',
   goassl: 'whip',
+  radi: 'Radi',
 }

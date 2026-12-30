@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { t } from '../../lang'
-import { DRIVERS, ITEMS, TEAMS, driver, VEHICLES, vehicle, type Stats } from '../../game/kart/catalog'
+import { DRIVERS, homeOf, ITEMS, TEAMS, driver, VEHICLES, vehicle, type Stats } from '../../game/kart/catalog'
 import { LAPS, localsFor, MAX_TEAM, missing, teamOf } from '../../game/kart/kart'
 import { type BotLevel, type KartIntent, type KartView, ownerOf, seatId, type Team } from '../../game/kart/types'
 import { Share } from '../Lobby'
@@ -20,6 +20,8 @@ import { Seats, seatsOf } from './Seats'
 import { TeamMark } from './Side'
 
 export const BOTS: [BotLevel, string][] = [['easy', 'Gmiatlich'], ['normal', 'Normal'], ['wild', 'Wuid'], ['off', 'Nobody']]
+/** Where in the field an item turns up most, see `homeOf`. */
+export const WHERE = ['Mostly at the front', 'Mostly in midfield', 'Mostly at the back']
 export const BARS: [label: string, key: keyof Stats, lo: number, hi: number][] = [
   ['Top speed', 'top', 26.2, 28.4],
   ['Acceleration', 'accel', 0.6, 1.8],
@@ -193,16 +195,22 @@ export function Garage({ view, send, bindings, onBind }: { view: KartView; send:
 
         <details className="kt-items">
           <summary>{t('What’s in the boxes')}</summary>
-          <ul>
-            {ITEMS.map((x) => (
-              <li key={x.id}>
-                <Pic of={`item:${x.id}`} />
-                <p>
-                  <b>{t(x.name)}</b> {t(x.note)}
-                </p>
-              </li>
-            ))}
-          </ul>
+          <p>{t('The further back you are, the more a box will help you.')}</p>
+          {WHERE.map((where, n) => (
+            <div key={where}>
+              <h3>{t(where)}</h3>
+              <ul>
+                {ITEMS.filter((x) => homeOf(x.id) === n).map((x) => (
+                  <li key={x.id}>
+                    <Pic of={`item:${x.id}`} />
+                    <p>
+                      <b>{t(x.name)}</b> {t(x.note)}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
           <p>{t('Pick up flowers for your wreath. Each one makes you a touch faster, a full wreath of ten is worth a bonus point. You lose three when you’re hit, two when you go over the edge.')}</p>
           <p>{t('Stay close behind someone for a good second and their slipstream pulls you along. It lasts just long enough to get past.')}</p>
         </details>

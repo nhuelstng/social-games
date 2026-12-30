@@ -40,6 +40,8 @@ export interface Kart {
   safe: number
   /** Slipstream: how long somebody has been right ahead, 0 … 1. At 1 it pulls. */
   tow: number
+  /** Seconds left on the Radi, which steers itself. */
+  ride: number
   s: number
   lat: number
   /** Times the line was crossed; 0 on the grid. */
@@ -96,7 +98,7 @@ const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x))
 
 export function gridKart(track: Track, slot: number): Kart {
   const s = track.len - 5 - slot * 3.6, lat = slot % 2 ? 3 : -3, p = track.spotAt(s, lat)
-  return { x: p.x, y: p.y, z: p.z, vy: 0, dir: Math.atan2(p.tx, p.tz), slip: 0, v: 0, kx: 0, kz: 0, drift: 0, charge: 0, boost: 0, power: 1.3, spin: 0, star: 0, air: false, trick: false, steer: 0, sunk: 0, safe: 0, tow: 0, s, lat, lap: 0 }
+  return { x: p.x, y: p.y, z: p.z, vy: 0, dir: Math.atan2(p.tx, p.tz), slip: 0, v: 0, kx: 0, kz: 0, drift: 0, charge: 0, boost: 0, power: 1.3, spin: 0, star: 0, air: false, trick: false, steer: 0, sunk: 0, safe: 0, tow: 0, ride: 0, s, lat, lap: 0 }
 }
 
 export function boost(k: Kart, seconds: number, power = 1.32) {
@@ -119,6 +121,7 @@ export function step(k: Kart, i: Input, r: Road, dt = DT): Moment[] {
   const out: Moment[] = []
   const { stats, track, ms } = r
   if (falling(k, track, dt, out)) return out
+  if (k.ride > 0) return fly(k, i, track, dt), out
   const icy = onIce(track, k)
   const spinning = k.spin > 0
   k.spin = Math.max(0, k.spin - dt)
@@ -262,6 +265,35 @@ export function step(k: Kart, i: Input, r: Road, dt = DT): Moment[] {
   }
   touch(k, track, ms, dt, wasAir && !k.air, out)
   return out
+}
+/** How fast the Radi is, and how high above the road. */
+const RADI = { v: 44, land: 27, up: 1.3 }
+/** How long it burns for somebody `gap` metres behind the leader: enough to be among the others again, not to win. */
+export const rideSecs = (gap: number) => clamp(gap / 24, 2.5, 6)
+export function mount(k: Kart, secs: number) {
+  Object.assign(k, { ride: secs, star: Math.max(k.star, secs + 0.8), spin: 0, drift: 0, charge: 0, boost: 0, slip: 0, kx: 0, kz: 0, vy: 0, air: true, trick: false })
+}
+/** Is there road to come down on? */
+function footing(track: Track, s: number, lat: number): boolean {
+  return [0, 4, 8, 12, 16, 20].every((d) => !track.holeAt(s + d, lat, -2.2)) && !track.def.specials.some((x) => (x.kind === 'vat' || x.kind === 'ferry' || x.kind === 'plates') && track.wrapS(s + 18 - x.at * track.len) < x.len + 20)
+}
+/** On the Radi you follow the road by yourself and can only lean a little to either side. */
+function fly(k: Kart, i: Input, track: Track, dt: number) {
+  k.star = Math.max(0, k.star - dt)
+  // It runs out of puff before it lands, so that the next bend is not a surprise.
+  k.v += ((k.ride > 0.5 ? RADI.v : RADI.land) - k.v) * Math.min(1, dt * 4)
+  k.steer += (clamp(i.steer, -1, 1) - k.steer) * Math.min(1, dt * 8)
+  const s = track.wrapS(k.s + k.v * dt), { branch: b, lo, hi } = track.laneAt(s, k.lat)
+  const want = (b ? b.mid * b.fork.side : 0) + k.steer * 4, lat = clamp(k.lat + clamp(want - k.lat, -14 * dt, 14 * dt), lo + KART_R, hi - KART_R), p = track.spotAt(s, lat)
+  enter(k, track, { s, lat })
+  k.x = p.x
+  k.z = p.z
+  k.y = Math.max(p.y + 0.3, k.y + (p.y + RADI.up - k.y) * Math.min(1, dt * 9))
+  k.dir = track.along(s, lat)
+  k.slip = k.kx = k.kz = k.vy = 0
+  k.ride -= dt
+  // Over water or a hole it burns a little longer.
+  if (k.ride <= 0) (k.ride = footing(track, s, lat) ? 0 : 0.05), (k.star = Math.max(k.star, 0.8))
 }
 /** Move on along the road, counting laps. */
 function enter(k: Kart, track: Track, at: { s: number; lat: number }) {

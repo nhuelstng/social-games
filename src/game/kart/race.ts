@@ -6,7 +6,7 @@ import { type Mind, newMind, think } from './bot'
 import { ITEMS, vehicle, type ItemId } from './catalog'
 import { decodeKart, decodePing, decodeSnapshot, encodeKart, encodePing, encodeSnapshot, type KartNet, type News, PKT, type ShotNet, type SlotNet, type Snapshot } from './codec'
 import { guess } from './guess'
-import { boost, bump, draft, DT, flyingStart, gridKart, type Input, type Kart, type Moment, spinOut, step, tierOf, wrapA } from './physics'
+import { boost, bump, draft, DT, flyingStart, gridKart, type Input, type Kart, type Moment, mount, rideSecs, spinOut, step, tierOf, wrapA } from './physics'
 import { fromNet, held, HostRace, PUDDLE, pulled, type RaceRequest, SHOT_TYPES, toNet } from './sim'
 import { trackOf } from './maps'
 import type { Track } from './track'
@@ -53,6 +53,8 @@ export interface Shown {
   /** On the hook, or on the way down to where it gets them. */
   hung: boolean
   guard: boolean
+  /** On the Radi. */
+  ride: boolean
   flowers: number
   /** In somebody's slipstream; only known of one's own kart. */
   tow: boolean
@@ -286,11 +288,11 @@ export class RaceRuntime {
     if (!this.host) s.news.forEach((e) => this.fromHost(e, false))
     s.slots.forEach((n, i) => {
       const old = this.last[i]
-      const { item, uses, rolling, flowers, foam, star, guard, hostDriven, tapped } = n
+      const { item, uses, rolling, flowers, foam, star, guard, ride, hostDriven, tapped } = n
       if (old && n.epoch === old.epoch) {
         // The host has lost them, but we still hear them ourselves; or it has only heard what we know already.
         const direct = n.guessed && this.ms - (this.direct.get(i) ?? -Infinity) < 500
-        if (direct || (n.t <= old.t && !(old.guessed && !n.guessed))) return void (this.last[i] = { ...old, item, uses, rolling, flowers, foam, star, guard, hostDriven, tapped })
+        if (direct || (n.t <= old.t && !(old.guessed && !n.guessed))) return void (this.last[i] = { ...old, item, uses, rolling, flowers, foam, star, guard, ride, hostDriven, tapped })
       }
       this.last[i] = { ...n, turn: old ? turning(old, n) : 0 }
     })
@@ -442,6 +444,7 @@ export class RaceRuntime {
         hung: n.hung,
         vague: age > 0.7 || n.guessed,
         guard: n.guard,
+        ride: n.ride,
         flowers: n.flowers,
         tow: false,
         s: at.s,
@@ -529,11 +532,15 @@ export class RaceRuntime {
 
   useItem(back: boolean, n = 0) {
     const it = this.item(n), d = this.drivers[n]
-    if (!it || it === 'rolling' || d.kart.spin > 0 || d.kart.sunk > 0 || d.finishedMs !== null || this.ms < 0) return
+    if (!it || it === 'rolling' || d.kart.spin > 0 || d.kart.sunk > 0 || d.kart.ride > 0 || d.finishedMs !== null || this.ms < 0) return
     // My own speed must react to my own tap, not to an echo from the host.
     if (it.id === 'foehn') boost(d.kart, 2.4, 1.42)
     if (it.id === 'schnupf') boost(d.kart, 1.0, 1.42)
     if (it.id === 'edelweiss') d.kart.star = 6
+    if (it.id === 'radi') {
+      const far = (i: number) => (this.race.finished[i] === undefined ? this.track.progress(this.shown[i]) : -Infinity)
+      mount(d.kart, rideSecs(Math.max(...this.shown.map((_, i) => far(i))) - far(d.racer)))
+    }
     d.usedAt = this.ms
     if (this.host) return this.host.use(d.racer, back)
     d.taps = ((d.taps + 1) & 127) | (back ? 128 : 0)
@@ -550,7 +557,7 @@ export class RaceRuntime {
 }
 
 function show(k: Kart): Shown {
-  return { x: k.x, y: k.y, z: k.z, dir: k.dir, yaw: k.dir + k.slip, v: k.v, steer: k.steer, drift: k.drift, tier: tierOf(k.charge), boosting: k.boost > 0, spinning: k.spin > 0, air: k.air, star: k.star > 0, foam: false, vague: false, hung: k.sunk > 0, guard: false, flowers: 0, tow: k.tow >= 1, s: k.s, lap: k.lap }
+  return { x: k.x, y: k.y, z: k.z, dir: k.dir, yaw: k.dir + k.slip, v: k.v, steer: k.steer, drift: k.drift, tier: tierOf(k.charge), boosting: k.boost > 0, spinning: k.spin > 0, air: k.air, star: k.star > 0, foam: false, vague: false, hung: k.sunk > 0, guard: false, ride: k.ride > 0, flowers: 0, tow: k.tow >= 1, s: k.s, lap: k.lap }
 }
 /** How fast somebody turned between two reports. */
 function turning(a: KartNet, b: KartNet): number {
