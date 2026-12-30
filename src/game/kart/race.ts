@@ -6,7 +6,7 @@ import { type Mind, newMind, think } from './bot'
 import { ITEMS, vehicle, type ItemId } from './catalog'
 import { decodeKart, decodePing, decodeSnapshot, encodeKart, encodePing, encodeSnapshot, type KartNet, type News, PKT, type ShotNet, type SlotNet, type Snapshot } from './codec'
 import { guess } from './guess'
-import { boost, bump, DT, flyingStart, gridKart, type Input, type Kart, type Moment, spinOut, step, tierOf, wrapA } from './physics'
+import { boost, bump, draft, DT, flyingStart, gridKart, type Input, type Kart, type Moment, spinOut, step, tierOf, wrapA } from './physics'
 import { fromNet, held, HostRace, PUDDLE, pulled, type RaceRequest, SHOT_TYPES, toNet } from './sim'
 import { trackOf } from './maps'
 import type { Track } from './track'
@@ -30,7 +30,7 @@ const GLIDE = 26
 const FAR = 45
 const REST: Input = { steer: 0, drift: false, gas: false, brake: false }
 /** Shortest pause between two of the same knock. */
-const PAUSE_MS: Record<string, number> = { bump: 450, fence: 450, land: 250, hop: 250 }
+const PAUSE_MS: Record<string, number> = { bump: 450, fence: 450, land: 250, hop: 250, tow: 3000, flood: 1500 }
 
 /** What the scene draws for one racer. */
 export interface Shown {
@@ -54,6 +54,8 @@ export interface Shown {
   hung: boolean
   guard: boolean
   flowers: number
+  /** In somebody's slipstream; only known of one's own kart. */
+  tow: boolean
   s: number
   lap: number
 }
@@ -376,6 +378,7 @@ export class RaceRuntime {
 
   private contacts(d: Driver, n: number, weight: number, t: number) {
     const k = d.kart
+    if (draft(k, this.shown.filter((o, i) => i !== d.racer && !o.vague))) this.tell({ kind: 'moment', m: 'tow' }, 'tow', d, n, t)
     if (k.sunk > 0) return
     this.shown.forEach((o, i) => {
       if (i === d.racer || o.vague) return
@@ -440,6 +443,7 @@ export class RaceRuntime {
         vague: age > 0.7 || n.guessed,
         guard: n.guard,
         flowers: n.flowers,
+        tow: false,
         s: at.s,
         lap: n.lap + (this.track.gapS(n.s, at.s) > 0 && at.s < n.s ? 1 : 0),
       }
@@ -546,7 +550,7 @@ export class RaceRuntime {
 }
 
 function show(k: Kart): Shown {
-  return { x: k.x, y: k.y, z: k.z, dir: k.dir, yaw: k.dir + k.slip, v: k.v, steer: k.steer, drift: k.drift, tier: tierOf(k.charge), boosting: k.boost > 0, spinning: k.spin > 0, air: k.air, star: k.star > 0, foam: false, vague: false, hung: k.sunk > 0, guard: false, flowers: 0, s: k.s, lap: k.lap }
+  return { x: k.x, y: k.y, z: k.z, dir: k.dir, yaw: k.dir + k.slip, v: k.v, steer: k.steer, drift: k.drift, tier: tierOf(k.charge), boosting: k.boost > 0, spinning: k.spin > 0, air: k.air, star: k.star > 0, foam: false, vague: false, hung: k.sunk > 0, guard: false, flowers: 0, tow: k.tow >= 1, s: k.s, lap: k.lap }
 }
 /** How fast somebody turned between two reports. */
 function turning(a: KartNet, b: KartNet): number {

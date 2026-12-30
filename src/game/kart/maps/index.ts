@@ -8,9 +8,11 @@ import { dungeon } from './dungeon'
 import { flipper } from './flipper'
 import { flughafen } from './flughafen'
 import { garmisch } from './garmisch'
+import { hallertau } from './hallertau'
 import { himmel } from './himmel'
 import { kasladen } from './kasladen'
 import { muenchen } from './muenchen'
+import { passau } from './passau'
 import { rauhnacht } from './rauhnacht'
 import { salz } from './salz'
 import { schloss } from './schloss'
@@ -18,8 +20,9 @@ import { stamm } from './stamm'
 import { stueberl } from './stueberl'
 import { sudhaus } from './sudhaus'
 import { wiesn } from './wiesn'
+import { zugspitze } from './zugspitze'
 
-export const MAPS = [alm, rauhnacht, muenchen, wiesn, garmisch, himmel, kasladen, sudhaus, stueberl, christkindl, brenner, schloss, salz, stamm, dungeon, flipper, flughafen] as const
+export const MAPS = [alm, rauhnacht, muenchen, wiesn, garmisch, himmel, kasladen, sudhaus, stueberl, christkindl, brenner, schloss, salz, stamm, dungeon, flipper, flughafen, hallertau, passau, zugspitze] as const
 /** Easiest first; the picker shows them in these groups. */
 export const LEVELS: { id: Level; name: string; note: string }[] = [
   { id: 'simple', name: 'Simple', note: 'One road, one joke. Good for a first race.' },

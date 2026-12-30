@@ -7,9 +7,11 @@ import { dungeon } from './dungeon'
 import { flipper } from './flipper'
 import { flughafen } from './flughafen'
 import { garmisch } from './garmisch'
+import { hallertau } from './hallertau'
 import { himmel } from './himmel'
 import { kasladen } from './kasladen'
 import { muenchen } from './muenchen'
+import { passau } from './passau'
 import { rauhnacht } from './rauhnacht'
 import { salz } from './salz'
 import { schloss } from './schloss'
@@ -17,6 +19,7 @@ import { stamm } from './stamm'
 import { stueberl } from './stueberl'
 import { sudhaus } from './sudhaus'
 import { wiesn } from './wiesn'
+import { zugspitze } from './zugspitze'
 
 /** How every course in game/kart/maps looks. The compiler asks for each of them. */
-export const LOOKS: Record<MapId, MapLook> = { alm, rauhnacht, muenchen, wiesn, garmisch, himmel, kasladen, sudhaus, stueberl, christkindl, brenner, schloss, salz, stamm, dungeon, flipper, flughafen }
+export const LOOKS: Record<MapId, MapLook> = { alm, rauhnacht, muenchen, wiesn, garmisch, himmel, kasladen, sudhaus, stueberl, christkindl, brenner, schloss, salz, stamm, dungeon, flipper, flughafen, hallertau, passau, zugspitze }

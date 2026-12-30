@@ -34,5 +34,6 @@ export const brenner: MapDef & { id: 'brenner' } = {
     { kind: 'wind', from: 0.13, to: 0.22, push: 5, every: 5.5 },
     { kind: 'roll', from: 0.79, to: 0.9, lats: [-4.6, 4.6, 0], v: 9, r: 1.5 },
     { kind: 'pads', spots: [{ at: 0.33, lat: 0 }, { at: 0.355, lat: 0 }, { at: 0.142, lat: -21 }, { at: 0.16, lat: -19 }, { at: 0.186, lat: -21 }, { at: 0.692, lat: 13 }, { at: 0.835, lat: 14 }] },
+    { kind: 'strike', every: 6, r: 2.4, spots: [{ at: 0.655, lat: 4 }, { at: 0.668, lat: -4 }, { at: 0.681, lat: 0 }, { at: 0.694, lat: 4.5 }] },
   ],
 }

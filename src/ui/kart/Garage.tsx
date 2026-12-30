@@ -204,6 +204,7 @@ export function Garage({ view, send, bindings, onBind }: { view: KartView; send:
             ))}
           </ul>
           <p>{t('Pick up flowers for your wreath. Each one makes you a touch faster, a full wreath of ten is worth a bonus point. You lose three when you’re hit, two when you go over the edge.')}</p>
+          <p>{t('Stay close behind someone for a good second and their slipstream pulls you along. It lasts just long enough to get past.')}</p>
         </details>
       </section>
 

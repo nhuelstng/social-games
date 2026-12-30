@@ -1,6 +1,7 @@
 // After Ludwig Thoma's porter who went to heaven, disliked the manna and kept singing.
 import * as THREE from 'three'
 import { blots } from '../grounds'
+import { bolt } from '../falling'
 import { bake, box, cone, cyl, G, GLOW, L, live, M, S, shape, slab, smooth, sph, type Spot3, TAU, tube, type V } from '../kit'
 import { aloisius, harp } from '../aloisius'
 import { C } from '../models'
@@ -101,6 +102,7 @@ export const himmel: MapLook = {
   pit: { wall: '#9aa0f0', says: 'Fallen angel!', splash: ['#ffffff', '#dbe4fb'] },
   hole: { inside: '#3a4a9c', rim: '#ffffff' },
   dust: '#fff2c4',
+  strike: { build: () => bolt('#fff6b0'), falls: false, color: '#ffe14d', says: 'Petrus kegelt!', burst: ['#fff6b0', '#ffffff', '#9fd0ff'] },
   crosser: { build: () => bake(aloisius()), voice: 'sepp', says: 'Luja! You ran over an angel' },
 
   decor(site) {

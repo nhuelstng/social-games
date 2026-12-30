@@ -20,5 +20,6 @@ export const muenchen: MapDef & { id: 'muenchen' } = {
     { kind: 'stream', at: 0.322, len: 12, push: 7 },
     { kind: 'roll', from: 0.868, to: 0.955, lats: [-5.7], v: 10, r: 1.5, l: 5.5 },
     { kind: 'pads', spots: [{ at: 0.1, lat: 3 }, { at: 0.262, lat: -4 }, { at: 0.59, lat: 0 }] },
+    { kind: 'rings', spots: [{ at: 0.431, lat: 0, up: 2.9 }] },
   ],
 }

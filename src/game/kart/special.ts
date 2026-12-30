@@ -60,7 +60,17 @@ export type Special =
   | { kind: 'bumpers'; r: number; spots: { at: number; lat: number }[] }
   /** Catapults: up at `up` m/s and forwards at `v`. */
   | { kind: 'launch'; up: number; v: number; spots: { at: number; lat: number }[] }
-export type SpecialMoment = 'seared' | 'stamped' | 'bumper' | 'launch' | 'bounce' | 'surf' | 'disc' | 'telemark' | 'cheese' | 'crunch' | 'thump' | 'pad' | 'rolled' | 'swung' | 'gust' | 'honk' | 'siren' | 'barrier' | 'rock' | 'blast' | 'boom' | 'slide' | 'train'
+  /** Walls along the road at `lats` that part it into lanes. `gaps` are shares of the stretch where you can change, `GAP` metres long. */
+  | { kind: 'rows'; from: number; to: number; lats: number[]; gaps: number[] }
+  /** Water that comes up over the main road and goes down again; only between `lat`, if given. Side roads stay dry. */
+  | { kind: 'flood'; from: number; to: number; every: number; off?: number; lat?: [number, number] }
+  /** An avalanche that comes down behind you at `v` m/s, every so often. It goes over whoever is in one of the galleries. */
+  | { kind: 'chase'; from: number; to: number; v: number; every: number; safe: [from: number, to: number][] }
+  /** Something from above hits one spot after the other, `r` metres around. A ring on the road tells where, `WARN` seconds before. */
+  | { kind: 'strike'; every: number; r: number; spots: { at: number; lat: number }[] }
+  /** Pretzels in the air, `up` metres above the road. Fly through one for a push. */
+  | { kind: 'rings'; spots: { at: number; lat: number; up: number }[] }
+export type SpecialMoment = 'flood' | 'alarm' | 'swept' | 'struck' | 'ring' | 'seared' | 'stamped' | 'bumper' | 'launch' | 'bounce' | 'surf' | 'disc' | 'telemark' | 'cheese' | 'crunch' | 'thump' | 'pad' | 'rolled' | 'swung' | 'gust' | 'honk' | 'siren' | 'barrier' | 'rock' | 'blast' | 'boom' | 'slide' | 'train'
 
 /** How much smaller than the hole a kart has to be. */
 const RIND = 0.9
@@ -189,6 +199,43 @@ export const plateOn = (track: Track, x: Of<'plates'>, s: number, lat: number): 
 }
 export const LAUNCH = { len: 5.4, w: 4 }
 
+/** Half the thickness of a wall between two lanes, and how long the gaps in it are. */
+export const ROW_W = 0.35
+export const GAP = 16
+/** The pieces between the gaps, as metres from the start of the stretch. */
+export function pieces(track: Track, x: Of<'rows'>): [number, number][] {
+  const long = (x.to - x.from) * track.len, cuts = x.gaps.map((g) => g * long)
+  return [0, ...cuts.map((c) => c + GAP / 2)].map((a, i): [number, number] => [a, i < cuts.length ? cuts[i] - GAP / 2 : long])
+}
+/** Middles of the lanes. */
+export const lanesOf = (x: Of<'rows'>) => [-HALF, ...x.lats, HALF].slice(1).map((l, i, all) => (l + (i ? all[i - 1] : -HALF)) / 2)
+
+/** How far the water is up, 0 … 1. From `AWASH` on it slows you down. */
+export const level = (x: Of<'flood'>, ms: number) => {
+  const u = share(ms, x.every, x.off)
+  return ease((u - 0.36) / 0.14) * (1 - ease((u - 0.82) / 0.14))
+}
+export const AWASH = 0.5
+/** Is this place under water? */
+export const flooded = (track: Track, s: number, lat: number, ms: number) =>
+  track.def.specials.some((x) => x.kind === 'flood' && inside(track, s, x) && (!x.lat || (lat > x.lat[0] && lat < x.lat[1])) && level(x, ms) > AWASH && !track.offMain(s, lat))
+
+/** Seconds of warning before an avalanche comes, and how many metres of it are dangerous. */
+export const RUMBLE = 2.6
+export const SNOW = 15
+/** Metres from the start of the stretch to the front of the avalanche, or null while there is none. */
+export function chaseAt(track: Track, x: Of<'chase'>, ms: number): number | null {
+  const d = share(ms, x.every) * x.every * x.v
+  return d < (x.to - x.from) * track.len + SNOW ? d : null
+}
+export const sheltered = (track: Track, x: Of<'chase'>, s: number) => x.safe.some(([from, to]) => inside(track, s, { from, to }))
+
+export const WARN = 1.4
+/** Seconds until something hits a spot. */
+export const strikeIn = (x: Of<'strike'>, i: number, ms: number) => (1 - share(ms, x.every, i / x.spots.length)) * x.every
+/** Inner size of a pretzel. */
+export const RING = 2.5
+
 const within = (track: Track, s: number, from: number, metres: number) => track.wrapS(s - from * track.len) < metres
 const inside = (track: Track, s: number, x: { from: number; to: number }) => within(track, s, x.from, (x.to - x.from) * track.len)
 
@@ -282,6 +329,7 @@ export function block(k: Kart, track: Track, to: { s: number; lat: number }, ms:
         to = { s: track.wrapS(b.at * track.len + u * r), lat: b.lat + w * r }
       }
     if (off) continue
+    if (x.kind === 'rows' && near(track, to.s, x, 4)) for (const [a, b] of pieces(track, x)) for (const lat of x.lats) to = solid(k, track, to, { s: x.from * track.len + (a + b) / 2, lat }, { l: (b - a) / 2, w: ROW_W }, 'fence', out, true)
     if (x.kind === 'jam' && !k.air && near(track, to.s, x, 6)) for (const c of jam(track, x, ms)) to = solid(k, track, to, c, JAM, 'honk', out)
     if (x.kind === 'toll') {
       const i = x.lats.indexOf(nearest(x.lats, (l) => l, to.lat))
@@ -316,12 +364,33 @@ export function block(k: Kart, track: Track, to: { s: number; lat: number }, ms:
 }
 
 const near = (track: Track, s: number, x: { from: number; to: number }, more: number) => track.wrapS(s - x.from * track.len + more) < (x.to - x.from) * track.len + more * 2
+/** Beside a long wall: like at the fence, the nose comes round and you go on along it. */
+function along(k: Kart, track: Track, to: { s: number; lat: number }, way: number, deep: number, hit: Moment, out: Moment[]) {
+  const p = track.spotAt(to.s), ahead = Math.atan2(p.tx, p.tz), off = Math.atan2(Math.sin(k.dir - k.slip - ahead), Math.cos(k.dir - k.slip - ahead))
+  // Turning left (more `dir`) leads to a smaller `lat`.
+  const into = Math.sin(off) * way * Math.sign(k.v || 1)
+  if (into > 0) {
+    if (into > 0.08) k.v *= 1 - 0.4 * into
+    if (into > 0.22 && k.v > 7) out.push(hit)
+    if (into > 0.6) k.drift = 0
+    const dir = Math.cos(off) >= 0 ? ahead : ahead + Math.PI
+    k.slip = Math.max(-1.2, Math.min(1.2, k.slip + Math.atan2(Math.sin(k.dir - dir), Math.cos(k.dir - dir))))
+    k.dir = dir
+  }
+  k.kx *= 0.3
+  k.kz *= 0.3
+  k.x -= p.tz * way * deep
+  k.z += p.tx * way * deep
+  return { s: to.s, lat: to.lat + way * deep }
+}
+
 /** Something with corners stands in the way: slide along its side, or bounce off its end. */
-function solid(k: Kart, track: Track, to: { s: number; lat: number }, c: { s: number; lat: number }, size: { l: number; w: number }, hit: Moment, out: Moment[]): { s: number; lat: number } {
+function solid(k: Kart, track: Track, to: { s: number; lat: number }, c: { s: number; lat: number }, size: { l: number; w: number }, hit: Moment, out: Moment[], long = false): { s: number; lat: number } {
   const ds = track.gapS(c.s, to.s), dl = to.lat - c.lat, deepS = size.l + 0.9 - Math.abs(ds), deepL = size.w + 0.8 - Math.abs(dl)
   if (deepS <= 0 || deepL <= 0) return to
   const way = Math.sign(dl) || 1, p = track.spotAt(to.s)
   if (deepL < Math.max(0.5, deepS)) {
+    if (long) return along(k, track, to, way, deepL, hit, out)
     // Out over a few ticks, or a car that moves over would throw you.
     const d = way * Math.min(deepL, 0.3)
     k.x -= p.tz * d
@@ -376,6 +445,25 @@ function one(x: Special, k: Kart, track: Track, ms: number, dt: number, landed: 
       out.push('seared')
       break
     }
+  if (x.kind === 'chase' && !track.offMain(k.s, k.lat)) {
+    const front = chaseAt(track, x, ms), d = track.wrapS(k.s - x.from * track.len), long = (x.to - x.from) * track.len, late = share(ms, x.every) * x.every, was = share(ms - dt * 1000, x.every) * x.every
+    if (front !== null && d < long && d < front + 1 && d > front - SNOW && height < 3 && !dazed(k) && k.star <= 0 && !sheltered(track, x, k.s)) {
+      // Rolled over and taken along a little.
+      spinOut(k, 1)
+      k.v = Math.min(Math.max(k.v, 14), 18)
+      out.push('swept')
+    }
+    if (d < long && late >= x.every - RUMBLE && was < x.every - RUMBLE) out.push('alarm')
+  }
+  if (x.kind === 'strike' && !dazed(k) && k.star <= 0 && height < 4)
+    x.spots.forEach((p, i) => {
+      if (strikeIn(x, i, ms) < strikeIn(x, i, ms - dt * 1000) || Math.hypot(track.gapS(p.at * track.len, k.s), k.lat - p.lat) > x.r) return
+      spinOut(k, 1)
+      k.v *= 0.35
+      out.push('struck')
+    })
+  if (x.kind === 'rings' && k.air && k.boost < 1 && k.spin <= 0 && x.spots.some((p) => Math.abs(track.gapS(p.at * track.len, k.s)) < 0.8 && Math.hypot(k.lat - p.lat, height + 0.8 - p.up) < RING - 0.3)) boost(k, 1.1, 1.38), out.push('ring')
+  if (x.kind === 'flood' && !k.air && k.v > 8 && flooded(track, k.s, k.lat, ms) && !flooded(track, k.s - k.v * dt * 1.5, k.lat, ms - dt * 1500)) out.push('flood')
   // Heard from further away: the lane opens, the rock goes up.
   if (x.kind === 'jam' && near(track, k.s, x, 70) && share(ms, x.every) >= 0.42 && share(ms - dt * 1000, x.every) < 0.42) out.push('siren')
   if (x.kind === 'blast' && Math.abs(track.gapS(k.s, x.at * track.len)) < 130 && !fuse(x, ms).shut && fuse(x, ms - dt * 1000).shut) out.push('boom')
@@ -480,6 +568,13 @@ export function hazards(track: Track, k: Kart, ms: number, reach: number): Dodge
       if (d > 0 && d < reach) out.push({ s: k.s + d, lat: swingAt(x, ms + (d / Math.max(10, k.v)) * 1000), w: x.r + 2 })
     }
     if (x.kind === 'bumpers') for (const b of x.spots) next(b.at * len - 1, 2, b.lat, x.r + 1.9)
+    // Those that hit about when you get there.
+    if (x.kind === 'strike')
+      x.spots.forEach((p, i) => {
+        const d = track.gapS(k.s, p.at * len), left = strikeIn(x, i, ms) - d / Math.max(10, k.v)
+        if (d > -1 && (Math.abs(left) < 0.45 || left > x.every - 0.45)) next(p.at * len - 1, 2, p.lat, x.r + 1.2)
+      })
+    if (x.kind === 'flood' && x.lat && level(x, ms + 1200) > 0.3) next(x.from * len, (x.to - x.from) * len, (x.lat[0] + x.lat[1]) / 2, (x.lat[1] - x.lat[0]) / 2 + 1)
     if (x.kind === 'train') next(x.from * len, (x.to - x.from) * len, x.lat, TRAIN_W + 1.8)
   }
   return out
@@ -491,6 +586,17 @@ export function aim(track: Track, k: Kart, lat: number, ms: number): number {
   if (track.offMain(k.s, k.lat)) return lat
   for (const x of track.def.specials)
     switch (x.kind) {
+      case 'rows': {
+        const d = gap(x.from)
+        if (d > 45 || gap(x.to) < 0) break
+        // Before the first post, the lane nearest to where they would like to be; then no more changing.
+        return nearest(lanesOf(x), (l) => l, d > 14 ? lat : k.lat)
+      }
+      case 'rings': {
+        const p = x.spots.find((p) => gap(p.at) > 0 && gap(p.at) < 45 && Math.abs(p.lat - lat) < 3)
+        if (p) return p.lat
+        break
+      }
       case 'jam': {
         const d = gap(x.from)
         if (d > 45 || gap(x.to) < -3) break
@@ -565,6 +671,15 @@ export function aim(track: Track, k: Kart, lat: number, ms: number): number {
     }
   return lat
 }
+
+/** Will the main road beside this side road be under water before they are through? */
+export const drowned = (track: Track, f: Fork, k: Kart, ms: number) =>
+  track.def.specials.some((x) => {
+    if (x.kind !== 'flood' || x.lat || x.from > f.to || x.to < f.from) return false
+    // Not only when they get there: also halfway across.
+    const v = Math.max(20, k.v), there = Math.max(0, track.gapS(k.s, x.from * track.len)) / v, across = ((x.to - x.from) * track.len) / v
+    return [0.05, 0.4, 0.75].some((u) => level(x, ms + (there + across * u) * 1000) > AWASH)
+  })
 
 /** Would a bot get through the side road, if it drove into it now? */
 export function passable(track: Track, f: Fork, k: Kart, ms: number): boolean {
