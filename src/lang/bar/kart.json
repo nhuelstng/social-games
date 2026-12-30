@@ -209,9 +209,7 @@
  "S-Bahn": "S-Bahn",
  "Very fast, once it comes. It comes late.": "Sauschnell, wenn s’kimmt. Kemma duad s’spaat.",
  "Knödel": "Knödl",
- "Rolls straight on and bounces off the fences. Hold down to throw it backwards.": "Roit gradaus und springt vo de Zäun zruck. Druckt hoitn, nachad fliagt a noch hint.",
  "Weißwurscht": "Weißwurscht",
- "Finds the next one ahead of you. Works after twelve o’clock too.": "Findt an Nächstn vor dir. Des geht aa no nochm Zwöifeleitn.",
  "Brezn": "Brezn",
  "Flies out and comes back, so it can hit twice. It returns to you once.": "Fliagt naus und kimmt wieda, ko oiso zwoamoi treffa. Oamoi kimmt s’hoam zu dir.",
  "Kuhglockn": "Kuahglockn",
@@ -221,7 +219,6 @@
  "Edelweiß": "Edelweiß",
  "Six seconds in which nothing stops you. Touch others to spin them.": "Sechs Sekundn lang hoit di nix auf. Wennst oan ostreifst, draht’s’n.",
  "A Maß": "A Maß",
- "Foam all over the screens of everyone ahead of you.": "Schaum auf’m Buidschirm, bei olle, de wo vor dir san.",
  "Blasmusi": "Blasmusi",
  "A brass band marches up to the leader and plays until they fall over.": "A Blaskapeich marschiert bis ganz noch vorn und spuit, bis dass’n umhaut.",
  "Schnupftabak": "Schmai",
@@ -409,7 +406,6 @@
  "In sandals! Up here!": "In Sandaln! Do herobn!",
  "Stay close behind someone for a good second and their slipstream pulls you along. It lasts just long enough to get past.": "Bleib a guade Sekundn knapp hinter oam, na ziagt di da Windschattn mit. Er hoit grod lang gnua zum Überhoin.",
  "Zuzlhaut": "Zuzlhaut",
- "The peeled skins of a pair of Weißwürscht. Whoever drives over one slips. Hold down to throw it ahead.": "De auszuzltn Haitl vo am Paar Weißwiascht. Wer driwafahrt, rutscht aus. Owe ziagn, nacha fliagts nach vorn.",
  "Radi-Raketn": "Radi-Raketn",
  "A radish with a fuse, only for those far behind. Flies you over everything, back to the others.": "A Radi mit Zündschnua, bloß fia de ganz hint. Fliagt di über ois drüber zruck zu de andern.",
  "sausage skin": "Wuaschthaut",
@@ -419,5 +415,11 @@
  "The further back you are, the more a box will help you.": "Je weida hint dasd bist, desto mehra huift da a Kistn.",
  "Mostly at the front": "Meistns ganz vorn",
  "Mostly in midfield": "Meistns in da Mittn",
- "Mostly at the back": "Meistns ganz hint"
+ "Mostly at the back": "Meistns ganz hint",
+ "Rolls straight on and bounces off the fences.": "Roit gradaus und springt vo de Zäun zruck.",
+ "The peeled skins of a pair of Weißwürscht. Whoever drives over one slips.": "De auszuzltn Haitl vo am Paar Weißwiascht. Wer driwafahrt, rutscht aus.",
+ "Finds the next one ahead of you, or behind you. Works after twelve o’clock too.": "Findt an Nächstn vor dir oda hinta dir. Des geht aa no nochm Zwöifeleitn.",
+ "Foam all over the screens of everyone ahead of you, or of everyone behind.": "Schaum auf’m Buidschirm, bei olle, de wo vor dir san, oda bei olle hinta dir.",
+ "goes both ways": "geht noch vorn und noch hint",
+ "These also go the other way: swipe the item button down, or hold the brake while you throw.": "De gehnga aa in de andere Richtung: an Zeig-Knopf owe wischn oda beim Schmeißn bremsn."
 }

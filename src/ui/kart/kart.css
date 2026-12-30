@@ -425,6 +425,16 @@ body:has(.kt-screen) {
   padding: 10px 0;
   cursor: pointer;
 }
+/* Two arrows, drawn: not every font has them. */
+.kt-ways {
+  display: inline-block;
+  width: 0.55em;
+  height: 0.95em;
+  margin: 0 0.25em;
+  vertical-align: -0.1em;
+  background: currentColor;
+  clip-path: polygon(50% 0, 100% 42%, 0 42%, 0 58%, 100% 58%, 50% 100%, 0 58%, 0 42%);
+}
 .kt-items h3 {
   margin: 14px 0 2px;
   font-size: 17px;

@@ -193,7 +193,7 @@ export class RaceScene {
     bake(mustard)
     const mat = new THREE.Group(), one = buildItem('filzl')
     mat.add(one)
-    this.shotModels = SHOT_TYPES.map((s) => (s === 'senf' ? mustard : s === 'filzl' ? mat : s === 'flower' ? buildFlower() : buildItem(s)))
+    this.shotModels = SHOT_TYPES.map((s) => (s === 'senf' ? mustard : s === 'filzl' ? mat : s === 'flower' ? buildFlower() : buildItem(s === 'haferl' ? 'senf' : s)))
     this.buildKarts()
     this.resize()
     // Shaders are compiled in the background; until then the loading screen stays.
@@ -466,6 +466,7 @@ export class RaceScene {
       else if (type === 'hendl') s.o.rotation.set(0, h.yaw + Math.sin(this.t * 3 + h.id * 2) * 0.8, Math.sin(this.t * 18 + h.id) * 0.15)
       else if (type === 'brezn') s.o.rotation.set(1.2, this.t * 14, 0, 'YXZ')
       else if (type === 'wurst') s.o.rotation.set(0, h.yaw + Math.PI / 2 + Math.sin(this.t * 20) * 0.3, 0)
+      else if (type === 'haferl') s.o.rotation.set(this.t * 8, h.yaw, 0, 'YXZ')
       else if (type === 'flower') s.o.rotation.y = this.t * 3
       else s.o.rotation.y = h.yaw
       if (type === 'blasmusi' && Math.random() < 0.3) this.sparks.emit(s.o.position, new THREE.Vector3((Math.random() - 0.5) * 4, 4, (Math.random() - 0.5) * 4), 0.2, 0.9, '#ffd24a', 0)

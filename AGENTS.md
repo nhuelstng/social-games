@@ -61,6 +61,7 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
     Was in einer Kiste ist, hängt vom Platz ab: `ODDS` gibt jedem Item drei Gewichte (vorn, Mitte, hinten), `drawItem` mischt dazwischen
     und zählt weit hinten nur, wer auch weit zurückliegt (`LOST`). Die Radi-Raketn (`radi`) bekommt nur, wer den Anschluss verloren hat:
     `mount` setzt `k.ride`, danach fliegt `fly()` in `physics.ts` das Kart der Straße nach, über Löcher und Abgründe weg.
+    Was in `BOTH_WAYS` steht, geht mit Bremse oder Wischen nach unten auch in die andere Richtung (`use(i, back)`).
     Driften ist auf Menschen abgestimmt: `human.ts` spielt jemanden mit Reaktionszeit und Tasten, für den sich Driften lohnen muss (Test).
     Namen ändert jeder in Garage und Menü (`rename`), Gäste melden sich bereit (`ready`, gilt je Gerät); der Host muss darauf nicht warten.
     Strecken sind Daten (`maps/*.ts`, `MapDef`); `Track` (`track.ts`) macht daraus Straße,

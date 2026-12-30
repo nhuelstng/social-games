@@ -7,7 +7,7 @@ import { decodeKart, decodeSnapshot, encodeKart, encodeSnapshot, type Snapshot }
 import { COUNTDOWN_MS, createKartRoom, localsFor, missing, reduce, STRAGGLER_MS, stragglerMs, teamPoints } from './kart'
 import { DT, flyingStart, gridKart as gridOn, type Input, type Kart, mount, type Road, spinOut, step as stepOn, TIERS, wrapA } from './physics'
 import { RaceRuntime } from './race'
-import { HostRace, PUDDLE, type RaceEvent, toNet } from './sim'
+import { HostRace, PUDDLE, type RaceEvent, SHOT_TYPES, toNet } from './sim'
 import { drive, LINES } from './badnet'
 import { humanLap } from './human'
 import { MAPS, trackOf } from './maps'
@@ -210,6 +210,59 @@ describe('items', () => {
     h.use(0, false)
     go(2, 1050)
     expect(hits(events)).toEqual([target])
+  })
+  it.each(['knoedel', 'wurst', 'brezn', 'filzl'])('%s thrown back hits the kart behind, not the one ahead', (id) => {
+    const { h, events, put, give, go } = race(3)
+    put(0, 60), put(1, 70), put(2, 45)
+    give(0, id)
+    go(0.05)
+    h.use(0, true)
+    go(2, 1050)
+    expect(hits(events)).toEqual([2])
+  })
+  it('a Brezn thrown back catches up with the thrower, however fast they are', () => {
+    for (const v of [0, 25, 38]) {
+      const { h, put, give } = race(2)
+      let s = 90, t = 1000 // no boxes for the next 200 m
+      put(0, s, 0, v), put(1, 700)
+      give(0, 'brezn')
+      h.step(t, {})
+      h.use(0, true)
+      let least = 0
+      for (let q = 0; q < 6; q += DT) {
+        put(0, (s += v * DT), 0, v)
+        h.step((t += DT * 1000), {})
+        const b = h.snapshot().shots[0]
+        if (b) least = Math.min(least, T.gapS(h.slots[0].kart.s, T.locate(b.x, b.z).s))
+        if (h.slots[0].item >= 0) break
+      }
+      expect(least).toBeLessThan(-15)
+      expect(ITEMS[h.slots[0].item]?.id, `at ${v} m/s`).toBe('brezn')
+    }
+  })
+  it('mustard thrown ahead flies as a pot and is a puddle where it lands', () => {
+    const { h, put, give, go } = race(2)
+    put(0, 40), put(1, 700)
+    give(0, 'senf')
+    go(0.05)
+    h.use(0, true)
+    go(0.3, 1050)
+    expect(h.snapshot().shots.map((x) => SHOT_TYPES[x.type])).toEqual(['haferl'])
+    go(0.6, 1350)
+    const [lies, ...more] = h.snapshot().shots
+    expect([SHOT_TYPES[lies.type], more.length]).toEqual(['senf', 0])
+    expect(T.gapS(40, T.locate(lies.x, lies.z, 60).s)).toBeGreaterThan(25)
+  })
+  it('a Maß thrown back foams those behind, the Goaßl looks behind first', () => {
+    const { h, put, give, go } = race(4)
+    put(0, 100), put(1, 20), put(2, 200), put(3, 300)
+    give(0, 'mass')
+    go(0.05)
+    h.use(0, true)
+    expect(h.slots.map((s) => s.foam > 0)).toEqual([false, true, false, false])
+    give(0, 'goassl'), give(1, 'wurst'), give(2, 'filzl')
+    h.use(0, true)
+    expect(ITEMS[h.slots[0].item].id).toBe('wurst')
   })
   it('a sausage skin spins whoever drives over it and costs three flowers', () => {
     const { h, events, put, give, go } = race(2)

@@ -1,7 +1,7 @@
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react'
 import { lang, t } from '../../lang'
 import { LOCAL_MODE } from '../../app/store'
-import { driver, ITEMS, type ItemId, itemIndex, TEAMS } from '../../game/kart/catalog'
+import { BOTH_WAYS, driver, ITEMS, type ItemId, itemIndex, TEAMS } from '../../game/kart/catalog'
 import { POINTS, teamPoints } from '../../game/kart/kart'
 import { type Happening, RaceRuntime } from '../../game/kart/race'
 import { SHOT_TYPES } from '../../game/kart/sim'
@@ -704,7 +704,12 @@ function Pane({ rect, els, race, racer, split, hud, shout, device, half, side, r
             {rollIcon && <Pic of={`item:${rollIcon}`} />}
             {hud.uses > 1 && <span className="kt-uses">{hud.uses}</span>}
             {!rollIcon && <span className="kt-empty">{t('Item')}</span>}
-            {full && <span className="kt-itemname">{t(full.name)}</span>}
+            {full && (
+              <span className="kt-itemname">
+                {t(full.name)}
+                {BOTH_WAYS.has(full.id) && <span className="kt-ways" aria-hidden />}
+              </span>
+            )}
           </button>
           <button data-act="drift" className={`kt-drift ${hud.drift >= 0 ? `t${hud.drift}` : ''}`}>
             {t('Drift')}

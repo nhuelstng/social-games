@@ -57,14 +57,14 @@ export type VehicleId = (typeof VEHICLES)[number]['id']
 
 /** Order matters: the index travels over the wire. Append only. */
 export const ITEMS = [
-  { id: 'knoedel', name: 'Knödel', note: 'Rolls straight on and bounces off the fences. Hold down to throw it backwards.' },
-  { id: 'wurst', name: 'Weißwurscht', note: 'Finds the next one ahead of you. Works after twelve o’clock too.' },
+  { id: 'knoedel', name: 'Knödel', note: 'Rolls straight on and bounces off the fences.' },
+  { id: 'wurst', name: 'Weißwurscht', note: 'Finds the next one ahead of you, or behind you. Works after twelve o’clock too.' },
   { id: 'brezn', name: 'Brezn', note: 'Flies out and comes back, so it can hit twice. It returns to you once.' },
   { id: 'glocke', name: 'Kuhglockn', note: 'One loud clang. Everyone close to you spins.' },
-  { id: 'haut', name: 'Zuzlhaut', note: 'The peeled skins of a pair of Weißwürscht. Whoever drives over one slips. Hold down to throw it ahead.' },
+  { id: 'haut', name: 'Zuzlhaut', note: 'The peeled skins of a pair of Weißwürscht. Whoever drives over one slips.' },
   { id: 'foehn', name: 'Föhn', note: 'Warm tailwind. A long boost, and a headache for everyone else.' },
   { id: 'edelweiss', name: 'Edelweiß', note: 'Six seconds in which nothing stops you. Touch others to spin them.' },
-  { id: 'mass', name: 'A Maß', note: 'Foam all over the screens of everyone ahead of you.' },
+  { id: 'mass', name: 'A Maß', note: 'Foam all over the screens of everyone ahead of you, or of everyone behind.' },
   { id: 'blasmusi', name: 'Blasmusi', note: 'A brass band marches up to the leader and plays until they fall over.' },
   { id: 'schnupf', name: 'Schnupftabak', note: 'Three pinches, three sneezes, three boosts.' },
   { id: 'filzl', name: 'Bierfilzl', note: 'Three beer mats, thrown flat and fast. They don’t bounce, so aim.' },
@@ -112,6 +112,8 @@ const ODDS: Record<ItemId, [front: number, mid: number, back: number]> = {
   radi: [0, 0, 4.5],
 }
 /** Where an item turns up most: 0 at the front, 1 in midfield, 2 at the back. */
+/** What also goes the other way when you hold down. */
+export const BOTH_WAYS: ReadonlySet<ItemId> = new Set<ItemId>(['knoedel', 'wurst', 'brezn', 'haut', 'mass', 'filzl', 'hendl', 'senf', 'goassl'])
 export const homeOf = (id: ItemId) => ODDS[id].indexOf(Math.max(...ODDS[id]))
 /** The Radi is for those who have really lost touch, metres behind the leader. */
 export const LOST = 90
