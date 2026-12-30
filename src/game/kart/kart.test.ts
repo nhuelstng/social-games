@@ -427,26 +427,25 @@ describe('items', () => {
     expect(T.progress(h.slots[0].kart) - from).toBeGreaterThan(200)
     expect(events.find((e) => e.t === 'hit')).toMatchObject({ r: 1, kind: 'radi', by: 0 })
   })
-  it('the Radi carries you round every course, road or no road, without a fall or a jump', () => {
-    for (const m of MAPS) {
-      const track = trackOf(m.id)
-      for (const steer of [-1, 0, 1])
-        for (let f = 0; f < 1; f += 0.043) {
-          const k = { ...gridKart(0), ...(({ x, y, z, tx, tz }) => ({ x, y, z, dir: Math.atan2(tx, tz) }))(track.at(f)), s: f * track.len, lat: 0, lap: 1, v: 25 }
-          mount(k, 4)
-          let secs = 0, last = { ...k }
-          for (; k.ride > 0 && secs < 12; secs += DT, last = { ...k }) {
-            expect(stepOn(k, { steer, drift: false, gas: true, brake: false }, { track, stats: VEHICLES[0].stats, flowers: 0, ms: secs * 1000 }), m.id).toEqual([])
-            expect(Math.hypot(k.x - last.x, k.z - last.z), `${m.id} at ${(k.s / track.len).toFixed(3)}`).toBeLessThan(1.3)
-          }
-          expect(secs, `${m.id} from ${f.toFixed(3)}`).toBeLessThan(9)
-          expect(k.sunk).toBe(0)
-          // And comes down on something.
-          const down: string[] = []
-          for (let q = 0; q < 0.6; q += DT) down.push(...stepOn(k, { steer: Math.max(-1, Math.min(1, 3 * wrapA(k.dir - track.along(track.wrapS(k.s + 8), k.lat)))), drift: false, gas: true, brake: false }, { track, stats: VEHICLES[0].stats, flowers: 0, ms: (secs + q) * 1000 }))
-          expect(down.filter((x) => x === 'fall' || x === 'splash'), `${m.id}, down at ${(k.s / track.len).toFixed(3)}, steering ${steer}`).toEqual([])
+  // One test per course: all in one take too long on the build server.
+  it.each(MAPS.map((m) => m.id))('the Radi carries you round %s, road or no road, without a fall or a jump', (id) => {
+    const track = trackOf(id)
+    for (const steer of [-1, 0, 1])
+      for (let f = 0; f < 1; f += 0.043) {
+        const k = { ...gridKart(0), ...(({ x, y, z, tx, tz }) => ({ x, y, z, dir: Math.atan2(tx, tz) }))(track.at(f)), s: f * track.len, lat: 0, lap: 1, v: 25 }
+        mount(k, 4)
+        let secs = 0, last = { ...k }
+        for (; k.ride > 0 && secs < 12; secs += DT, last = { ...k }) {
+          expect(stepOn(k, { steer, drift: false, gas: true, brake: false }, { track, stats: VEHICLES[0].stats, flowers: 0, ms: secs * 1000 }), id).toEqual([])
+          expect(Math.hypot(k.x - last.x, k.z - last.z), `${id} at ${(k.s / track.len).toFixed(3)}`).toBeLessThan(1.3)
         }
-    }
+        expect(secs, `${id} from ${f.toFixed(3)}`).toBeLessThan(9)
+        expect(k.sunk).toBe(0)
+        // And comes down on something.
+        const down: string[] = []
+        for (let q = 0; q < 0.6; q += DT) down.push(...stepOn(k, { steer: Math.max(-1, Math.min(1, 3 * wrapA(k.dir - track.along(track.wrapS(k.s + 8), k.lat)))), drift: false, gas: true, brake: false }, { track, stats: VEHICLES[0].stats, flowers: 0, ms: (secs + q) * 1000 }))
+        expect(down.filter((x) => x === 'fall' || x === 'splash'), `${id}, down at ${(k.s / track.len).toFixed(3)}, steering ${steer}`).toEqual([])
+      }
   })
 })
 
