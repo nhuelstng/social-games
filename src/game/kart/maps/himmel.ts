@@ -21,5 +21,7 @@ export const himmel: MapDef & { id: 'himmel' } = {
     { kind: 'float', from: 0.725, to: 0.81, g: 0.42 },
     { kind: 'wind', from: 0.36, to: 0.44, push: 5.5, every: 5 },
     { kind: 'pads', spots: [{ at: 0.066, lat: 0 }, { at: 0.142, lat: -4 }, { at: 0.142, lat: 4 }, { at: 0.672, lat: 13 }, { at: 0.87, lat: 0 }] },
+    { kind: 'rings', spots: [{ at: 0.2895, lat: -3.8, up: 4.6 }, { at: 0.2895, lat: 3.8, up: 4.6 }] },
+    { kind: 'strike', every: 6, r: 2.4, spots: [{ at: 0.6, lat: 4 }, { at: 0.615, lat: -4 }, { at: 0.63, lat: 0 }] },
   ],
 }

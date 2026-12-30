@@ -20,5 +20,6 @@ export const wiesn: MapDef & { id: 'wiesn' } = {
     { kind: 'disc', at: 0.757, r: 7.2, spin: 2 },
     { kind: 'pendulum', at: 0.3, every: 3.4, reach: 7, r: 1.7 },
     { kind: 'pads', spots: [{ at: 0.115, lat: 0 }, { at: 0.168, lat: 12 }, { at: 0.36, lat: 4 }, { at: 0.915, lat: -3 }] },
+    { kind: 'rings', spots: [{ at: 0.5027, lat: -3.8, up: 3.9 }, { at: 0.5027, lat: 3.8, up: 3.9 }] },
   ],
 }

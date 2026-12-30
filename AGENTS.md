@@ -78,15 +78,16 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
     und die Ziele (`goalsFor`) passen. Regeln: `wiesn.test.ts`.
     Was auf einer Strecke los ist, steht in `MapDef.specials` (`special.ts`). Das erste ist ihr
     Markenzeichen und kommt nur dort vor: Heuballen, Eis, Eisbachwelle, Teufelsrad, K-Punkt, Schweben,
-    Käswände, Gärbottich, Nussknacker, Faust, Stau mit Rettungsgasse, Schwanenfähre, Holzrutsche, S-Bahn, Würstelspieße (`bars`), Bumper (`bumpers`), Schleudern (`launch`). Dazu Bausteine für alle: `pads` (Schubpfeile), `roll`
-    (kommt entgegengerollt), `pendulum`, `wind`, `belt`, `toll` (Mautschranken), `blast` (Fels, der gesprengt wird), `press` (stampft auf eine Spur), `plates` (Platten, die reihum wegklappen; dazwischen fällt man). Alles rechnet in `step()` auf jedem Gerät nur
+    Käswände, Gärbottich, Nussknacker, Faust, Stau mit Rettungsgasse, Schwanenfähre, Holzrutsche, S-Bahn, Würstelspieße (`bars`), Bumper (`bumpers`), Schleudern (`launch`), Hopfengassen (`rows`), Hochwasser (`flood`), Lawine von hinten (`chase`). Dazu Bausteine für alle: `pads` (Schubpfeile), `roll`
+    (kommt entgegengerollt), `pendulum`, `wind`, `belt`, `toll` (Mautschranken), `blast` (Fels, der gesprengt wird), `press` (stampft auf eine Spur), `strike` (schlägt auf angekündigten Flecken ein: Blitz, Steine, Dachlawine), `rings` (Riesenbrezn in der Luft, geben Schub; gehören dahin, wo Karts wirklich fliegen, meist 8 m hinter die Schanze, der Test prüft es), `plates` (Platten, die reihum wegklappen; dazwischen fällt man). Alles rechnet in `step()` auf jedem Gerät nur
     aus der Rennzeit `ms`, es geht also nichts extra über die Leitung; nichts Festes darf aus dem Nichts auf der Straße stehen
     oder dort verschwinden: Rundes hüpft über den Zaun herein und hinaus, Langes und Züge kommen aus einer Tunnelrampe (`depth`, `mouth`) und
     treffen erst, wenn sie oben sind; Schranken und Fels warnen gelb. Nach Dreher oder Sturz ist man kurz sicher (`k.safe`); `aim` sagt den Bots, wo sie
     hinfahren sollen, `hazards`, was sie meiden.
     Rand und Boden: `open` = Stück ohne Zaun, wer drüberfährt, fällt; `holes` = Löcher in der Straße;
     `soft` = zähe Flecken auf der Straße; `wide` = Zaun weiter draußen, dahinter langsames Gelände (mit
-    Schub lohnt sich die Abkürzung). Fallen und Heraufholen durch den Aloisius steht in `fall.ts`
+    Schub lohnt sich die Abkürzung). Windschatten: Wer gut eine Sekunde dicht hinter jemandem fährt, wird etwas schneller (`draft` in `physics.ts`, jedes Gerät für seine Karts, der Host für die Bots).
+    Fallen und Heraufholen durch den Aloisius steht in `fall.ts`
     (`k.sunk` zählt herunter), kostet gut zwei Sekunden und zwei Blumen. Wo der Zaun steht, sagt immer
     `track.edge(s, lat)`, nie `FENCE` direkt. Boost und Edelweiß machen langsamen Boden unwirksam.
     Lange Strecken (rund 2 km): `forks` = Nebenstraße, die sich abspaltet und wieder einmündet, auf Wunsch höher oder
@@ -313,12 +314,12 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
    `ui/kart/specials.ts` das Modell, in `RaceView.tsx` Klang und Ausruf für ihren Moment). In
    `maps/index.ts` an `MAPS` anhängen.
 2. `src/ui/kart/maps/<id>.ts`: `MapLook` mit Farben, Licht, Hügeln, Seen, dem Aussehen von `soft`, `wild` (Gelände), `pit` (Abgrund),
-   bei Bedarf `hole`, `roller`, `pendulum`, `bar`, `press`, `plates`, `bumper`, `launch`, und `decor(site)`; in
+   bei Bedarf `hole`, `roller`, `pendulum`, `bar`, `press`, `plates`, `bumper`, `launch`, `rows`, `flood`, `chase`, `strike`, und `decor(site)`; in
    `LOOKS` eintragen (fehlt es, meckert `tsc`). `site` kennt `place` (ein Modell an der
    Straße), `street` (Häuserzeile, lässt aus, was nicht passt), `scatter` + `beside`/`row` (viele Kopien), `crowd`, `sign`, `tunnel`, `band`,
    `put`, `tick`. Alles in Streckenkoordinaten: `f` = Anteil der Runde, `lat` = Meter
    rechts der Mitte. `place` misst ab dem äußersten Zaun, `placeAt` von der Mitte (für Nebenstraßen und Inseln),
-   `tube` baut einen Tunnel über Haupt- oder Nebenstraße. Großes zuerst, Bewuchs zuletzt. `frost` legt Schnee auf alles,
+   `tube` baut einen Tunnel über Haupt- oder Nebenstraße. Großes zuerst, Bewuchs zuletzt. `frost` legt Schnee auf alles, `snow` erst ab einer Höhe (Schneegrenze),
    `road.paint` malt einen eigenen Belag, `road.plaza` die Kreuzung, `lakes[].dug` gräbt einem See seine Mulde, `pit.glow` lässt den Abgrund leuchten, `land.floor` einen Boden statt Wiese, `sky.ts` hat Sterne, Mond, Schneefall und Lichter.
 3. `npm test`: beide `maps.test.ts` prüfen jede Strecke in `MAPS` von selbst (Kurven weit genug,
    Bots kommen rum und fallen kaum, es gibt immer einen Weg vorbei, jede Schanze trägt, nichts steht auf der Straße, leicht genug fürs

@@ -5,7 +5,7 @@ import { launch, newMind, pace, think, type Mind } from './bot'
 import { drawItem, ITEMS, itemIndex, usesOf, vehicle, type ItemId } from './catalog'
 import { type KartNet, MAX_NEWS, MAX_SHOTS, type News, type SlotNet, type Snapshot } from './codec'
 import { guess } from './guess'
-import { boost, bump, DT, gridKart, KART_R, type Kart, MAX_FLOWERS, spinOut, step, tierOf, wrapA } from './physics'
+import { boost, bump, draft, DT, gridKart, KART_R, type Kart, MAX_FLOWERS, spinOut, step, tierOf, wrapA } from './physics'
 import { HALF, type Track } from './track'
 import type { BotLevel, Racer } from './types'
 
@@ -274,6 +274,7 @@ export class HostRace {
           const secs = bot && ms < 2000 ? launch(this.level, this.rnd) : 0
           if (secs) boost(k, secs)
         }
+        draft(k, this.slots.filter((o) => o !== q).map((o) => o.kart))
         const dry = k.sunk <= 0
         step(k, input, { track: this.track, stats: vehicle(this.racers[i].vehicle).stats, ms, flowers: q.flowers, sticky: this.sticky(k), pace: pace(bot ? this.level : 'easy', Number.isFinite(best) ? this.track.progress(k) - best : 0) })
         if (dry && k.sunk > 0) q.flowers = Math.max(0, q.flowers - 2)

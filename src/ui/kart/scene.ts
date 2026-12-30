@@ -7,7 +7,7 @@ import { PUDDLE, SHOT_TYPES } from '../../game/kart/sim'
 import { HALF, type Track } from '../../game/kart/track'
 import { Adapt, LEVELS } from './adapt'
 import { angler, ROD } from './aloisius'
-import { bake, clamp, clock, disposeTree, G, GLOW, M, S, silhouette, smooth, sph, TAU } from './kit'
+import { bake, box, clamp, clock, disposeTree, G, GLOW, live, M, S, silhouette, smooth, sph, TAU } from './kit'
 import { buildFlower, buildItem, buildKart, type KartModel, petals } from './models'
 import { panes } from './hands'
 import { LOOKS } from './maps'
@@ -79,6 +79,8 @@ interface View extends KartModel {
   hook: number
   dog: THREE.Object3D
   flame: THREE.Object3D
+  /** Lines of air rushing past in a slipstream. */
+  draft: THREE.Object3D
   stars: THREE.Object3D
   wreath: THREE.InstancedMesh
   glow: THREE.Mesh
@@ -219,6 +221,9 @@ export class RaceScene {
         const g = M(flame, new THREE.ConeGeometry(0.11, 0.7, 7), GLOW('#fff3c4'), [x, 0, -0.25], [-Math.PI / 2, 0, 0])
         g.castShadow = g.receiveShadow = false
       }
+      const draft = live(G(k.root)), air = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.55, depthWrite: false })
+      for (let q = 0; q < 8; q++) M(draft, box(0.05, 0.05, 2.6), air, [(q % 2 ? 1 : -1) * (1.15 + (q % 3) * 0.22), 0.5 + Math.floor(q / 2) * 0.5, 1.2 - (q % 4) * 1.5]).castShadow = false
+      draft.visible = false
       const stars = G(k.root, [0, 2.9, 0])
       for (let q = 0; q < 5; q++) M(stars, new THREE.OctahedronGeometry(0.16), GLOW('#ffe14d'), [Math.cos((q / 5) * TAU) * 0.75, 0, Math.sin((q / 5) * TAU) * 0.75])
       const glow = M(k.root, sph(1.75, 16, 12), new THREE.MeshBasicMaterial({ color: '#fff7d0', transparent: true, opacity: 0.32, depthWrite: false }), [0, 1.1, 0])
@@ -239,7 +244,7 @@ export class RaceScene {
       const dog = this.dog.clone()
       dog.position.set(0, 1.5, -1.25)
       k.root.add(dog)
-      return { ...k, angler: null, hook: 0, dog, parts, far, flame, stars, glow, wreath, spin: 0, roll: 0, squash: 0, wasAir: false }
+      return { ...k, angler: null, hook: 0, dog, parts, far, flame, draft, stars, glow, wreath, spin: 0, roll: 0, squash: 0, wasAir: false }
     })
   }
 
@@ -388,6 +393,8 @@ export class RaceScene {
     for (const f of k.front) f.rotation.y = -s.steer * 0.45
     k.flame.visible = s.boosting
     k.flame.scale.set(1, 1, 0.8 + Math.random() * 0.6)
+    k.draft.visible = s.tow && !s.boosting
+    k.draft.position.z = 1.5 - ((t * 9) % 3)
     k.stars.visible = s.spinning
     k.stars.rotation.y = t * 6
     k.glow.visible = s.star

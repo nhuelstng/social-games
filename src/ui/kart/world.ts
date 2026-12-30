@@ -80,8 +80,18 @@ export interface MapLook {
   bumper?: { build(r: number, i: number): THREE.Object3D; says: string }
   /** What you read on the way up, and the colours of the catapult. */
   launch?: { says: string; colors: [string, string] }
+  /** A piece of a wall between two lanes, `every` metres long along +z and about 0.7 m wide. */
+  rows?: { build(): THREE.Object3D; every: number }
+  /** Water over the road, and what you read as you drive into it. */
+  flood?: { water: string; says: string }
+  /** The avalanche: what you read as it breaks loose and once it has you, and the shelters. */
+  chase?: { warns: string; says: string; gallery: string; sign: [string, string] }
+  /** What hits the marked spots, standing on the origin. It drops from above, or is there in a flash. */
+  strike?: { build(): THREE.Object3D; falls: boolean; color: string; says: string; burst: string[] }
   /** Lays snow on every model. */
   frost?: string
+  /** A snow line: between these two heights the land and everything on it turns white. */
+  snow?: { from: number; full: number; color: string }
   banner: { front: string; back: string; bg?: string; frame?: string }
   /** What the wheels throw up. */
   dust: string
@@ -118,6 +128,7 @@ export class Site {
   put<T extends THREE.Object3D>(o: T, snow = true): T {
     bake(o)
     if (snow && this.look.frost) frost(o, this.look.frost)
+    else if (snow && this.look.snow && o.position.y > (this.look.snow.from + this.look.snow.full) / 2) frost(o, this.look.snow.color)
     const box = new THREE.Box3().setFromObject(o), b = box.getBoundingSphere(new THREE.Sphere())
     this.add(o, b.center, b.radius)
     this.taken.push({ x: b.center.x, z: b.center.z, r: Math.hypot(box.max.x - box.min.x, box.max.z - box.min.z) / 2 })
@@ -163,6 +174,19 @@ export class Site {
   }
   /** Many copies of one model at points in the world. */
   scatter(model: THREE.Object3D, spots: Spot3[], opt: Scatter & { snow?: boolean } = {}) {
+    const line = opt.snow === false || this.look.frost ? undefined : this.look.snow
+    if (line) {
+      const high = (p: Spot3) => p[1] > (line.from + line.full) / 2, up = spots.filter(high)
+      if (up.length) {
+        // The ones up there get a white coat of their own.
+        const white = bake(model).clone()
+        white.traverse((o) => (o as THREE.Mesh).isMesh && ((o as THREE.Mesh).geometry = (o as THREE.Mesh).geometry.clone()))
+        frost(white, line.color)
+        this.scatter(white, up, { ...opt, snow: false })
+        spots = spots.filter((p) => !high(p))
+      }
+      if (!spots.length) return
+    }
     bake(model)
     if (this.look.frost && opt.snow !== false) frost(model, this.look.frost)
     const size = new THREE.Box3().setFromObject(model).getBoundingSphere(new THREE.Sphere()).radius
@@ -346,7 +370,7 @@ export class Site {
   land() {
     const { track, look, detail } = this, seg = (this.seg = detail ? 150 : 110), n = seg + 1
     const pos = new Float32Array(n * n * 3), col = new Float32Array(n * n * 3), H = (this.heights = new Float32Array(n * n))
-    const [g1, g2] = look.land.stripes.map((c) => new THREE.Color(c)), { floor } = look.land, deep = new THREE.Color(look.pit.wall).multiplyScalar(0.4), dry = new THREE.Color(look.land.dry), rock = new THREE.Color(look.land.rock), c = new THREE.Color()
+    const [g1, g2] = look.land.stripes.map((c) => new THREE.Color(c)), { floor } = look.land, deep = new THREE.Color(look.pit.wall).multiplyScalar(0.4), dry = new THREE.Color(look.land.dry), rock = new THREE.Color(look.land.rock), white = new THREE.Color(look.snow?.color), c = new THREE.Color()
     // As high as the land in the middle would be.
     const banks = (look.lakes ?? []).map((l) => track.at(track.locate(l.x, l.z).s / track.len).y * 0.9 + look.hills(l.x, l.z))
     for (let j = 0, i = 0; j < n; j++)
@@ -375,7 +399,8 @@ export class Site {
         H[i] = y
         pos.set([x, y, z], i * 3)
         c.copy(Math.sin(d * 0.55) > 0 ? g1 : g2).lerp(dry, 0.35 + 0.35 * Math.sin(x * 0.043) * Math.sin(z * 0.05)) // mown stripes
-        if (y > 40) c.lerp(rock, smooth(40, 54, y))
+        if (look.snow) c.lerp(white, smooth(look.snow.from, look.snow.full, y + Math.sin(x * 0.11) * 2.5 + Math.cos(z * 0.13) * 2.5))
+        else if (y > 40) c.lerp(rock, smooth(40, 54, y))
         if (floor) c.set('#ffffff')
         // It gets darker on the way down, or snow at the bottom would look like snow next to you.
         if (pit) c.lerp(deep, 0.85 * smooth(1, Math.min(pit.deep, 12), y0 - y))

@@ -1,6 +1,7 @@
 // The A13 on the first Saturday of the holidays: toll gates, the Europabrücke, the jam, the base tunnel.
 import * as THREE from 'three'
 import { blots, strands } from '../grounds'
+import { lump } from '../falling'
 import { box, canvasTex, cone, cyl, DISPLAY, G, GLOW, L, M, S, shape, slab, smooth, sph, type Spot3, TAU, TEX, torus } from '../kit'
 import { C } from '../models'
 import { church, folk, hayBale, house, signTex, spruce } from '../props'
@@ -220,6 +221,7 @@ export const brenner: MapLook = {
   toll: { sign: ['Mautstelle Schönberg', 'Pickerl ned vergessen'], says: 'Ohne Pickerl? 120 Euro!' },
   blast: { rock: '#7f838b', says: 'Sprengts euch weg!', shut: 'Erst wird gesprengt' },
   dust: '#bdbab0',
+  strike: { build: () => lump('#8b8a90', 1.6), falls: true, color: '#ff8a2b', says: 'Steinschlag, wia bstellt', burst: ['#8b8a90', '#5f5d64'] },
   crosser: { build: () => tourist(1, true), voice: 'preiss', says: 'Scheiß Ösiland!' },
 
   decor(site) {

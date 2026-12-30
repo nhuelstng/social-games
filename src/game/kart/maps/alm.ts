@@ -21,5 +21,6 @@ export const alm: MapDef & { id: 'alm' } = {
     { kind: 'hay', at: 0.338, lats: [-4.4, 4.4], r: 2.3, up: 13 },
     { kind: 'roll', from: 0.243, to: 0.325, lats: [-4.6, 3.6], v: 9, r: 1.4 },
     { kind: 'pads', spots: [{ at: 0.915, lat: 12 }, { at: 0.57, lat: -4 }, { at: 0.19, lat: 3 }] },
+    { kind: 'rings', spots: [{ at: 0.6796, lat: -3.8, up: 3.0 }, { at: 0.6796, lat: 3.8, up: 3.0 }] },
   ],
 }

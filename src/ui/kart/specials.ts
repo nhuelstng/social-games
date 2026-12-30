@@ -1,9 +1,9 @@
 // How the special things of each course look (rules: game/kart/special.ts).
 // Moving parts follow the race time, so that what you see is what hits you.
 import * as THREE from 'three'
-import { barAt, bite, blow, boatAt, BOOTH, booths, crest, depth, fuse, gateLeft, gateUp, jam as carsOf, LAUNCH, longish, MOUTH, PAD, plateAt, PRESS, pressAt, rollers, type Special, swing, swingAt, TRAIN_W, trainAt } from '../../game/kart/special'
+import { AWASH, barAt, bite, chaseAt, blow, boatAt, BOOTH, booths, crest, depth, fuse, gateLeft, gateUp, jam as carsOf, LAUNCH, level, longish, MOUTH, PAD, pieces, plateAt, PRESS, pressAt, RING, rollers, ROW_W, RUMBLE, SNOW, type Special, strikeIn, swing, swingAt, TRAIN_W, trainAt, WARN } from '../../game/kart/special'
 import { FENCE, HALF, type Track } from '../../game/kart/track'
-import { bake, box, canvasTex, clamp, cone, cyl, G, L, live, M, rbox, rng, S, shape, slab, smooth, sph, type Spot3, TAU, TEX, tube, type V } from './kit'
+import { bake, box, canvasTex, clamp, cone, cyl, G, L, live, M, rbox, rng, S, shape, slab, smooth, sph, type Spot3, TAU, TEX, torus, tube, type V } from './kit'
 import { C } from './models'
 import { ripples } from './hazards'
 import { signTex } from './props'
@@ -732,6 +732,169 @@ function launch(site: Site, x: Extract<Special, { kind: 'launch' }>, root: THREE
   }
 }
 
+/** Rows of posts with something growing on them. Striped boards at every end show where they begin. */
+function rows(site: Site, x: Extract<Special, { kind: 'rows' }>, root: THREE.Object3D) {
+  const { track } = site, { build, every } = site.look.rows!, spots: Spot3[] = [], ends: Spot3[] = [], from = x.from * track.len
+  for (const [a, b] of pieces(track, x))
+    for (const lat of x.lats) {
+      const n = Math.max(1, Math.round((b - a) / every))
+      for (let i = 0; i < n; i++) {
+        const p = track.spotAt(from + a + ((i + 0.5) / n) * (b - a), lat)
+        spots.push([p.x, p.y, p.z, 1, Math.atan2(p.tx, p.tz) + (i % 2 ? Math.PI : 0)])
+      }
+      for (const [d, yaw] of [[a, 0], [b, Math.PI]]) {
+        const p = track.spotAt(from + d, lat)
+        ends.push([p.x, p.y, p.z, 1, Math.atan2(p.tx, p.tz) + yaw])
+      }
+    }
+  site.copies(root, build(), spots)
+  const board = G()
+  for (let i = 0; i < 5; i++) M(board, box(ROW_W * 2 + 0.35, 0.36, 0.12), i % 2 ? C.white : C.red, [0, 0.3 + i * 0.36, -0.05])
+  site.copies(root, board, ends)
+}
+
+function flood(site: Site, x: Extract<Special, { kind: 'flood' }>, root: THREE.Object3D): Moving {
+  const { track, look } = site, wet = look.flood!, [lo, hi] = x.lat ? [Math.max(-FENCE - 0.6, x.lat[0]), Math.min(FENCE + 0.6, x.lat[1])] : [-FENCE - 0.6, FENCE + 0.6]
+  const tex = canvasTex(256, 256, ripples(wet.water), [1, 1])
+  // Shallow at both ends, so that it has a shore and no edge.
+  const g = site.ribbon(lo, hi, 0, 14, x.from, x.to), y = g.getAttribute('position'), n = y.count / 2
+  for (let i = 0; i < y.count; i++) y.setY(i, y.getY(i) - smooth(0.12, 0, Math.min(Math.floor(i / 2), n - 1 - Math.floor(i / 2)) / n) * 0.4)
+  const water = live(new THREE.Mesh(g, TEX(tex, { transparent: true, opacity: 0.88 })))
+  root.add(water)
+  // Poles with a mark at the height where it slows you down, and a lamp that says what you will find.
+  const red = new THREE.MeshBasicMaterial({ color: '#ff3b30' }), green = new THREE.MeshBasicMaterial({ color: '#57e07a' }), dark = new THREE.MeshBasicMaterial({ color: '#4a3512' }), amber = new THREE.MeshBasicMaterial({ color: '#ffb52e' })
+  const fork = !x.lat && track.def.forks?.find((f) => f.from < x.from && f.to > x.to), sides = x.lat ? [Math.sign(x.lat[0] + x.lat[1])] : [-1, 1]
+  const post = (fork ? fork.from : x.from) - 8 / track.len, away = (x.from - post) * track.len / 25
+  const lamps = sides.map((s) => {
+    const p = on(track, root, post * track.len, s * (FENCE + 0.9))
+    for (let i = 0; i < 7; i++) M(p, box(0.4, 0.6, 0.2), i % 2 ? C.blue : C.white, [0, 0.3 + i * 0.6, 0])
+    M(p, box(1.1, 1.1, 0.3), C.black, [0, 4.7, 0])
+    const m = live(new THREE.Mesh(sph(0.38, 12, 8), green))
+    m.position.set(0, 4.7, -0.2)
+    p.add(m)
+    return m
+  })
+  for (let f = x.from + 0.1 * (x.to - x.from); f < x.to; f += 22 / track.len)
+    for (const s of sides) {
+      const p = on(track, root, f * track.len, s * (FENCE - 0.35))
+      for (let i = 0; i < 4; i++) M(p, cyl(0.09, 0.09, 0.4, 6), i % 2 ? C.red : C.white, [0, 0.2 + i * 0.4, 0])
+    }
+  return (ms, t) => {
+    const l = level(x, Math.max(0, ms)), at = Math.max(0, ms) + away * 1000, then = level(x, at), later = level(x, at + ((x.to - x.from) * track.len * 0.7) / 0.025)
+    water.visible = l > 0.01
+    water.position.y = -0.3 + l * 0.72 + Math.sin(t * 1.7) * 0.015 * l
+    tex.offset.set(Math.sin(t * 0.4) * 0.04, -t * 0.09)
+    for (const m of lamps) m.material = then > AWASH ? red : later > AWASH ? (t % 0.8 < 0.4 ? amber : dark) : green
+  }
+}
+
+/** Snow that comes down the road behind you: big lumps tumbling in front, powder above and behind. */
+function chase(site: Site, x: Extract<Special, { kind: 'chase' }>, root: THREE.Object3D): Moving {
+  const { track } = site, from = x.from * track.len, long = (x.to - x.from) * track.len, r = rng(31), n = 34, m = site.many(54), o = new THREE.Object3D()
+  const lump = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), L('#f4f8ff'), n), powder = new THREE.InstancedMesh(sph(1, 9, 7), new THREE.MeshLambertMaterial({ color: '#eef4fc', emissive: '#8f9fb5', emissiveIntensity: 0.7, transparent: true, opacity: 0.86 }), m)
+  for (const im of [lump, powder]) (im.frustumCulled = false), root.add(im)
+  lump.castShadow = true
+  const bits = Array.from({ length: n + m }, (_, i) => ({ d: i < n ? -r() * 9 - 1 : -r() * (SNOW + 6) - 1, lat: (r() * 2 - 1) * (HALF + 1.5), size: i < n ? 0.9 + r() * 1.5 : 1.8 + r() * 2.6, up: i < n ? r() * 1.4 : 0.8 + r() * 3.6, ph: r() * 6 }))
+  // Galleries: a roof on posts, open to the valley, with snow lying on it.
+  const wall = S(site.look.chase!.gallery), snow = S('#f7fbff')
+  for (const [a, b] of x.safe) {
+    const len = (b - a) * track.len, k = Math.max(2, Math.round(len / 5))
+    for (let i = 0; i <= k; i++) {
+      const g = on(track, root, (a + ((b - a) * i) / k) * track.len)
+      for (const s of [-1, 1]) M(g, box(0.8, 7.4, 0.8), wall, [s * (FENCE + 1), 3.6, 0])
+      M(g, box(FENCE * 2 + 3, 0.7, 0.9), wall, [0, 7.1, 0])
+      if (i === k) continue
+      const q = on(track, root, (a + ((b - a) * (i + 0.5)) / k) * track.len)
+      M(q, box(FENCE * 2 + 4, 0.35, len / k + 1.2), wall, [0, 7.6, 0])
+      M(q, box(FENCE * 2 + 3.4, 0.7, len / k + 0.9), snow, [0, 8.05, 0])
+    }
+    const g = on(track, root, a * track.len, 0, 0)
+    M(g, box(9.4, 1.9, 0.2), C.dark, [0, 8.4, -0.75])
+    M(g, new THREE.PlaneGeometry(9, 1.6), TEX(signTex(...site.look.chase!.sign, '#17417f', 1024, 182)), [0, 8.4, -0.87], [0, Math.PI, 0])
+  }
+  // Lamps along the stretch that flash while it is coming.
+  const off = new THREE.MeshBasicMaterial({ color: '#4a1512' }), hot = new THREE.MeshBasicMaterial({ color: '#ff3b30' }), lamps: THREE.Mesh[] = []
+  for (let f = x.from; f < x.to; f += 45 / track.len)
+    for (const s of [-1, 1]) {
+      const g = on(track, root, f * track.len, s * (FENCE + 0.8))
+      M(g, cyl(0.1, 0.12, 3.4, 6), C.iron, [0, 1.7, 0])
+      const l = live(new THREE.Mesh(sph(0.36, 10, 8), off))
+      l.position.y = 3.6
+      g.add(l)
+      lamps.push(l)
+    }
+  const shelter = (s: number) => x.safe.some(([a, b]) => track.wrapS(s - a * track.len + 2) < (b - a) * track.len + 4)
+  return (at, t) => {
+    const ms = Math.max(0, at), front = chaseAt(track, x, ms), left = x.every - ((ms / 1000) % x.every), blink = (front !== null || left < RUMBLE) && t % 0.5 < 0.25
+    for (const l of lamps) l.material = blink ? hot : off
+    lump.visible = powder.visible = front !== null
+    if (front === null) return
+    // It swells as it starts and settles at the end.
+    const grow = smooth(0, 25, front) * smooth(long + SNOW, long - 5, front)
+    bits.forEach((b, i) => {
+      const s = from + Math.max(0, Math.min(long, front + b.d)), p = track.spotAt(s, b.lat), roll = t * 5 + b.ph, hop = Math.abs(Math.sin(roll * 0.8)) * 0.9
+      o.position.set(p.x, p.y + (shelter(s) ? 8.4 : 0) + b.up * grow + hop, p.z)
+      o.rotation.set(roll, b.ph, 0)
+      o.scale.setScalar(Math.max(0.01, b.size * grow * (i < n ? 1 : 1 + Math.sin(roll) * 0.12)))
+      o.updateMatrix()
+      i < n ? lump.setMatrixAt(i, o.matrix) : powder.setMatrixAt(i - n, o.matrix)
+    })
+    lump.instanceMatrix.needsUpdate = powder.instanceMatrix.needsUpdate = true
+  }
+}
+
+/** A ring that closes in on the spot, and then whatever comes down there. */
+function strike(site: Site, x: Extract<Special, { kind: 'strike' }>, root: THREE.Object3D): Moving {
+  const { build, color, falls } = site.look.strike!
+  const parts = x.spots.map((p) => {
+    const g = on(site.track, root, p.at * site.track.len, p.lat, 0.1), paint = new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false })
+    M(g, new THREE.RingGeometry(x.r - 0.28, x.r, 36), paint, [0, 0, 0], [-Math.PI / 2, 0, 0]).castShadow = false
+    const shut = live(G(g, [0, 0.03, 0])), o = live(G(g)), flash = live(new THREE.Mesh(sph(1, 14, 10), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, depthWrite: false })))
+    M(shut, new THREE.CircleGeometry(x.r - 0.3, 32), paint, [0, 0, 0], [-Math.PI / 2, 0, 0]).castShadow = false
+    o.add(live(bake(build())))
+    g.add(flash)
+    return { shut, paint, o, flash }
+  })
+  return (at) => parts.forEach(({ shut, paint, o, flash }, i) => {
+    const left = strikeIn(x, i, Math.max(0, at)), since = at < 0 ? 99 : x.every - left, soon = left < WARN ? 1 - left / WARN : 0
+    paint.opacity = soon ? 0.35 + soon * 0.45 : 0.16
+    shut.visible = soon > 0
+    shut.scale.setScalar(Math.max(0.01, soon))
+    const lies = falls ? 0.9 : 0.24
+    o.visible = since < lies || (falls && left < 0.4)
+    o.position.y = since < lies ? 0 : (left / 0.4) * 16
+    o.scale.setScalar(falls && since < lies ? Math.max(0.01, 1 - (since / lies) ** 3) : 1)
+    flash.visible = since < 0.3
+    flash.scale.setScalar(1 + since * 14)
+    flash.material.opacity = Math.max(0, 0.85 - since * 2.8)
+  })
+}
+
+/** Pretzels big enough to fly through, each on three balloons. */
+function rings(site: Site, x: Extract<Special, { kind: 'rings' }>, root: THREE.Object3D): Moving {
+  const model = G(), dough = S('#a2571d'), light = S('#d08a45'), r = rng(12), R = RING + 0.25
+  M(model, torus(R, 0.36, 9, 40), dough)
+  // The knot at the bottom, out of the way.
+  for (const s of [-1, 1]) M(model, tube([[s * R * 0.72, -R * 0.68, 0.1], [s * 0.7, -R * 0.62, 0.3 * s], [-s * 0.5, -R * 0.86, 0.34], [-s * 1.25, -R * 1.13, 0.2]], 0.27, 18), dough)
+  M(model, torus(R, 0.3, 6, 14, 1.5), light, [0, 0.02, -0.12], [0, 0, 0.82])
+  for (let i = 0; i < 40; i++) {
+    const a = r() * TAU, q = R + (r() - 0.5) * 0.4
+    M(model, box(0.12, 0.12, 0.12), C.white, [Math.cos(a) * q, Math.sin(a) * q, (i % 2 ? 1 : -1) * 0.33], [r() * 3, r() * 3, 0])
+  }
+  for (const [i, c] of [C.blue, C.white, C.blue].entries()) {
+    const bx = (i - 1) * 1.5, by = R + 2.6 + (i === 1 ? 0.7 : 0)
+    M(model, sph(0.85, 12, 9), c, [bx, by, 0], [0, 0, 0], [1, 1.15, 1])
+    M(model, tube([[bx, by - 0.9, 0], [bx * 0.6, R + 0.8, 0], [bx * 0.35, R, 0]], 0.03, 6), C.dark)
+  }
+  bake(model)
+  const all = x.spots.map((p) => {
+    const o = live(G(on(site.track, root, p.at * site.track.len, p.lat), [0, p.up, 0]))
+    o.add(live(model.clone()))
+    return o
+  })
+  return (_, t) => all.forEach((o, i) => (o.position.y = x.spots[i].up + Math.sin(t * 1.6 + i) * 0.1, (o.rotation.z = Math.sin(t * 1.1 + i * 2) * 0.05)))
+}
+
 function one(site: Site, x: Special, root: THREE.Object3D): Moving | void {
   switch (x.kind) {
     case 'hay':
@@ -786,6 +949,16 @@ function one(site: Site, x: Special, root: THREE.Object3D): Moving | void {
       return bumpers(site, x, root)
     case 'launch':
       return launch(site, x, root)
+    case 'rows':
+      return rows(site, x, root)
+    case 'flood':
+      return flood(site, x, root)
+    case 'chase':
+      return chase(site, x, root)
+    case 'strike':
+      return strike(site, x, root)
+    case 'rings':
+      return rings(site, x, root)
   }
 }
 export function buildSpecials(site: Site, root: THREE.Object3D): Moving {

@@ -21,5 +21,6 @@ export const christkindl: MapDef & { id: 'christkindl' } = {
     { kind: 'pendulum', at: 0.312, every: 3.6, reach: 7, r: 1.7 },
     { kind: 'roll', from: 0.195, to: 0.28, lats: [4.6, -4.6], v: 8, r: 1.5 },
     { kind: 'pads', spots: [{ at: 0.08, lat: 0 }, { at: 0.658, lat: 11.5 }, { at: 0.925, lat: 3 }] },
+    { kind: 'strike', every: 5, r: 2.4, spots: [{ at: 0.02, lat: -4 }, { at: 0.035, lat: 4 }, { at: 0.05, lat: 0 }] },
   ],
 }

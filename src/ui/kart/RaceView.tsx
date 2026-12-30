@@ -266,7 +266,7 @@ export function RaceView({ session, view, race, bindings, onMenu }: { session: S
             } else {
               // What only this course has.
               const { pit, soft } = look
-              const fx: Record<SpecialMoment | FallMoment | 'slow', () => void> = {
+              const fx: Record<SpecialMoment | FallMoment | 'slow' | 'tow', () => void> = {
                 slow: () => (sound.squelch(), ctl.rumble(30, 0.4), scene?.burst(mine, [soft.dust], 8)),
                 fall: () => (sound.fall(), ctl.rumble(60), say(n, t(pit.says))),
                 splash: () => (sound.splash(), ctl.rumble(90, 0.8), scene?.burst(mine, pit.splash, 30)),
@@ -301,6 +301,12 @@ export function RaceView({ session, view, race, bindings, onMenu }: { session: S
                   tookOff[n] = rt.drivers[n].kart.s
                   say(n, cry(look.launch?.says))
                 },
+                tow: () => (sound.whoosh(false, 0.6), say(n, t('Slipstream!'))),
+                flood: () => (sound.splash(), ctl.rumble(60, 0.6), scene?.burst(mine, ['#ffffff', look.flood!.water], 26), say(n, cry(look.flood?.says))),
+                alarm: () => (sound.boom(), ctl.rumble(150, 0.5), scene?.kick(0.4, n), say(n, cry(look.chase?.warns), true)),
+                swept: () => (sound.boom(), sound.squelch(), ctl.rumble(200, 1), scene?.kick(1.2, n), scene?.burst(mine, ['#ffffff', '#dfe9f6'], 40), say(n, cry(look.chase?.says))),
+                struck: () => (sound.boom(), sound.crack(), ctl.rumble(180, 1), scene?.kick(1.1, n), scene?.burst(mine, look.strike!.burst, 26), say(n, cry(look.strike?.says))),
+                ring: () => (sound.bell(3), sound.whoosh(), ctl.rumble(30, 0.4), scene?.burst(mine, ['#a2571d', '#ffffff', '#e0b040'], 18), say(n, t('Straight through the Brezn!'))),
                 thump: () => (sound.crack(), ctl.rumble(120, 1), scene?.kick(1, n), say(n, t('Trumpf!'))),
               }
               fx[h.m]()

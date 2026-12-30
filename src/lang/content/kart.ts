@@ -15,6 +15,6 @@ export const texts: string[] = [
   ...Object.values(HIT_BY), ...COUNT,
   // What is shouted at you on the way.
   ...Object.values(LOOKS).flatMap((l) =>
-    [l.pit.says, l.roller?.says, l.pendulum?.says, l.jam?.opens, l.jam?.says, l.toll?.says, l.blast?.says, l.blast?.shut, l.train?.says, l.bar?.says, l.press?.says, l.bumper?.says, l.launch?.says, l.crosser.says].filter((x) => x !== undefined),
+    [l.pit.says, l.roller?.says, l.pendulum?.says, l.jam?.opens, l.jam?.says, l.toll?.says, l.blast?.says, l.blast?.shut, l.train?.says, l.bar?.says, l.press?.says, l.bumper?.says, l.launch?.says, l.flood?.says, l.chase?.warns, l.chase?.says, l.strike?.says, l.crosser.says].filter((x) => x !== undefined),
   ),
 ]

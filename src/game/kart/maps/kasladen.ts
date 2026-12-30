@@ -30,5 +30,6 @@ export const kasladen: MapDef & { id: 'kasladen' } = {
     },
     { kind: 'roll', from: 0.175, to: 0.262, lats: [-4.8, 0.4, 4.8], v: 9, r: 1.5 },
     { kind: 'pads', spots: [{ at: 0.075, lat: 3 }, { at: 0.284, lat: 0 }, { at: 0.657, lat: -11 }, { at: 0.93, lat: 0 }] },
+    { kind: 'rings', spots: [{ at: 0.829, lat: -3.8, up: 3.9 }, { at: 0.829, lat: 3.8, up: 3.9 }] },
   ],
 }

@@ -1,6 +1,7 @@
 // Nuremberg in Advent: the little town of cloth and wood under the castle.
 import * as THREE from 'three'
 import { blots, wheel } from '../grounds'
+import { lump } from '../falling'
 import { bake, box, cone, cyl, G, GLOW, L, lathe, live, M, S, shape, slab, smooth, sph, type Spot3, TAU, TEX, torus, tube } from '../kit'
 import { C } from '../models'
 import { folk, LIT, signTex, snowman, spruce } from '../props'
@@ -241,6 +242,7 @@ export const christkindl: MapLook = {
   roller: { build: lebkuchen, says: 'Elisenlebkuchen, a whole one' },
   pendulum: { build: bauble, says: 'Kling, Glöckchen' },
   dust: '#f4f7ff',
+  strike: { build: () => lump('#f4f8ff', 1.7), falls: true, color: '#5fa9e4', says: 'Dachlawine!', burst: ['#ffffff', '#dfe9f6'] },
   crosser: { build: () => bake(zwetschgenmann()), voice: 'kramperl', says: 'You flattened a prune man' },
 
   decor(site) {

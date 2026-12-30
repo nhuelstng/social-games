@@ -1,6 +1,6 @@
 import type { Input, Kart } from './physics'
 import { tierOf, wrapA } from './physics'
-import { aim, type Dodge, hazards, passable } from './special'
+import { aim, type Dodge, drowned, hazards, passable } from './special'
 import type { Fork, Track } from './track'
 import type { BotLevel } from './types'
 
@@ -44,8 +44,9 @@ export function think(track: Track, k: Kart, m: Mind, ms: number, level: BotLeve
     const roll = forks.length ? rnd() : 1
     let sum = 0
     const pick = forks.find((f) => roll < (sum += f.bots ?? 0.4))
-    m.leave = !!pick && passable(track, pick, k, ms)
-    m.fork = pick ?? forks[0]
+    const dry = pick ?? forks.find((f) => drowned(track, f, k, ms))
+    m.leave = !!dry && passable(track, dry, k, ms)
+    m.fork = dry ?? forks[0]
   }
   const fork = m.fork
   // The middle of the road ahead, and how far from it there is room.
