@@ -209,9 +209,7 @@
  "S-Bahn": "S-Bahn",
  "Very fast, once it comes. It comes late.": "Sehr schnell, wenn sie kommt. Sie kommt spät.",
  "Knödel": "Knödel",
- "Rolls straight on and bounces off the fences. Hold down to throw it backwards.": "Rollt geradeaus und prallt von den Zäunen ab. Gedrückt halten, um ihn nach hinten zu werfen.",
  "Weißwurscht": "Weißwurscht",
- "Finds the next one ahead of you. Works after twelve o’clock too.": "Findet das nächste Kart vor dir. Wirkt auch nach zwölf Uhr noch.",
  "Brezn": "Brezn",
  "Flies out and comes back, so it can hit twice. It returns to you once.": "Fliegt raus und kommt zurück, kann also zweimal treffen. Einmal kehrt sie zu dir heim.",
  "Kuhglockn": "Kuhglockn",
@@ -221,7 +219,6 @@
  "Edelweiß": "Edelweiß",
  "Six seconds in which nothing stops you. Touch others to spin them.": "Sechs Sekunden lang hält dich nichts auf. Wen du berührst, den dreht es.",
  "A Maß": "A Maß",
- "Foam all over the screens of everyone ahead of you.": "Schaum auf den Bildschirmen von allen, die vor dir sind.",
  "Blasmusi": "Blasmusi",
  "A brass band marches up to the leader and plays until they fall over.": "Eine Blaskapelle marschiert nach ganz vorn und spielt, bis dort jemand umfällt.",
  "Schnupftabak": "Schnupftabak",
@@ -409,7 +406,6 @@
  "In sandals! Up here!": "In Sandalen! Hier oben!",
  "Stay close behind someone for a good second and their slipstream pulls you along. It lasts just long enough to get past.": "Bleib gut eine Sekunde dicht hinter jemandem, dann zieht dich der Windschatten mit. Er hält gerade lang genug zum Überholen.",
  "Zuzlhaut": "Zuzlhaut",
- "The peeled skins of a pair of Weißwürscht. Whoever drives over one slips. Hold down to throw it ahead.": "Die ausgezuzelten Häute von einem Paar Weißwürsten. Wer drüberfährt, rutscht aus. Nach unten ziehen, um sie nach vorn zu werfen.",
  "Radi-Raketn": "Radi-Rakete",
  "A radish with a fuse, only for those far behind. Flies you over everything, back to the others.": "Ein Rettich mit Zündschnur, nur für die ganz hinten. Fliegt dich über alles hinweg zurück zu den anderen.",
  "sausage skin": "Wursthaut",
@@ -419,5 +415,11 @@
  "The further back you are, the more a box will help you.": "Je weiter hinten du bist, desto mehr hilft dir eine Kiste.",
  "Mostly at the front": "Meistens ganz vorn",
  "Mostly in midfield": "Meistens im Mittelfeld",
- "Mostly at the back": "Meistens ganz hinten"
+ "Mostly at the back": "Meistens ganz hinten",
+ "Rolls straight on and bounces off the fences.": "Rollt geradeaus und prallt von den Zäunen ab.",
+ "The peeled skins of a pair of Weißwürscht. Whoever drives over one slips.": "Die ausgezuzelten Häute von einem Paar Weißwürsten. Wer drüberfährt, rutscht aus.",
+ "Finds the next one ahead of you, or behind you. Works after twelve o’clock too.": "Findet das nächste Kart vor dir oder hinter dir. Wirkt auch nach zwölf Uhr noch.",
+ "Foam all over the screens of everyone ahead of you, or of everyone behind.": "Schaum auf den Bildschirmen von allen, die vor dir sind, oder von allen hinter dir.",
+ "goes both ways": "geht in beide Richtungen",
+ "These also go the other way: swipe the item button down, or hold the brake while you throw.": "Diese gehen auch in die andere Richtung: den Item-Knopf nach unten wischen oder beim Werfen bremsen."
 }

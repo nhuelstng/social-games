@@ -23,9 +23,11 @@ export type RaceEvent =
 export type RaceRequest = { t: 'use'; n: number; r: number; back: boolean; tap: number }
 
 /** Wire numbers of things on the road. Append only. */
-export const SHOT_TYPES = ['knoedel', 'wurst', 'brezn', 'haut', 'blasmusi', 'flower', 'filzl', 'hendl', 'senf'] as const
+export const SHOT_TYPES = ['knoedel', 'wurst', 'brezn', 'haut', 'blasmusi', 'flower', 'filzl', 'hendl', 'senf', 'haferl'] as const
 /** Metres around the middle of a mustard puddle. */
 export const PUDDLE = 3.4
+/** What nobody is near enough to for a bot to throw it forward goes backwards, if somebody is there. */
+const BACKWARDS: ReadonlySet<ItemId> = new Set<ItemId>(['knoedel', 'wurst', 'brezn', 'mass', 'filzl', 'hendl'])
 /** Seconds a dachshund stays. */
 const GUARD_S = 25
 export type ShotType = (typeof SHOT_TYPES)[number]
@@ -40,7 +42,9 @@ interface Shot {
   vz: number
   s: number
   lat: number
-  /** Metres flown out, for the Brezn; still to fly, for a skin thrown ahead. */
+  /** 1 = thrown ahead, -1 = thrown back. */
+  way: 1 | -1
+  /** Metres flown out, for the Brezn; still to fly, for a skin or a pot of mustard thrown ahead. */
   out: number
   age: number
   life: number
@@ -358,7 +362,7 @@ export class HostRace {
   private spawn(type: ShotType, by: number, s: number, lat: number, more: Partial<Shot> = {}): Shot {
     lat = this.onRoad(s, lat)
     const p = this.track.spotAt(s, lat)
-    const h: Shot = { id: (this.ids = (this.ids + 1) & 255), type, by, x: p.x, y: p.y, z: p.z, vx: 0, vz: 0, s: this.track.wrapS(s), lat, out: 0, age: 0, life: 10, returning: false, hit: [], again: false, fell: 0, ...more }
+    const h: Shot = { id: (this.ids = (this.ids + 1) & 255), type, by, x: p.x, y: p.y, z: p.z, vx: 0, vz: 0, s: this.track.wrapS(s), lat, way: 1, out: 0, age: 0, life: 10, returning: false, hit: [], again: false, fell: 0, ...more }
     this.shots.push(h)
     if (this.shots.length > MAX_SHOTS) this.shots.splice(this.shots.findIndex((x) => x.type === 'flower' || x.type === 'haut'), 1)
     return h
@@ -371,8 +375,11 @@ export class HostRace {
     if (id === 'glocke' && !others.some((g) => Math.abs(g) < 10)) return
     if ((id === 'foehn' || id === 'schnupf') && Math.abs(this.track.spotAt(k.s + 15).k) > 0.03) return
     if (id === 'hakl' && !others.some((g) => g > 4 && g < HAKL)) return
-    if ((id === 'wurst' || id === 'mass') && !ahead.some((j) => this.prey(j, i))) return void (this.slots[i].item = -1)
-    this.use(i, id === 'knoedel' && !others.some((g) => g > 2 && g < 40))
+    // The Weißwurscht finds anybody ahead, the rest needs somebody close.
+    const front = id === 'wurst' || id === 'mass' ? ahead.some((j) => this.prey(j, i)) : others.some((g) => g > 2 && g < 40)
+    const back = !front && BACKWARDS.has(id) && (id === 'knoedel' || others.some((g) => g < -2 && g > -60))
+    if ((id === 'wurst' || id === 'mass') && !front && !back) return void (this.slots[i].item = -1)
+    this.use(i, back)
     this.slots[i].mind.useAt = this.ms + 700 + this.rnd() * 1500
   }
 
@@ -380,7 +387,7 @@ export class HostRace {
     const q = this.slots[i]
     if (!q || q.item < 0 || q.kart.spin > 0.3 || q.kart.sunk > 0 || q.ride > 0) return
     const id = ITEMS[q.item].id, k = q.kart
-    if (id === 'goassl') return this.snatch(i)
+    if (id === 'goassl') return this.snatch(i, back)
     if (--q.uses <= 0) q.item = -1
     this.tell({ t: 'use', r: i, item: id })
     const face = back ? k.dir + Math.PI : k.dir
@@ -395,7 +402,7 @@ export class HostRace {
       }
       case 'wurst':
       case 'brezn':
-        this.spawn(id, i, k.s + 2.5, k.lat, { life: id === 'wurst' ? 9 : 5, again: id === 'brezn' && q.caught })
+        this.spawn(id, i, k.s + (back ? -2.5 : 2.5), k.lat, { way: back ? -1 : 1, life: id === 'wurst' ? 9 : 7, again: id === 'brezn' && q.caught })
         q.caught = false
         break
       case 'filzl': {
@@ -407,7 +414,9 @@ export class HostRace {
         for (const n of [-1, 0, 1]) this.spawn('hendl', i, back ? k.s - 5 : k.s + 7 + Math.abs(n) * 2, k.lat + n * 3, { life: 20 + n, out: n })
         break
       case 'senf':
-        this.spawn('senf', i, k.s - 5.5, k.lat, { life: 32 })
+        // Ahead the whole pot flies, and breaks where it lands.
+        if (back) this.spawn('haferl', i, k.s + 3, k.lat, { life: 5, out: THROW })
+        else this.spawn('senf', i, k.s - 5.5, k.lat, { life: 32 })
         break
       case 'dackel':
         q.guard = GUARD_S
@@ -435,7 +444,7 @@ export class HostRace {
         break
       case 'mass': {
         const me = order.indexOf(i)
-        order.slice(0, me).forEach((j) => this.slots[j].star <= 0 && !this.mates(j, i) && (this.slots[j].foam = 5.5))
+        ;(back ? order.slice(me + 1) : order.slice(0, me)).forEach((j) => this.slots[j].star <= 0 && !this.mates(j, i) && (this.slots[j].foam = 5.5))
         break
       }
       case 'foehn':
@@ -457,10 +466,11 @@ export class HostRace {
     this.tell({ t: 'pull', r, by: i })
   }
 
-  /** The whip looks ahead first, then behind. */
-  private snatch(i: number) {
+  /** The whip looks ahead first, then behind, or the other way round. */
+  private snatch(i: number, back: boolean) {
     const q = this.slots[i], order = this.order(), me = order.indexOf(i)
-    const r = [...order.slice(0, me).reverse(), ...order.slice(me + 1)].find((j) => !this.mates(j, i) && this.slots[j].item >= 0 && ITEMS[this.slots[j].item].id !== 'goassl') ?? -1
+    const front = order.slice(0, me).reverse(), rear = order.slice(me + 1)
+    const r = (back ? [...rear, ...front] : [...front, ...rear]).find((j) => !this.mates(j, i) && this.slots[j].item >= 0 && ITEMS[this.slots[j].item].id !== 'goassl') ?? -1
     this.tell({ t: 'snatch', r, by: i, item: r < 0 ? 'goassl' : ITEMS[this.slots[r].item].id })
     if (r < 0) return
     const o = this.slots[r]
@@ -498,7 +508,7 @@ export class HostRace {
         }
         h.s = at.s
         h.lat = at.lat
-      } else if (h.type === 'haut' && h.out > 0) {
+      } else if ((h.type === 'haut' || h.type === 'haferl') && h.out > 0) {
         h.s = this.track.wrapS(h.s + 42 * DT)
         h.out -= 42 * DT
         h.lat = this.onRoad(h.s, h.lat)
@@ -508,9 +518,10 @@ export class HostRace {
         h.lat = this.onRoad(h.s, h.lat + Math.sin(h.age * 1.3 + h.out * 2.1) * 5 * DT, 1)
       } else if (h.type === 'wurst' || h.type === 'blasmusi') {
         const chain = order.filter((r) => r !== h.by && this.prey(r, h.by))
-        const target = h.type === 'blasmusi' ? leader(h) : (chain.filter((r) => this.track.gapS(h.s, this.slots[r].kart.s) > -1.5).sort((a, b) => this.track.gapS(h.s, this.slots[a].kart.s) - this.track.gapS(h.s, this.slots[b].kart.s))[0] ?? -1)
-        const v = h.type === 'blasmusi' ? 52 : 42
-        const gap = target >= 0 ? this.track.gapS(h.s, this.slots[target].kart.s) : 99
+        const target = h.type === 'blasmusi' ? leader(h) : (chain.map((r) => ({ r, d: this.track.gapS(h.s, this.slots[r].kart.s) * h.way })).filter((x) => x.d > -1.5).sort((a, b) => a.d - b.d)[0]?.r ?? -1)
+        // Those behind come towards it by themselves.
+        const v = h.type === 'blasmusi' ? 52 : h.way > 0 ? 42 : -18
+        const gap = target >= 0 ? this.track.gapS(h.s, this.slots[target].kart.s) * h.way : 99
         // The band slows down behind the leader so they can enjoy it for a moment.
         h.s = this.track.wrapS(h.s + (h.type === 'blasmusi' && gap > 0 && gap < 24 ? 32 : v) * DT)
         const b = this.track.laneAt(h.s, h.lat).branch, want = target >= 0 && gap < 45 ? this.slots[target].kart.lat : b ? b.mid * b.fork.side : 0
@@ -518,14 +529,16 @@ export class HostRace {
       } else if (h.type === 'brezn') {
         const o = this.slots[h.by].kart
         if (!h.returning) {
-          h.out += 46 * DT
-          h.s = this.track.wrapS(h.s + 46 * DT)
+          const v = h.way > 0 ? 46 : 16
+          h.out += v * DT
+          h.s = this.track.wrapS(h.s + v * h.way * DT)
           h.lat = this.onRoad(h.s, h.lat + Math.cos(h.age * 5) * 6 * DT)
-          if (h.out > 42) (h.returning = true), (h.hit = [])
+          if (h.out > (h.way > 0 ? 42 : 20)) (h.returning = true), (h.hit = [])
         } else {
-          h.s = this.track.wrapS(h.s - 8 * DT)
+          // From behind it has to catch up with whoever threw it.
+          h.s = this.track.wrapS(h.s + (h.way > 0 ? -8 : Math.max(40, o.v + 24)) * DT)
           h.lat += Math.max(-12 * DT, Math.min(12 * DT, o.lat - h.lat))
-          if (this.track.gapS(o.s, h.s) < 2.5) {
+          if (this.track.gapS(o.s, h.s) * h.way < 2.5) {
             h.life = 0
             const q = this.slots[h.by]
             if (!h.again && Math.abs(o.lat - h.lat) < 3.5 && q.item < 0 && q.rolling <= 0) (q.item = itemIndex('brezn')), (q.uses = 1), (q.caught = true)
@@ -538,7 +551,12 @@ export class HostRace {
         h.z = p.z
       }
       h.y = this.track.spotAt(h.s, h.lat).y
-      if (h.type === 'haut' && h.out > 0) {
+      if (h.type === 'haferl' && h.out <= 0) {
+        h.life = 0
+        this.spawn('senf', h.by, h.s, h.lat, { life: 32 })
+        continue
+      }
+      if ((h.type === 'haut' || h.type === 'haferl') && h.out > 0) {
         h.y += Math.sin((h.out / THROW) * Math.PI) * 3.4 + 0.4
         continue
       }
@@ -557,6 +575,7 @@ export class HostRace {
           h.hit.push(i)
         } else {
           if (h.type === 'blasmusi' && i !== leader(h)) return
+          if (h.type === 'haferl') return
           this.hit(i, h.type, h.by)
           h.life = 0
         }
@@ -587,7 +606,7 @@ export class HostRace {
         tapped: Math.max(0, q.tapped),
       })),
       news: (this.news = this.news.filter((e) => this.ms - e.t0 < NEWS_MS).slice(-MAX_NEWS)),
-      shots: this.shots.map((h) => ({ id: h.id, type: SHOT_TYPES.indexOf(h.type), x: h.x, y: h.y, z: h.z, yaw: h.type === 'knoedel' || h.type === 'filzl' ? Math.atan2(h.vx, h.vz) : wrapA(Math.atan2(this.track.spotAt(h.s).tx, this.track.spotAt(h.s).tz)) })),
+      shots: this.shots.map((h) => ({ id: h.id, type: SHOT_TYPES.indexOf(h.type), x: h.x, y: h.y, z: h.z, yaw: h.type === 'knoedel' || h.type === 'filzl' ? Math.atan2(h.vx, h.vz) : wrapA(Math.atan2(this.track.spotAt(h.s).tx * h.way, this.track.spotAt(h.s).tz * h.way)) })),
     }
   }
 }

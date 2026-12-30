@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { t } from '../../lang'
-import { DRIVERS, homeOf, ITEMS, TEAMS, driver, VEHICLES, vehicle, type Stats } from '../../game/kart/catalog'
+import { BOTH_WAYS, DRIVERS, homeOf, ITEMS, TEAMS, driver, VEHICLES, vehicle, type Stats } from '../../game/kart/catalog'
 import { LAPS, localsFor, MAX_TEAM, missing, teamOf } from '../../game/kart/kart'
 import { type BotLevel, type KartIntent, type KartView, ownerOf, seatId, type Team } from '../../game/kart/types'
 import { Share } from '../Lobby'
@@ -196,6 +196,9 @@ export function Garage({ view, send, bindings, onBind }: { view: KartView; send:
         <details className="kt-items">
           <summary>{t('What’s in the boxes')}</summary>
           <p>{t('The further back you are, the more a box will help you.')}</p>
+          <p>
+            <span className="kt-ways" aria-hidden /> {t('These also go the other way: swipe the item button down, or hold the brake while you throw.')}
+          </p>
           {WHERE.map((where, n) => (
             <div key={where}>
               <h3>{t(where)}</h3>
@@ -204,7 +207,8 @@ export function Garage({ view, send, bindings, onBind }: { view: KartView; send:
                   <li key={x.id}>
                     <Pic of={`item:${x.id}`} />
                     <p>
-                      <b>{t(x.name)}</b> {t(x.note)}
+                      <b>{t(x.name)}</b>
+                      {BOTH_WAYS.has(x.id) && <span className="kt-ways" role="img" aria-label={t('goes both ways')} />} {t(x.note)}
                     </p>
                   </li>
                 ))}
