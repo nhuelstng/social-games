@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { MemoryHub } from '../../net/memory'
 import { ClientSession, HostSession, type Session } from '../../net/session'
 import { newMind, think as thinkOn } from './bot'
-import { drawItem, DRIVERS, ITEMS, VEHICLES, vehicle } from './catalog'
+import { drawItem, DRIVERS, homeOf, ITEMS, LOST, VEHICLES, vehicle } from './catalog'
 import { decodeKart, decodeSnapshot, encodeKart, encodeSnapshot, type Snapshot } from './codec'
 import { COUNTDOWN_MS, createKartRoom, localsFor, missing, reduce, STRAGGLER_MS, stragglerMs, teamPoints } from './kart'
-import { DT, flyingStart, gridKart as gridOn, type Input, type Kart, type Road, spinOut, step as stepOn, TIERS, wrapA } from './physics'
+import { DT, flyingStart, gridKart as gridOn, type Input, type Kart, mount, type Road, spinOut, step as stepOn, TIERS, wrapA } from './physics'
 import { RaceRuntime } from './race'
 import { HostRace, PUDDLE, type RaceEvent, toNet } from './sim'
 import { drive, LINES } from './badnet'
@@ -170,11 +170,12 @@ describe('packets', () => {
     const h = new HostRace(T, Array.from({ length: 12 }, (_, i) => ({ id: `bot:${i}`, name: 'x', bot: true, driver: DRIVERS[i].id, vehicle: VEHICLES[i].id })), 'wild', 9, () => {})
     for (let n = 0; n < 60 * 30; n++) h.step((n * 1000) / 60, {})
     h.slots[2].guard = 9
+    h.slots[1].ride = 3
     const s = h.snapshot()
     const b = encodeSnapshot(1, s, T.len)
     expect(b.length).toBeLessThan(1000)
     const d = decodeSnapshot(b, 1, T.len) as Snapshot
-    expect(d.slots.map((x) => [x.item, x.uses, x.flowers, x.rolling, x.hostDriven, x.guard])).toEqual(s.slots.map((x) => [x.item, x.uses, x.flowers, x.rolling, x.hostDriven, x.guard]))
+    expect(d.slots.map((x) => [x.item, x.uses, x.flowers, x.rolling, x.hostDriven, x.guard, x.ride])).toEqual(s.slots.map((x) => [x.item, x.uses, x.flowers, x.rolling, x.hostDriven, x.guard, x.ride]))
     expect(d.shots.map((x) => [x.id, x.type])).toEqual(s.shots.map((x) => [x.id, x.type]))
     expect(d.news.map((x) => ({ ...x, t0: 0 }))).toEqual(s.news.map((x) => expect.objectContaining({ ...x, t0: 0 })))
     expect(d.boxes).toEqual(s.boxes)
@@ -210,10 +211,10 @@ describe('items', () => {
     go(2, 1050)
     expect(hits(events)).toEqual([target])
   })
-  it('lard spins whoever drives over it and costs three flowers', () => {
+  it('a sausage skin spins whoever drives over it and costs three flowers', () => {
     const { h, events, put, give, go } = race(2)
     put(0, 60), put(1, 40, 0, 25)
-    give(0, 'schmalz')
+    give(0, 'haut')
     h.slots[1].flowers = 5
     go(0.05)
     h.use(0, false)
@@ -375,7 +376,77 @@ describe('items', () => {
     }
     expect(count(0).blasmusi).toBeUndefined()
     expect(count(0).edelweiss).toBeUndefined()
-    expect(count(1).foehn).toBeGreaterThan(count(0).foehn * 5)
+    expect(count(0).foehn).toBeUndefined()
+    expect(count(1).foehn).toBeGreaterThan(count(0.5).foehn * 2)
+    expect(count(0).haut).toBeGreaterThan(count(0.5).haut * 2)
+    // Nobody at the back gets what only helps in front.
+    for (const id of ['haut', 'senf', 'dackel']) expect(count(1)[id]).toBeUndefined()
+  })
+  it('gives the Radi only to those who lost touch, and less to the last one the closer they are', () => {
+    const many = (place: number, gap: number, id: string) => Array.from({ length: 1000 }, (_, i) => drawItem(place, i / 1000, gap)).filter((x) => x === id).length
+    expect(many(1, 200, 'radi')).toBeGreaterThan(120)
+    expect(many(1, LOST - 1, 'radi')).toBe(0)
+    expect(many(0.5, 300, 'radi')).toBe(0)
+    expect(many(1, 5, 'edelweiss')).toBeLessThan(many(1, 200, 'edelweiss') / 3)
+    expect(ITEMS.map((x) => homeOf(x.id)).sort()).toEqual(expect.arrayContaining([0, 1, 2]))
+  })
+  it('a skin thrown ahead flies over whoever is close and lies in front of them', () => {
+    const { h, events, put, give, go } = race(3)
+    put(0, 40), put(1, 50), put(2, 700)
+    give(0, 'haut')
+    go(0.05)
+    h.use(0, true)
+    go(0.4, 1050)
+    expect(h.snapshot().shots[0].y).toBeGreaterThan(spotAt(50, 0).y + 1)
+    go(1, 1450)
+    expect(hits(events)).toEqual([])
+    const lies = h.snapshot().shots[0]
+    expect(T.gapS(40, T.locate(lies.x, lies.z, 60).s)).toBeGreaterThan(25)
+    put(1, 40 + 29, 0, 20)
+    go(0.1, 2450)
+    expect(hits(events)).toEqual([1])
+  })
+  it('the Radi: nothing stops you, whoever is in the way spins, and it ends before the leader', () => {
+    const { h, events, give } = race(3)
+    h.slots.forEach((q, i) => {
+      const s = [20, 60, 170][i], p = spotAt(s, 0)
+      Object.assign(q.kart, { x: p.x, y: p.y, z: p.z, dir: Math.atan2(p.tx, p.tz), s, lat: 0, lap: 1, v: i === 2 ? 27 : 0 })
+      q.hostDriven = i === 0
+      q.heard = 1e12
+      q.net = i ? toNet(q.kart, 1000, q.epoch) : null
+    })
+    give(0, 'radi')
+    h.use(0, false)
+    expect(h.hit(0, 'wurst', 1)).toBe(false)
+    expect(h.snapshot().slots[0].ride).toBe(true)
+    const from = T.progress(h.slots[0].kart)
+    let t = 1000, secs = 0
+    while (h.slots[0].ride > 0 && secs < 10) h.step((t += DT * 1000), {}), (secs += DT)
+    expect(secs).toBeGreaterThan(5)
+    expect(secs).toBeLessThan(7)
+    expect(T.progress(h.slots[0].kart) - from).toBeGreaterThan(200)
+    expect(events.find((e) => e.t === 'hit')).toMatchObject({ r: 1, kind: 'radi', by: 0 })
+  })
+  it('the Radi carries you round every course, road or no road, without a fall or a jump', () => {
+    for (const m of MAPS) {
+      const track = trackOf(m.id)
+      for (const steer of [-1, 0, 1])
+        for (let f = 0; f < 1; f += 0.043) {
+          const k = { ...gridKart(0), ...(({ x, y, z, tx, tz }) => ({ x, y, z, dir: Math.atan2(tx, tz) }))(track.at(f)), s: f * track.len, lat: 0, lap: 1, v: 25 }
+          mount(k, 4)
+          let secs = 0, last = { ...k }
+          for (; k.ride > 0 && secs < 12; secs += DT, last = { ...k }) {
+            expect(stepOn(k, { steer, drift: false, gas: true, brake: false }, { track, stats: VEHICLES[0].stats, flowers: 0, ms: secs * 1000 }), m.id).toEqual([])
+            expect(Math.hypot(k.x - last.x, k.z - last.z), `${m.id} at ${(k.s / track.len).toFixed(3)}`).toBeLessThan(1.3)
+          }
+          expect(secs, `${m.id} from ${f.toFixed(3)}`).toBeLessThan(9)
+          expect(k.sunk).toBe(0)
+          // And comes down on something.
+          const down: string[] = []
+          for (let q = 0; q < 0.6; q += DT) down.push(...stepOn(k, { steer: Math.max(-1, Math.min(1, 3 * wrapA(k.dir - track.along(track.wrapS(k.s + 8), k.lat)))), drift: false, gas: true, brake: false }, { track, stats: VEHICLES[0].stats, flowers: 0, ms: (secs + q) * 1000 }))
+          expect(down.filter((x) => x === 'fall' || x === 'splash'), `${m.id}, down at ${(k.s / track.len).toFixed(3)}, steering ${steer}`).toEqual([])
+        }
+    }
   })
 })
 

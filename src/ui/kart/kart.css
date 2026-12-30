@@ -425,6 +425,10 @@ body:has(.kt-screen) {
   padding: 10px 0;
   cursor: pointer;
 }
+.kt-items h3 {
+  margin: 14px 0 2px;
+  font-size: 17px;
+}
 .kt-items ul {
   list-style: none;
   padding: 0;

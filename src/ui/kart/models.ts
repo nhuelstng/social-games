@@ -139,11 +139,24 @@ const ITEM_MODELS: Record<ItemId, (g: THREE.Group) => void> = {
     M(g, box(0.72, 0.2, 0.1), C.red, [0, 0.62, 0])
     M(g, torus(0.36, 0.06, 6, 16, Math.PI), C.dark, [0, 0.68, 0])
   },
-  schmalz(g) {
-    M(g, lathe([[0, -0.5], [0.42, -0.5], [0.58, -0.1], [0.5, 0.25], [0.56, 0.34], [0.48, 0.34], [0.44, 0.2], [0, 0.2]], 22), S('#2b5fa8', true))
-    M(g, sph(0.45, 16, 10), C.cream, [0, 0.24, 0], [0, 0, 0], [1, 0.45, 1])
-    for (let i = 0; i < 9; i++) M(g, sph(0.05, 6, 5), C.white, [Math.cos(i * 0.7) * 0.58, -0.08, Math.sin(i * 0.7) * 0.58])
-    M(g, box(0.09, 0.75, 0.05), C.pale, [-0.15, 0.6, 0], [0, 0, 0.35])
+  haut(g) {
+    // Like a banana skin: the end of the sausage still stands, the skin hangs down around it, parsley sticking to it.
+    const skin = S('#ebdcc0', true), inside = S('#fbf6e8', true), r = rng(6)
+    for (let i = 0; i < 4; i++) {
+      const a = i * 1.57 + 0.6, x = Math.cos(a), z = Math.sin(a), reach = i % 2 ? 1 : 0.86
+      const at = (d: number, y: number): [number, number, number] => [x * d * reach, y, z * d * reach]
+      M(g, tube([at(0.1, 0.3), at(0.34, 0.42), at(0.66, 0.16), at(0.8, -0.16), at(1.02, -0.22)], 0.21, 18), i % 2 ? skin : inside, [0, 0, 0], [0, 0, 0], [1, 0.8, 1])
+      M(g, sph(0.21, 9, 7), i % 2 ? skin : inside, at(1.02, -0.18), [0, 0, 0], [1, 0.8, 1])
+      for (let q = 0; q < 4; q++) M(g, box(0.09, 0.04, 0.05), C.leaf, at(0.3 + q * 0.15, [0.56, 0.5, 0.34, 0.12][q]), [0, a + q, 0])
+    }
+    M(g, tube([[0, 0.2, 0], [0.03, 0.45, 0], [0.08, 0.68, 0]], 0.25, 12), skin)
+    M(g, sph(0.25, 12, 9), skin, [0.08, 0.68, 0])
+    for (let i = 0; i < 9; i++) {
+      const a = r() * TAU
+      M(g, box(0.08, 0.05, 0.05), C.leaf, [0.05 + Math.cos(a) * 0.25, 0.45 + r() * 0.25, Math.sin(a) * 0.25], [0, a, r()])
+    }
+    M(g, cone(0.1, 0.24, 7), C.pale, [0.12, 0.98, 0], [0, 0, -0.2])
+    M(g, torus(0.09, 0.04, 5, 10), C.blue, [0.11, 0.9, 0], [Math.PI / 2, 0, 0])
   },
   foehn(g) {
     for (const [x, y, r] of [[-0.45, 0, 0.36], [0, 0.18, 0.46], [0.45, 0.02, 0.34], [0, -0.12, 0.4]]) M(g, sph(r), C.white, [x, y, 0], [0, 0, 0], [1, 0.9, 0.8])
@@ -263,6 +276,29 @@ const ITEM_MODELS: Record<ItemId, (g: THREE.Group) => void> = {
     M(g, tube([[-0.82, 0.12, 0], [-0.7, 0.75, 0], [0.1, 0.85, 0.1], [0.75, 0.45, 0.1], [0.45, -0.15, 0], [0, 0.15, -0.05], [0.4, 0.5, 0], [0.95, 0.05, 0]], 0.045, 60), S('#c98b52'))
     for (let i = 0; i < 6; i++) M(g, box(0.05, 0.3, 0.05), C.gold, [0.98 + Math.sin(i * 1.05) * 0.26, -0.05 + Math.cos(i * 1.05) * 0.26, 0], [0, 0, -i * 1.05])
   },
+  radi(g) {
+    const r = G(g, [0, 0, 0], [0, 0, 0.75])
+    radish(r, 1)
+  },
+}
+/** A white radish pointing up, 2 m long, with its leaves and a fuse at the thick end. */
+function radish(g: THREE.Object3D, size: number, leaf = 1) {
+  const r = G(g)
+  r.scale.setScalar(size)
+  M(r, lathe([[0, 1.05], [0.05, 0.85], [0.16, 0.5], [0.3, 0.1], [0.38, -0.35], [0.33, -0.62], [0.12, -0.74], [0, -0.75]], 18), S('#fbf8ee', true))
+  for (let i = 0; i < 5; i++) M(r, torus(0.2 + (i % 3) * 0.06, 0.012, 4, 14, 1.6), S('#d9d0b8'), [0, 0.42 - (i % 3) * 0.22 - (i > 2 ? 0.3 : 0), 0], [Math.PI / 2, 0, i * 2])
+  for (let i = 0; i < 7; i++) {
+    const a = i * 0.9
+    M(r, sph(0.17, 7, 5), i % 2 ? C.leaf : S('#4f9a3c'), [Math.cos(a) * 0.3, -0.98 - (i % 3) * 0.1, Math.sin(a) * 0.3], [Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5], [0.6 * leaf, 1.7 * leaf, 0.35 * leaf])
+  }
+  for (const s of LR) M(r, box(0.5, 0.42, 0.05), s > 0 ? C.blue : C.white, [s * 0.42, -0.45, 0], [0, 0, s * 0.35])
+  M(r, torus(0.375, 0.035, 5, 18), C.blue, [0, -0.2, 0], [Math.PI / 2, 0, 0])
+}
+/** The same lying under a kart, nose ahead, its leaves mostly burnt away. */
+export function buildRide(): THREE.Group {
+  const g = new THREE.Group()
+  radish(G(g, [0, 0, 0.35], [Math.PI / 2, 0, 0]), 2.5, 0.45)
+  return bake(g)
 }
 export function buildItem(id: ItemId): THREE.Group {
   const g = new THREE.Group()

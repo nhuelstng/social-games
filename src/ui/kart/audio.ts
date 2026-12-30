@@ -337,6 +337,12 @@ export class Sound {
     for (const [f, a] of [[262, 0.4], [391, 0.35], [548, 0.3], [820, 0.2]]) this.tone(f, 2, { wave: 'square', vol: a * vol * 0.8, attack: 0.002, cut: 1800, q: 0.8, pan })
     this.noise(0.08, { vol: 0.5 * vol, cut: 3000, pan })
   }
+  /** A fuse, a bang, and off it goes. */
+  fuse(vol = 1, pan = 0) {
+    this.noise(0.3, { vol: 0.3 * vol, attack: 0.02, cut: 6000, q: 2, pan })
+    this.noise(2.2, { at: 0.12, vol: 0.7 * vol, attack: 0.03, cut: 500, cutTo: 3400, q: 0.8, pan })
+    this.tone(90, 1.6, { wave: 'sawtooth', at: 0.12, to: 420, vol: 0.2 * vol, attack: 0.02, cut: 1400, pan })
+  }
   hop() {
     this.tone(190, 0.13, { wave: 'sine', to: 430, vol: 0.3 })
   }

@@ -61,7 +61,7 @@ export const ITEMS = [
   { id: 'wurst', name: 'Weißwurscht', note: 'Finds the next one ahead of you. Works after twelve o’clock too.' },
   { id: 'brezn', name: 'Brezn', note: 'Flies out and comes back, so it can hit twice. It returns to you once.' },
   { id: 'glocke', name: 'Kuhglockn', note: 'One loud clang. Everyone close to you spins.' },
-  { id: 'schmalz', name: 'Schmalzhaferl', note: 'Leaves a slick of lard behind you.' },
+  { id: 'haut', name: 'Zuzlhaut', note: 'The peeled skins of a pair of Weißwürscht. Whoever drives over one slips. Hold down to throw it ahead.' },
   { id: 'foehn', name: 'Föhn', note: 'Warm tailwind. A long boost, and a headache for everyone else.' },
   { id: 'edelweiss', name: 'Edelweiß', note: 'Six seconds in which nothing stops you. Touch others to spin them.' },
   { id: 'mass', name: 'A Maß', note: 'Foam all over the screens of everyone ahead of you.' },
@@ -73,6 +73,7 @@ export const ITEMS = [
   { id: 'senf', name: 'Süßer Senf', note: 'A big puddle of sweet mustard. Whoever drives in, crawls out.' },
   { id: 'hakl', name: 'Fingerhakln', note: 'Hooks the one ahead, pulls them back and you forward.' },
   { id: 'goassl', name: 'Goaßl', note: 'One crack of the whip and somebody else’s item is yours.' },
+  { id: 'radi', name: 'Radi-Raketn', note: 'A radish with a fuse, only for those far behind. Flies you over everything, back to the others.' },
 ] as const
 export type ItemId = (typeof ITEMS)[number]['id']
 
@@ -86,31 +87,38 @@ export const driver = (id: DriverId) => DRIVERS.find((d) => d.id === id)!
 export const vehicle = (id: VehicleId) => VEHICLES.find((v) => v.id === id)!
 export const itemIndex = (id: ItemId) => ITEMS.findIndex((i) => i.id === id)
 
-/** Those that can be used more than once. */
-export const usesOf = (id: ItemId) => (id === 'schnupf' || id === 'filzl' ? 3 : 1)
+/** Those that can be used more than once. Weißwürscht come in pairs, and so do their skins. */
+export const usesOf = (id: ItemId) => (id === 'schnupf' || id === 'filzl' ? 3 : id === 'haut' ? 2 : 1)
 
-/** How often each item turns up, for the leader and for the last kart; in between it blends. */
-const ODDS: Record<ItemId, [first: number, last: number]> = {
-  knoedel: [3, 2],
-  wurst: [0.6, 3],
-  brezn: [2.5, 1.5],
-  glocke: [2, 1],
-  schmalz: [5, 0.3],
-  foehn: [0.3, 4],
-  edelweiss: [0, 2.6],
-  mass: [0, 1.6],
-  blasmusi: [0, 1.4],
-  schnupf: [0.6, 3],
-  filzl: [3, 1.5],
-  hendl: [1.6, 1.2],
-  dackel: [3, 0.6],
-  senf: [3, 0.3],
-  hakl: [0, 3],
-  goassl: [1, 1.8],
+/** How often each item turns up at the front, in midfield and at the back; in between it blends. At the front
+ * you get what lies in the way of others, in midfield what gets you one place up, at the back what brings you home. */
+const ODDS: Record<ItemId, [front: number, mid: number, back: number]> = {
+  knoedel: [3, 2.5, 0.4],
+  wurst: [0.3, 3, 1.2],
+  brezn: [2.5, 2, 0.4],
+  glocke: [1.6, 1.6, 0.3],
+  haut: [5, 1.5, 0],
+  foehn: [0, 1.6, 4],
+  edelweiss: [0, 0.6, 3.5],
+  mass: [0, 1.2, 1.2],
+  blasmusi: [0, 0.6, 2],
+  schnupf: [0.3, 2.5, 2.5],
+  filzl: [2.5, 2.6, 0.4],
+  hendl: [2, 1.4, 0.3],
+  dackel: [3, 1.2, 0],
+  senf: [3, 0.8, 0],
+  hakl: [0, 2, 1.5],
+  goassl: [0.8, 1.6, 0.8],
+  radi: [0, 0, 4.5],
 }
-/** `place` 0 = leader … 1 = last. */
-export function drawItem(place: number, rnd: number): ItemId {
-  const w = ITEMS.map(({ id }) => ODDS[id][0] + (ODDS[id][1] - ODDS[id][0]) * place)
+/** Where an item turns up most: 0 at the front, 1 in midfield, 2 at the back. */
+export const homeOf = (id: ItemId) => ODDS[id].indexOf(Math.max(...ODDS[id]))
+/** The Radi is for those who have really lost touch, metres behind the leader. */
+export const LOST = 90
+/** `place` 0 = leader … 1 = last, `gap` metres behind the leader. Last but right behind them is only half as far back. */
+export function drawItem(place: number, rnd: number, gap = Infinity): ItemId {
+  const back = place * (0.5 + 0.5 * Math.min(1, gap / LOST)), u = back * 2, from = u < 1 ? 0 : 1
+  const w = ITEMS.map(({ id }) => (id === 'radi' && gap < LOST ? 0 : ODDS[id][from] + (ODDS[id][from + 1] - ODDS[id][from]) * (u - from)))
   let r = rnd * w.reduce((a, b) => a + b, 0)
   for (let i = 0; i < w.length; i++) if ((r -= w[i]) < 0) return ITEMS[i].id
   return 'knoedel'

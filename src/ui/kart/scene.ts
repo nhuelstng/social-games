@@ -8,7 +8,7 @@ import { HALF, type Track } from '../../game/kart/track'
 import { Adapt, LEVELS } from './adapt'
 import { angler, ROD } from './aloisius'
 import { bake, box, clamp, clock, disposeTree, G, GLOW, live, M, S, silhouette, smooth, sph, TAU } from './kit'
-import { buildFlower, buildItem, buildKart, type KartModel, petals } from './models'
+import { buildFlower, buildItem, buildKart, buildRide, type KartModel, petals } from './models'
 import { panes } from './hands'
 import { LOOKS } from './maps'
 import { type MapLook, type World, worldOf } from './world'
@@ -79,6 +79,8 @@ interface View extends KartModel {
   hook: number
   dog: THREE.Object3D
   flame: THREE.Object3D
+  /** The Radi under the kart. */
+  radi: THREE.Object3D
   /** Lines of air rushing past in a slipstream. */
   draft: THREE.Object3D
   stars: THREE.Object3D
@@ -124,6 +126,7 @@ export class RaceScene {
   private shots = new Map<string, { o: THREE.Object3D; seen: boolean; size: number; full: number }>()
   private shotModels: THREE.Object3D[]
   private dog = buildItem('dackel')
+  private radi = buildRide()
   private puffs: Puffs
   private sparks: Puffs
   private rings: { m: THREE.Mesh; life: number }[] = []
@@ -184,17 +187,13 @@ export class RaceScene {
       scene.add(c)
       return c
     })
-    const lard = new THREE.Group()
-    M(lard, sph(1.6, 16, 6), S('#fdf3c9'), [0, 0.02, 0], [0, 0, 0], [1, 0.05, 0.85])
-    M(lard, sph(0.7, 12, 6), S('#fffbe6'), [0.7, 0.06, 0.6], [0, 0, 0], [1, 0.08, 1])
-    bake(lard)
     const mustard = new THREE.Group()
     M(mustard, sph(PUDDLE, 24, 5), S('#d0a324'), [0, 0.03, 0], [0, 0, 0], [1, 0.02, 1])
     for (let i = 0; i < 9; i++) M(mustard, sph(0.9 + (i % 3) * 0.35, 12, 5), S(i % 2 ? '#e0b83c' : '#b88a18'), [Math.cos(i * 2.4) * PUDDLE * 0.62, 0.05, Math.sin(i * 2.4) * PUDDLE * 0.62], [0, 0, 0], [1, 0.06, 1])
     bake(mustard)
     const mat = new THREE.Group(), one = buildItem('filzl')
     mat.add(one)
-    this.shotModels = SHOT_TYPES.map((s) => (s === 'schmalz' ? lard : s === 'senf' ? mustard : s === 'filzl' ? mat : s === 'flower' ? buildFlower() : buildItem(s)))
+    this.shotModels = SHOT_TYPES.map((s) => (s === 'senf' ? mustard : s === 'filzl' ? mat : s === 'flower' ? buildFlower() : buildItem(s)))
     this.buildKarts()
     this.resize()
     // Shaders are compiled in the background; until then the loading screen stays.
@@ -221,6 +220,16 @@ export class RaceScene {
         const g = M(flame, new THREE.ConeGeometry(0.11, 0.7, 7), GLOW('#fff3c4'), [x, 0, -0.25], [-Math.PI / 2, 0, 0])
         g.castShadow = g.receiveShadow = false
       }
+      const radi = live(this.radi.clone()), fire = G(radi, [0, 0, -2.5], [-Math.PI / 2, 0, 0])
+      // Tongues side by side, the light ones outside: one orange cone under the leaves looks like a carrot.
+      M(fire, new THREE.SphereGeometry(0.62, 12, 9), GLOW('#fff3b0'), [0, 0.1, 0]).castShadow = false
+      for (let q = 0; q < 9; q++) {
+        const a = q * 0.7, out = q % 3 === 0 ? 0.5 : 0.3, h = q % 3 === 0 ? 1.1 : 1.7
+        M(fire, new THREE.ConeGeometry(0.24, h, 7), GLOW(['#ff7a1e', '#ffd24a', '#fff3b0'][q % 3]), [Math.cos(a) * out, h / 2 + 0.2, Math.sin(a) * out], [Math.sin(a) * 0.3, 0, -Math.cos(a) * 0.3]).castShadow = false
+      }
+      radi.position.y = -0.4
+      radi.visible = false
+      k.root.add(radi)
       const draft = live(G(k.root)), air = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.55, depthWrite: false })
       for (let q = 0; q < 8; q++) M(draft, box(0.05, 0.05, 2.6), air, [(q % 2 ? 1 : -1) * (1.15 + (q % 3) * 0.22), 0.5 + Math.floor(q / 2) * 0.5, 1.2 - (q % 4) * 1.5]).castShadow = false
       draft.visible = false
@@ -244,7 +253,7 @@ export class RaceScene {
       const dog = this.dog.clone()
       dog.position.set(0, 1.5, -1.25)
       k.root.add(dog)
-      return { ...k, angler: null, hook: 0, dog, parts, far, flame, draft, stars, glow, wreath, spin: 0, roll: 0, squash: 0, wasAir: false }
+      return { ...k, angler: null, hook: 0, dog, parts, far, flame, radi, draft, stars, glow, wreath, spin: 0, roll: 0, squash: 0, wasAir: false }
     })
   }
 
@@ -392,6 +401,12 @@ export class RaceScene {
     for (const w of k.wheels) w.o.rotation.x += (s.v / w.r) * dt
     for (const f of k.front) f.rotation.y = -s.steer * 0.45
     k.flame.visible = s.boosting
+    k.radi.visible = s.ride
+    if (s.ride) {
+      k.radi.children.at(-1)!.scale.set(1, 0.8 + Math.random() * 0.5, 1)
+      const tail = k.root.localToWorld(new THREE.Vector3(0, 0, -3.4))
+      if (dt > 0) for (let q = 0; q < 2; q++) this.puffs.emit(tail, new THREE.Vector3((Math.random() - 0.5) * 3, Math.random() * 2, (Math.random() - 0.5) * 3), 0.3 + Math.random() * 0.35, 0.8, q ? '#ffffff' : '#d9d5cc', -1)
+    }
     k.flame.scale.set(1, 1, 0.8 + Math.random() * 0.6)
     k.draft.visible = s.tow && !s.boosting
     k.draft.position.z = 1.5 - ((t * 9) % 3)
@@ -443,7 +458,7 @@ export class RaceScene {
         this.shots.set(key, (s = { o, seen: true, size: 0, full: type === 'blasmusi' ? 2.1 : type === 'knoedel' ? 1.25 : 1.1 }))
       }
       s.seen = true
-      const lift = type === 'schmalz' ? 0.05 : type === 'blasmusi' ? 1.6 + Math.abs(Math.sin(this.t * 7)) * 0.7 : type === 'senf' ? 0.04 : type === 'hendl' ? 0.7 + Math.abs(Math.sin(this.t * 9 + h.id)) * 0.35 : type === 'knoedel' ? 0.85 : 1
+      const lift = type === 'haut' ? 0.16 : type === 'blasmusi' ? 1.6 + Math.abs(Math.sin(this.t * 7)) * 0.7 : type === 'senf' ? 0.04 : type === 'hendl' ? 0.7 + Math.abs(Math.sin(this.t * 9 + h.id)) * 0.35 : type === 'knoedel' ? 0.85 : 1
       const to = new THREE.Vector3(h.x, h.y + lift, h.z), far = s.o.position.distanceTo(to) > 12
       s.o.position.lerp(to, far ? 1 : 1 - Math.exp(-dt * 16))
       if (type === 'knoedel') s.o.rotation.set(this.t * 9, h.yaw, 0, 'YXZ')

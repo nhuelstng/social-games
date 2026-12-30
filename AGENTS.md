@@ -58,6 +58,9 @@ Web-App für soziale Deduktionsspiele, deployed auf GitHub Pages:
     `ui/kart/figures.ts` und eine Stimme in `audio.ts`, Fahrzeuge ein Modell in
     `ui/kart/rides.ts` (nichts Hohes mittig hinten: da sitzt die Kamera), Items eins in
     `models.ts`. Fahrzeuge unterscheiden sich über drei Runden um höchstens 4 % (Test). Tests: `kart.test.ts`.
+    Was in einer Kiste ist, hängt vom Platz ab: `ODDS` gibt jedem Item drei Gewichte (vorn, Mitte, hinten), `drawItem` mischt dazwischen
+    und zählt weit hinten nur, wer auch weit zurückliegt (`LOST`). Die Radi-Raketn (`radi`) bekommt nur, wer den Anschluss verloren hat:
+    `mount` setzt `k.ride`, danach fliegt `fly()` in `physics.ts` das Kart der Straße nach, über Löcher und Abgründe weg.
     Driften ist auf Menschen abgestimmt: `human.ts` spielt jemanden mit Reaktionszeit und Tasten, für den sich Driften lohnen muss (Test).
     Namen ändert jeder in Garage und Menü (`rename`), Gäste melden sich bereit (`ready`, gilt je Gerät); der Host muss darauf nicht warten.
     Strecken sind Daten (`maps/*.ts`, `MapDef`); `Track` (`track.ts`) macht daraus Straße,
